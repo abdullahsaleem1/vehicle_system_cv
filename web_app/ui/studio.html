@@ -329,14 +329,15 @@ tbody tr:hover { background: rgba(255,255,255,.02); }
 <body>
 
 <header class="topbar">
-  <div class="brand">
+  <a class="brand" href="/" title="Back to the Vehicle Intelligence home page" style="color:inherit">
     <div class="brand-mark">VI</div>
     <div class="brand-text">
       <h1>Vehicle Intelligence Studio</h1>
       <div class="sub">Pakistani ANPR &middot; Behavior / incident detection</div>
     </div>
-  </div>
+  </a>
   <nav class="tabs" id="tabs">
+    <a class="tab" href="/" title="Home page">&larr; Home</a>
     <button class="tab active" data-view="anpr">ANPR Studio</button>
     <button class="tab" data-view="behavior">Behavior Studio <span class="dot" id="behaviorDot" style="display:none"></span></button>
     <button class="tab" data-view="runs">Run Archive</button>
@@ -695,7 +696,7 @@ function activateView(name) {
 }
 $("tabs").addEventListener("click", (e) => {
   const btn = e.target.closest(".tab");
-  if (btn) activateView(btn.dataset.view);
+  if (btn && btn.dataset.view) activateView(btn.dataset.view);
 });
 
 /* ==========================================================================
@@ -1195,6 +1196,10 @@ $("reloadRuns").addEventListener("click", loadRuns);
   loadRuns();
   if (["anpr", "behavior", "runs"].indexOf(hash) >= 0) activateView(hash);
 })();
+window.addEventListener("hashchange", () => {
+  const h = (location.hash || "").replace("#", "");
+  if (["anpr", "behavior", "runs"].indexOf(h) >= 0) activateView(h);
+});
 </script>
 </body>
 </html>

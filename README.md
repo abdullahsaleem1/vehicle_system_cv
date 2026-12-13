@@ -153,7 +153,9 @@ run_webapp.bat
 python -m uvicorn web_app.app:app --host 127.0.0.1 --port 8000
 ```
 
-Open **http://127.0.0.1:8000**.
+Open **http://127.0.0.1:8000** for the landing page, or go straight to a model page:
+**/studio#anpr** (Model 1, plates), **/studio#behavior** (Model 2, incidents), **/studio#runs** (run archive).
+The original Model 1-only page is still at **/legacy**.
 
 On first request the app pre-warms the YOLO detector and the EasyOCR reader (a few seconds);
 subsequent requests are fast. Check readiness with:

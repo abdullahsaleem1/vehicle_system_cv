@@ -30,6 +30,7 @@ DETECTOR_PATH = ROOT_DIR / "plate_detection" / "pakistani_finetune" / "weights" 
 VAL_DIR = ROOT_DIR / "plate_detection" / "pakistani_finetune" / "data" / "images" / "val"
 CARS_DIR = ROOT_DIR / "Pakistani License Number Plates Data" / "Cars"
 STUDIO_HTML = Path(__file__).resolve().parent / "ui" / "studio.html"
+LANDING_HTML = Path(__file__).resolve().parent / "ui" / "landing.html"
 
 PLATE_CHARSET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-"
 PAD_FRACTION = 0.08
@@ -1342,8 +1343,20 @@ INDEX_HTML = """
 """
 
 @app.get("/", response_class=HTMLResponse)
-def index_view():
-    """The production studio: Model 1 (plates) and Model 2 (behavior) in one UI."""
+def landing_view():
+    """Marketing landing page; links into the studio's model pages."""
+    if not LANDING_HTML.is_file():
+        # Degraded fallback: go straight to the studio.
+        return studio_view()
+    return HTMLResponse(content=LANDING_HTML.read_text(encoding="utf-8"))
+
+
+@app.get("/studio", response_class=HTMLResponse)
+def studio_view():
+    """The production studio: Model 1 (plates) and Model 2 (behavior) in one UI.
+
+    Deep links: /studio#anpr, /studio#behavior, /studio#runs.
+    """
     if not STUDIO_HTML.is_file():
         # Degraded fallback: never serve a 500 because a template moved.
         return HTMLResponse(content=INDEX_HTML)
