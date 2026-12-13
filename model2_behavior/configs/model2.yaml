@@ -84,8 +84,26 @@ static_camera_check:
   work_width: 480              # downscale width for tracking (cost control)
   max_corners: 200             # corners tracked per estimate
   min_distance: 8              # min corner separation, downscaled px
-  threshold: 0.01              # median shift >= 1% of frame width => suspected
+  threshold: 0.01              # global TRANSLATION >= 1% of frame width => candidate
+  # A translation is only attributed to the CAMERA when the flow field is
+  # coherent: |mean unit flow vector| >= this value. A rig pan moves every
+  # background corner the same way (coherence ~1.0); independently moving traffic,
+  # crowds, foliage, and focus breathing scatter the directions (coherence ~0).
+  # Without this gate an unsigned displacement magnitude flags busy STATIC scenes.
+  coherence_threshold: 0.35
+  # Flow vectors longer than this fraction of frame width are tracking failures,
+  # dropped before averaging so one bad correspondence cannot fake a pan.
+  max_flow_fraction: 0.05
+  # At least this share of the detected corners must survive those filters. When a
+  # shift is so large that almost every corner fails to match, the few survivors
+  # are the mismatched remainder and can report a small, plausible, wrong value.
+  min_surviving_fraction: 0.25
   min_tracked_corners: 12      # below this, skip rather than guess
+  # A run is declared a MOVING CAMERA only after this many suspicious samples, so a
+  # single transient zoom or reframe does not invalidate otherwise-static footage.
+  # The summary also reports suspected_sample_fraction, so a one-off zoom is visible
+  # without being fatal.
+  min_suspected_samples: 3
   check_every_n_frames: 15     # sample cadence; a camera does not move for one frame
 
 # -----------------------------------------------------------------------------

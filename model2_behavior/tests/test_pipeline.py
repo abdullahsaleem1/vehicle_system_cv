@@ -556,7 +556,7 @@ class TestCameraMotionInRunSummary:
     """The static-camera flag must reach run_summary.json, and only when earned."""
 
     def run_pipeline(
-        self, tmp_path: Path, shift_per_frame: int, check_every_n_frames: int = 1
+        self, tmp_path: Path, shift_per_frame: int, check_every_n_frames: int = 1, frames: int = 20
     ) -> dict:
         """Run the pipeline over a synthetic video in tracking-only mode.
 
@@ -567,12 +567,13 @@ class TestCameraMotionInRunSummary:
             tmp_path: pytest temporary directory.
             shift_per_frame: Horizontal scene translation per frame, in pixels.
             check_every_n_frames: Sampling cadence for the check.
+            frames: Number of frames in the synthetic clip.
 
         Returns:
             The pipeline's ``run_summary`` payload.
         """
         video = write_synthetic_video(
-            tmp_path / "clip.mp4", shift_per_frame=shift_per_frame
+            tmp_path / "clip.mp4", shift_per_frame=shift_per_frame, frames=frames
         )
         config = load_config(REAL_CONFIG, validate=False)
         # Override the check cadence without editing the real config file.
@@ -596,11 +597,16 @@ class TestCameraMotionInRunSummary:
         assert payload["camera_motion_suspected"] is False
 
     def test_moving_scene_is_flagged(self, tmp_path: Path) -> None:
-        payload = self.run_pipeline(tmp_path, shift_per_frame=12)
+        # A sustained pan must exceed min_suspected_samples, so the clip is long
+        # enough and the steps small enough for each sample to be measurable. A
+        # steady 6 px pan on the 320 px work frame is 1.875% of the width per step.
+        payload = self.run_pipeline(tmp_path, shift_per_frame=6, frames=60)
         assert payload["camera_motion"]["checked"] is True
         assert payload["camera_motion_suspected"] is True
+        assert payload["camera_motion"]["suspected_samples"] >= 3
         assert payload["camera_motion"]["max_shift_fraction"] > 0.01
         assert payload["camera_motion"]["first_suspected_frame"] is not None
+        assert payload["camera_motion"]["suspected_sample_fraction"] > 0.0
         # The exact threshold and config used must be recorded, not implied.
         assert payload["camera_motion"]["threshold_fraction_of_width"] > 0
         assert payload["camera_motion"]["config"]["check_every_n_frames"] == 1
