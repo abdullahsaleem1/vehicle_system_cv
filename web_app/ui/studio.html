@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vehicle Intelligence Studio — ANPR &amp; Behavior</title>
+<style>
+/* ==========================================================================
+   Design tokens
+   ========================================================================== */
+:root {
+  color-scheme: dark;
+  --bg: #080b12;
+  --bg-grad: radial-gradient(1200px 600px at 80% -10%, rgba(99,102,241,.10), transparent 60%),
+             radial-gradient(900px 500px at 0% 0%, rgba(34,197,94,.07), transparent 55%);
+  --surface: #0f1420;
+  --surface-2: #141b2b;
+  --surface-3: #1a2334;
+  --border: #212c42;
+  --border-soft: #1a2334;
+  --text: #e9eefb;
+  --muted: #8d9ab5;
+  --faint: #5d6a85;
+  --accent: #6366f1;
+  --accent-soft: rgba(99,102,241,.14);
+  --green: #22c55e;
+  --green-soft: rgba(34,197,94,.13);
+  --amber: #f59e0b;
+  --amber-soft: rgba(245,158,11,.13);
+  --red: #ef4444;
+  --red-soft: rgba(239,68,68,.13);
+  --cyan: #22d3ee;
+  --radius: 14px;
+  --radius-sm: 9px;
+  --shadow: 0 10px 30px rgba(0,0,0,.35);
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Consolas, "Liberation Mono", monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  background: var(--bg);
+  background-image: var(--bg-grad);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+button, input, select { font-family: inherit; font-size: inherit; color: inherit; }
+a { color: var(--accent); text-decoration: none; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: #24304a; border-radius: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* ==========================================================================
+   Top bar
+   ========================================================================== */
+.topbar {
+  position: sticky; top: 0; z-index: 50;
+  display: flex; align-items: center; gap: 20px;
+  padding: 12px 22px;
+  background: rgba(10,14,22,.82);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border-soft);
+}
+.brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.brand-mark {
+  width: 34px; height: 34px; border-radius: 10px; flex: none;
+  background: linear-gradient(135deg, var(--accent), #22d3ee);
+  display: grid; place-items: center;
+  font-weight: 800; font-size: 15px; color: #06101f;
+  box-shadow: 0 4px 16px rgba(99,102,241,.35);
+}
+.brand-text h1 { font-size: 15px; font-weight: 700; letter-spacing: .2px; white-space: nowrap; }
+.brand-text .sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.tabs { display: flex; gap: 4px; margin-left: 8px; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab {
+  appearance: none; border: 1px solid transparent; background: transparent;
+  color: var(--muted); font-weight: 600; font-size: 13px;
+  padding: 7px 14px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.tab:hover { color: var(--text); background: var(--surface-2); }
+.tab.active { color: var(--text); background: var(--surface-3); border-color: var(--border); }
+.tab .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--green); margin-left: 7px; vertical-align: middle; }
+.topbar-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.health-pill {
+  display: flex; align-items: center; gap: 9px;
+  background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 999px; padding: 6px 13px; font-size: 12px; color: var(--muted);
+}
+.health-pill strong { color: var(--text); font-weight: 600; }
+.pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
+.pulse.ok { background: var(--green); box-shadow: 0 0 0 0 rgba(34,197,94,.5); animation: pulse 2.4s infinite; }
+.pulse.bad { background: var(--red); }
+@keyframes pulse { 70% { box-shadow: 0 0 0 8px rgba(34,197,94,0); } 100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); } }
+
+/* ==========================================================================
+   Layout
+   ========================================================================== */
+main { max-width: 1520px; margin: 0 auto; padding: 20px 22px 64px; }
+.view { display: none; }
+.view.active { display: block; animation: fade .18s ease; }
+@keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+.grid-2 { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 18px; align-items: start; }
+.grid-behavior { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 1080px) { .grid-2, .grid-behavior { grid-template-columns: 1fr; } }
+.col { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+
+.panel {
+  background: linear-gradient(180deg, var(--surface) 0%, #0d1220 100%);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.panel-head {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 16px; border-bottom: 1px solid var(--border-soft);
+}
+.panel-head h2 { font-size: 12px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; color: #aab6cf; }
+.panel-head .spacer { margin-left: auto; }
+.panel-body { padding: 16px; }
+.panel-body.tight { padding: 12px; }
+.hint { font-size: 12px; color: var(--muted); }
+.hint code, code.mono { font-family: var(--mono); font-size: 11.5px; background: var(--surface-3); padding: 1px 5px; border-radius: 5px; }
+
+/* ==========================================================================
+   Buttons / controls
+   ========================================================================== */
+.btn {
+  appearance: none; border: 1px solid var(--border); background: var(--surface-3);
+  color: var(--text); font-weight: 600; font-size: 13px;
+  padding: 9px 16px; border-radius: var(--radius-sm); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  transition: filter .15s, transform .05s, border-color .15s;
+}
+.btn:hover { filter: brightness(1.12); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: .45; cursor: not-allowed; filter: none; }
+.btn-primary { background: var(--accent); border-color: transparent; }
+.btn-danger { background: #7f1d1d; border-color: #991b1b; }
+.btn-ghost { background: transparent; }
+.btn-block { width: 100%; }
+.btn-sm { padding: 6px 11px; font-size: 12px; border-radius: 8px; }
+
+.field { margin-bottom: 15px; }
+.field:last-child { margin-bottom: 0; }
+.field label { display: flex; align-items: baseline; gap: 8px; font-size: 12px; font-weight: 600; color: #b6c1d8; margin-bottom: 7px; }
+.field label .value { margin-left: auto; font-family: var(--mono); font-size: 11.5px; color: var(--cyan); }
+input[type="range"] { width: 100%; accent-color: var(--accent); height: 20px; cursor: pointer; }
+input[type="text"], input[type="number"], select {
+  width: 100%; background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px 11px; outline: none;
+}
+input:focus, select:focus { border-color: var(--accent); }
+.switch { display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
+.switch input { display: none; }
+.switch .track { width: 38px; height: 21px; border-radius: 999px; background: var(--surface-3); border: 1px solid var(--border); position: relative; transition: background .15s; flex: none; }
+.switch .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: var(--muted); transition: transform .15s, background .15s; }
+.switch input:checked + .track { background: var(--accent); border-color: transparent; }
+.switch input:checked + .track::after { transform: translateX(17px); background: #fff; }
+.segmented { display: flex; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 3px; gap: 3px; }
+.segmented button { flex: 1; border: 0; background: transparent; color: var(--muted); font-weight: 600; font-size: 12.5px; padding: 7px 8px; border-radius: 7px; cursor: pointer; }
+.segmented button.active { background: var(--surface-3); color: var(--text); box-shadow: 0 1px 6px rgba(0,0,0,.3); }
+
+/* ==========================================================================
+   Chips / badges / banners
+   ========================================================================== */
+.chip-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.chip {
+  background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 11px; padding: 9px 14px; min-width: 108px;
+}
+.chip .k { font-size: 10.5px; text-transform: uppercase; letter-spacing: .7px; color: var(--muted); }
+.chip .v { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 1px; }
+.chip .v small { font-size: 11px; color: var(--muted); font-weight: 600; }
+.badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
+.badge .bdot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.badge.running, .badge.ready, .badge.ok { background: var(--green-soft); color: #5ee48b; }
+.badge.starting, .badge.warn { background: var(--amber-soft); color: #fbc44d; }
+.badge.error, .badge.refused, .badge.bad { background: var(--red-soft); color: #ff8f8f; }
+.badge.finished, .badge.info { background: var(--accent-soft); color: #a5b0ff; }
+.badge.idle { background: var(--surface-3); color: var(--muted); }
+
+.banner { display: flex; gap: 11px; padding: 12px 14px; border-radius: var(--radius-sm); font-size: 12.5px; border: 1px solid; margin-bottom: 14px; }
+.banner:last-child { margin-bottom: 0; }
+.banner .ico { font-size: 15px; line-height: 1.2; }
+.banner.warn { background: var(--amber-soft); border-color: rgba(245,158,11,.35); color: #fbd98c; }
+.banner.err { background: var(--red-soft); border-color: rgba(239,68,68,.35); color: #ffb0b0; }
+.banner.info { background: var(--accent-soft); border-color: rgba(99,102,241,.35); color: #c3caff; }
+.banner strong { color: inherit; }
+
+/* ==========================================================================
+   Dropzones
+   ========================================================================== */
+.dropzone {
+  border: 1.5px dashed var(--border); border-radius: var(--radius-sm);
+  padding: 22px 14px; text-align: center; cursor: pointer;
+  background: rgba(255,255,255,.012); transition: border-color .15s, background .15s;
+}
+.dropzone:hover, .dropzone.drag { border-color: var(--accent); background: var(--accent-soft); }
+.dropzone .big { font-size: 13px; font-weight: 600; }
+.dropzone .small { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+.file-name { margin-top: 10px; font-family: var(--mono); font-size: 11.5px; color: var(--cyan); word-break: break-all; }
+
+/* ==========================================================================
+   Sample gallery (ANPR)
+   ========================================================================== */
+.sample-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; max-height: 320px; overflow-y: auto; padding: 2px; }
+@media (max-width: 640px) { .sample-grid { grid-template-columns: repeat(3, 1fr); } }
+.sample-thumb { position: relative; border-radius: 8px; overflow: hidden; border: 2px solid transparent; cursor: pointer; aspect-ratio: 4/3; background: var(--surface-2); }
+.sample-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .2s; }
+.sample-thumb:hover img { transform: scale(1.06); }
+.sample-thumb.selected { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.sample-thumb .cat {
+  position: absolute; left: 4px; bottom: 4px; right: 4px;
+  font-size: 9px; font-weight: 700; letter-spacing: .3px; text-transform: uppercase;
+  background: rgba(6,10,18,.78); color: #cbd5ea; border-radius: 5px; padding: 2px 5px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sample-list { display: flex; flex-direction: column; gap: 7px; max-height: 260px; overflow-y: auto; }
+.sample-row {
+  display: flex; align-items: center; gap: 10px; padding: 9px 11px;
+  border: 1px solid var(--border-soft); border-radius: 9px; background: var(--surface-2);
+  cursor: pointer; transition: border-color .15s, background .15s;
+}
+.sample-row:hover { border-color: var(--border); background: var(--surface-3); }
+.sample-row.selected { border-color: var(--accent); background: var(--accent-soft); }
+.sample-row .nm { font-family: var(--mono); font-size: 12px; word-break: break-all; }
+.sample-row .meta { font-size: 11px; color: var(--muted); margin-left: auto; white-space: nowrap; }
+
+/* ==========================================================================
+   ANPR results
+   ========================================================================== */
+.stage { background: #05070c; border-radius: var(--radius-sm); display: grid; place-items: center; min-height: 240px; position: relative; overflow: hidden; }
+.stage img { max-width: 100%; max-height: 560px; display: block; }
+.stage .placeholder { color: var(--faint); padding: 46px 18px; text-align: center; font-size: 13px; }
+.stage-toggle { display: flex; gap: 3px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: 3px; }
+.stage-toggle button { border: 0; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; padding: 5px 11px; border-radius: 6px; cursor: pointer; }
+.stage-toggle button.active { background: var(--surface-3); color: var(--text); }
+
+.plate-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+.plate-card { background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: var(--radius-sm); overflow: hidden; }
+.plate-card.suspect { border-color: rgba(245,158,11,.4); }
+.plate-card .pc-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--border-soft); }
+.plate-card .pc-text { font-family: var(--mono); font-size: 21px; font-weight: 700; letter-spacing: 1.5px; }
+.plate-card .pc-text.empty { color: var(--faint); font-size: 14px; letter-spacing: 0; }
+.plate-card .pc-body { display: flex; gap: 13px; padding: 13px 14px; }
+.plate-card .pc-crop { width: 148px; flex: none; border-radius: 7px; overflow: hidden; background: #05070c; border: 1px solid var(--border-soft); display: grid; place-items: center; }
+.plate-card .pc-crop img { width: 100%; display: block; }
+.plate-card .pc-crop .none { color: var(--faint); font-size: 11px; padding: 14px; text-align: center; }
+.pc-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.kv { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; border-bottom: 1px dashed var(--border-soft); padding-bottom: 6px; }
+.kv:last-child { border-bottom: 0; padding-bottom: 0; }
+.kv .k { color: var(--muted); }
+.kv .v { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.confbar { height: 5px; border-radius: 4px; background: var(--surface-3); overflow: hidden; }
+.confbar > span { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--accent), var(--cyan)); }
+.frags { display: flex; flex-wrap: wrap; gap: 5px; }
+.frag { font-family: var(--mono); font-size: 11px; background: var(--surface-3); border: 1px solid var(--border-soft); border-radius: 6px; padding: 2px 7px; color: #cdd7ea; }
+
+/* ==========================================================================
+   Behavior live view
+   ========================================================================== */
+.video-stage { position: relative; background: #04060b; border-radius: var(--radius-sm); aspect-ratio: 16/9; display: grid; place-items: center; overflow: hidden; }
+.video-stage img { width: 100%; height: 100%; object-fit: contain; display: none; }
+.video-stage.live img { display: block; }
+.video-stage .placeholder { color: var(--faint); text-align: center; padding: 20px; font-size: 13px; }
+.video-stage .placeholder .spinner { width: 26px; height: 26px; margin: 0 auto 10px; border: 3px solid var(--surface-3); border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.hud { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; flex-wrap: wrap; gap: 7px; pointer-events: none; }
+.hud .hchip {
+  background: rgba(6,10,18,.76); backdrop-filter: blur(6px);
+  border: 1px solid rgba(255,255,255,.08); border-radius: 8px;
+  padding: 4px 10px; font-size: 11.5px; font-variant-numeric: tabular-nums;
+  display: flex; align-items: center; gap: 6px;
+}
+.hud .hchip b { font-weight: 700; }
+.hud .hchip .lbl { color: var(--muted); text-transform: uppercase; font-size: 9.5px; letter-spacing: .6px; }
+.hud .rec { color: #ff8f8f; }
+.hud .rec .bdot { width: 7px; height: 7px; border-radius: 50%; background: var(--red); animation: pulse 1.6s infinite; }
+
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.metric { background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 10px; padding: 10px 12px; }
+.metric .k { font-size: 10px; text-transform: uppercase; letter-spacing: .7px; color: var(--muted); }
+.metric .v { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; }
+
+/* ==========================================================================
+   Tables
+   ========================================================================== */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border-soft); vertical-align: top; white-space: nowrap; }
+th { color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: .7px; font-weight: 700; background: rgba(255,255,255,.015); position: sticky; top: 0; }
+td.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+tbody tr:hover { background: rgba(255,255,255,.02); }
+.empty-state { color: var(--faint); text-align: center; padding: 30px 16px; font-size: 12.5px; }
+.sev { font-weight: 700; }
+.sev-High { color: #ff8f8f; }
+.sev-Medium { color: #fbc44d; }
+.sev-Low { color: #8fc0ff; }
+
+/* ==========================================================================
+   Toasts
+   ========================================================================== */
+#toasts { position: fixed; right: 18px; bottom: 18px; z-index: 100; display: flex; flex-direction: column; gap: 9px; max-width: min(400px, 90vw); }
+.toast {
+  background: var(--surface-3); border: 1px solid var(--border);
+  border-left: 3px solid var(--accent); border-radius: 10px;
+  padding: 11px 14px; font-size: 12.5px; box-shadow: var(--shadow);
+  animation: slide .2s ease;
+}
+.toast.err { border-left-color: var(--red); }
+.toast.ok { border-left-color: var(--green); }
+.toast .t-title { font-weight: 700; margin-bottom: 2px; }
+.toast .t-body { color: var(--muted); word-break: break-word; }
+@keyframes slide { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.footer-note { margin-top: 26px; padding: 14px 16px; border: 1px dashed var(--border); border-radius: var(--radius-sm); color: var(--muted); font-size: 11.5px; line-height: 1.65; }
+.footer-note strong { color: #c2cde3; }
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">VI</div>
+    <div class="brand-text">
+      <h1>Vehicle Intelligence Studio</h1>
+      <div class="sub">Pakistani ANPR &middot; Behavior / incident detection</div>
+    </div>
+  </div>
+  <nav class="tabs" id="tabs">
+    <button class="tab active" data-view="anpr">ANPR Studio</button>
+    <button class="tab" data-view="behavior">Behavior Studio <span class="dot" id="behaviorDot" style="display:none"></span></button>
+    <button class="tab" data-view="runs">Run Archive</button>
+  </nav>
+  <div class="topbar-right">
+    <div class="health-pill" id="healthPill" title="System health">
+      <span class="pulse" id="healthPulse"></span>
+      <span id="healthText">Checking&hellip;</span>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<!-- ======================================================================
+     VIEW 1 — ANPR STUDIO (Model 1)
+     ====================================================================== -->
+<section class="view active" id="view-anpr">
+  <div class="grid-2">
+    <!-- input column -->
+    <div class="col">
+      <div class="panel">
+        <div class="panel-head"><h2>Input image</h2></div>
+        <div class="panel-body">
+          <div class="dropzone" id="anprDrop">
+            <div class="big">Drop an image or click to browse</div>
+            <div class="small">JPG / PNG / WEBP &middot; roadside vehicle photos</div>
+            <div class="file-name hidden" id="anprFileName"></div>
+          </div>
+          <input type="file" id="anprFile" accept="image/*" class="hidden">
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>Sample gallery</h2><span class="spacer"></span><span class="hint" id="anprSampleCount"></span></div>
+        <div class="panel-body tight">
+          <div class="sample-grid" id="anprSamples">
+            <div class="empty-state" style="grid-column:1/-1">Loading samples&hellip;</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>Detection controls</h2></div>
+        <div class="panel-body">
+          <div class="field">
+            <label>Detector confidence <span class="value" id="confVal">0.25</span></label>
+            <input type="range" id="confRange" min="0.05" max="0.90" step="0.05" value="0.25">
+            <div class="hint" style="margin-top:5px">Lower = catch faint plates, more false positives.</div>
+          </div>
+          <div class="field">
+            <label>Min aspect ratio (w/h) <span class="value" id="aspectVal">1.20</span></label>
+            <input type="range" id="aspectRange" min="1.00" max="3.00" step="0.05" value="1.20">
+            <div class="hint" style="margin-top:5px">Boxes below this are flagged suspect and skip OCR.</div>
+          </div>
+          <div class="field">
+            <label class="switch">
+              <input type="checkbox" id="aspectFilter" checked>
+              <span class="track"></span>
+              <span>Aspect filter <span class="hint">(suppress square-ish false positives)</span></span>
+            </label>
+          </div>
+          <button class="btn btn-primary btn-block" id="anprRun">Run plate recognition</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- results column -->
+    <div class="col">
+      <div class="chip-row" id="anprChips">
+        <div class="chip"><div class="k">Detections</div><div class="v" id="chipDets">&mdash;</div></div>
+        <div class="chip"><div class="k">Plates read</div><div class="v" id="chipRead">&mdash;</div></div>
+        <div class="chip"><div class="k">Detector</div><div class="v" id="chipDetMs">&mdash;<small> ms</small></div></div>
+        <div class="chip"><div class="k">OCR</div><div class="v" id="chipOcrMs">&mdash;<small> ms</small></div></div>
+        <div class="chip"><div class="k">End to end</div><div class="v" id="chipTotalMs">&mdash;<small> ms</small></div></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Stage</h2><span class="spacer"></span>
+          <span class="hint" id="anprStageMeta"></span>
+          <div class="stage-toggle">
+            <button class="active" id="tabAnnotated">Annotated</button>
+            <button id="tabOriginal">Original</button>
+          </div>
+        </div>
+        <div class="panel-body tight">
+          <div class="stage" id="anprStage">
+            <div class="placeholder" id="anprPlaceholder">Pick a sample or upload an image, then run recognition.<br>The detector finds the plate; the aspect gate filters false positives; EasyOCR reads the text.</div>
+            <img id="anprStageImg" alt="detection result" class="hidden">
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>Plate crops &amp; readings</h2></div>
+        <div class="panel-body">
+          <div class="plate-cards" id="anprCards">
+            <div class="empty-state" style="grid-column:1/-1">No results yet.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-note">
+        <strong>Model 1 — plate pipeline.</strong> Fine-tuned YOLO detector
+        (<code class="mono">pk_plate_finetune_v2</code>) &rarr; geometric aspect gate &rarr; two-pass EasyOCR
+        &rarr; line clustering &rarr; post-processing. Reported figures (100% detection recall, mAP@50 0.9769)
+        come from small evaluation sets and are indicative, not certified. The legacy single-model page remains at
+        <a href="/legacy">/legacy</a>.
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================================
+     VIEW 2 — BEHAVIOR STUDIO (Model 2)
+     ====================================================================== -->
+<section class="view" id="view-behavior">
+  <div class="grid-behavior">
+    <!-- control column -->
+    <div class="col">
+      <div class="panel">
+        <div class="panel-head"><h2>Video source</h2></div>
+        <div class="panel-body">
+          <div class="segmented" id="srcMode" style="margin-bottom:13px">
+            <button class="active" data-src="samples">Samples</button>
+            <button data-src="upload">Upload</button>
+          </div>
+
+          <div id="srcSamples">
+            <div class="sample-list" id="behaviorSamples">
+              <div class="empty-state">Loading&hellip;</div>
+            </div>
+          </div>
+
+          <div id="srcUpload" class="hidden">
+            <div class="dropzone" id="videoDrop">
+              <div class="big">Drop a clip or click to browse</div>
+              <div class="small" id="videoDropHint">MP4 / AVI / MOV / MKV</div>
+              <div class="file-name hidden" id="videoFileName"></div>
+            </div>
+            <input type="file" id="videoFile" accept="video/*" class="hidden">
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>Run settings</h2></div>
+        <div class="panel-body">
+          <div class="field">
+            <label>Mode</label>
+            <div class="segmented" id="behaviorMode">
+              <button class="active" data-mode="tracking-only">Tracking only</button>
+              <button data-mode="full">Full rules</button>
+            </div>
+            <div class="hint" id="modeHint" style="margin-top:8px">Detector + ByteTrack, no geometry needed. Validates track-id stability.</div>
+          </div>
+          <div class="field">
+            <label class="switch">
+              <input type="checkbox" id="behaviorLoop">
+              <span class="track"></span>
+              <span>Loop clip</span>
+            </label>
+          </div>
+          <div class="field">
+            <label>FPS override <span class="hint">(blank = container FPS)</span></label>
+            <input type="number" id="behaviorFps" min="1" max="120" step="0.5" placeholder="auto">
+          </div>
+          <div style="display:flex; gap:9px">
+            <button class="btn btn-primary" style="flex:1" id="behaviorStart">Start run</button>
+            <button class="btn btn-danger hidden" id="behaviorStop" style="flex:1">Stop</button>
+          </div>
+          <div id="behaviorBanners" style="margin-top:14px"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>Rules</h2></div>
+        <div class="panel-body tight hint" style="line-height:1.9">
+          <div><span class="badge info">stopped_vehicle</span> speed below threshold inside a lane</div>
+          <div><span class="badge info">wrong_way</span> movement opposes lane direction</div>
+          <div><span class="badge info">sudden_decel</span> sharp speed drop in a short window</div>
+          <div><span class="badge info">collision_proxy</span> sustained overlap then deceleration</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- live column -->
+    <div class="col">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Live annotated view</h2><span class="spacer"></span>
+          <span class="badge idle" id="behaviorStatusBadge"><span class="bdot"></span> Idle</span>
+        </div>
+        <div class="panel-body tight">
+          <div class="video-stage" id="videoStage">
+            <div class="placeholder" id="videoPlaceholder">
+              <div class="spinner"></div>
+              Pick a clip and press <b>Start run</b>.<br>
+              The stream shows tracker ids, lane geometry, and rule highlights as they happen.
+            </div>
+            <img id="behaviorStream" alt="live behavior stream">
+            <div class="hud hidden" id="hud">
+              <div class="hchip rec" id="hudRec"><span class="bdot"></span> LIVE</div>
+              <div class="hchip"><span class="lbl">FPS</span><b id="hudFps">&mdash;</b></div>
+              <div class="hchip"><span class="lbl">Frame</span><b id="hudFrame">0</b></div>
+              <div class="hchip"><span class="lbl">Active</span><b id="hudActive">0</b></div>
+              <div class="hchip"><span class="lbl">Tracks</span><b id="hudTotal">0</b></div>
+              <div class="hchip"><span class="lbl">Clock</span><b id="hudClock">&mdash;</b></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="metrics" id="behaviorMetrics">
+        <div class="metric"><div class="k">Status</div><div class="v" id="mStatus">&mdash;</div></div>
+        <div class="metric"><div class="k">Mode</div><div class="v" id="mMode">&mdash;</div></div>
+        <div class="metric"><div class="k">Throughput</div><div class="v" id="mFps">&mdash;</div></div>
+        <div class="metric"><div class="k">Frames</div><div class="v" id="mFrames">0</div></div>
+        <div class="metric"><div class="k">Active tracks</div><div class="v" id="mActive">0</div></div>
+        <div class="metric"><div class="k">Distinct tracks</div><div class="v" id="mTotal">0</div></div>
+        <div class="metric"><div class="k">Events</div><div class="v" id="mEvents">0</div></div>
+        <div class="metric"><div class="k">Clock</div><div class="v" id="mClock">&mdash;</div></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Incident events</h2><span class="spacer"></span>
+          <span class="hint" id="eventsCount">0 events</span>
+          <button class="btn btn-sm btn-ghost" id="exportEvents">Export JSON</button>
+        </div>
+        <div class="panel-body tight" style="padding:0">
+          <div class="table-wrap" style="max-height:380px; overflow-y:auto">
+            <table>
+              <thead>
+                <tr><th>Time</th><th>Incident</th><th>Severity</th><th>Zone</th><th>Tracks</th><th>Class</th><th>Det. conf.</th></tr>
+              </thead>
+              <tbody id="eventsBody">
+                <tr><td colspan="7" class="empty-state">No events. Start a run &mdash; in tracking-only mode no rules fire, by design.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="panel-body hint" style="border-top:1px solid var(--border-soft)">
+          <strong style="color:#c2cde3">Read this before quoting an event:</strong>
+          <code class="mono">confidence</code> is <b>detection</b> confidence &mdash; not the probability the incident
+          occurred. Speeds inside events are body-lengths per second (bl/s), never km/h. All thresholds are
+          <b>PLACEHOLDER and unvalidated</b> until the Step 8 evaluation harness reports per-rule precision/recall.
+          The camera is assumed <b>static</b>.
+        </div>
+      </div>
+
+      <div class="panel hidden" id="summaryPanel">
+        <div class="panel-head"><h2>Run summary</h2><span class="spacer"></span><span class="hint" id="summaryRunDir"></span></div>
+        <div class="panel-body">
+          <div class="metrics">
+            <div class="metric"><div class="k">Frames processed</div><div class="v" id="sFrames">&mdash;</div></div>
+            <div class="metric"><div class="k">Distinct tracks</div><div class="v" id="sTracks">&mdash;</div></div>
+            <div class="metric"><div class="k">Events</div><div class="v" id="sEvents">&mdash;</div></div>
+            <div class="metric"><div class="k">Clock</div><div class="v" id="sClock">&mdash;</div></div>
+            <div class="metric"><div class="k">Camera motion</div><div class="v" id="sMotion">&mdash;</div></div>
+          </div>
+          <div class="hint" id="summaryNote" style="margin-top:12px"></div>
+        </div>
+      </div>
+
+      <div class="footer-note">
+        <strong>Model 2 — behavior pipeline.</strong> COCO-pretrained <code class="mono">yolo11m.pt</code> (vehicle
+        classes only) &rarr; ByteTrack &rarr; fps-aware track store &rarr; rule layer &rarr; contract
+        <code class="mono">events.json</code> + snapshots under
+        <code class="mono">web_app/behavior_runs/</code>. Runs are also available from the standalone offline
+        review tool (<code class="mono">python -m model2_behavior.scripts.serve_viewer</code>, port 8765) — same
+        pipeline, stdlib-only page.
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================================
+     VIEW 3 — RUN ARCHIVE
+     ====================================================================== -->
+<section class="view" id="view-runs">
+  <div class="panel">
+    <div class="panel-head">
+      <h2>Behavior run archive</h2><span class="spacer"></span>
+      <button class="btn btn-sm" id="reloadRuns">Refresh</button>
+    </div>
+    <div class="panel-body tight" style="padding:0">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Run</th><th>Created</th><th>Mode</th><th>Source</th><th>Frames</th><th>Events</th><th>Breakdown</th><th>Camera</th><th>Artifacts</th></tr>
+          </thead>
+          <tbody id="runsBody">
+            <tr><td colspan="9" class="empty-state">Loading&hellip;</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="footer-note">
+    Each run folder holds the full output contract: <code class="mono">events.json</code>,
+    <code class="mono">effective_config.json</code>, <code class="mono">effective_tracker.yaml</code>, and
+    <code class="mono">run_summary.json</code>. Artifacts are served only from inside
+    <code class="mono">web_app/behavior_runs/</code> — path traversal is rejected.
+  </div>
+</section>
+
+</main>
+
+<div id="toasts"></div>
+
+<script>
+"use strict";
+
+/* ==========================================================================
+   Helpers
+   ========================================================================== */
+const $ = (id) => document.getElementById(id);
+
+function toast(title, body, kind) {
+  const box = document.createElement("div");
+  box.className = "toast " + (kind || "");
+  box.innerHTML = '<div class="t-title"></div><div class="t-body"></div>';
+  box.querySelector(".t-title").textContent = title;
+  box.querySelector(".t-body").textContent = body || "";
+  $("toasts").appendChild(box);
+  setTimeout(() => { box.style.opacity = "0"; box.style.transition = "opacity .3s"; }, 5200);
+  setTimeout(() => box.remove(), 5600);
+}
+
+async function api(url, options) {
+  const res = await fetch(url, options);
+  let payload = null;
+  try { payload = await res.json(); } catch (e) { /* non-JSON (stream) */ }
+  if (!res.ok) {
+    const detail = payload && payload.detail ? payload.detail : ("HTTP " + res.status);
+    throw new Error(detail);
+  }
+  return payload;
+}
+
+function fmt(v, digits) { return (v === null || v === undefined || v === "") ? "—" : Number(v).toFixed(digits === undefined ? 2 : digits); }
+function esc(s) { return String(s === null || s === undefined ? "" : s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+/* ==========================================================================
+   Tabs
+   ========================================================================== */
+const pollers = {};
+function activateView(name) {
+  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.view === name));
+  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + name));
+  if (history.replaceState) history.replaceState(null, "", "#" + name);
+  if (name === "behavior") { pollBehaviorStatus(); startBehaviorPolling(); } else { stopBehaviorPolling(); }
+  if (name === "runs") loadRuns();
+}
+$("tabs").addEventListener("click", (e) => {
+  const btn = e.target.closest(".tab");
+  if (btn) activateView(btn.dataset.view);
+});
+
+/* ==========================================================================
+   Health
+   ========================================================================== */
+async function checkHealth() {
+  const pulse = $("healthPulse"), text = $("healthText");
+  try {
+    const h = await api("/api/health");
+    pulse.className = "pulse ok";
+    const m2 = h.model2 || {};
+    const plate = "ANPR " + (h.weights_size_mb || "?") + " MB";
+    const behav = (m2.full_mode_available ? "Behavior ready" : (m2.status || "").replace("ready ", "Behavior "));
+    text.innerHTML = "<strong>" + esc(h.device || "CPU") + "</strong> · " + esc(plate) + " · " + esc(behav);
+    $("healthPill").title = "Detector: " + esc(h.weights_path) + "\nBehavior: " + esc(m2.weights_path || "");
+  } catch (e) {
+    pulse.className = "pulse bad";
+    text.innerHTML = "<strong>Server unreachable</strong>";
+  }
+}
+
+/* ==========================================================================
+   ANPR STUDIO
+   ========================================================================== */
+let anprSelection = null;   // {kind:'file'|'sample', file?, source?, name?}
+let anprData = null;
+let stageMode = "annotated";
+
+$("confRange").addEventListener("input", (e) => { $("confVal").textContent = Number(e.target.value).toFixed(2); });
+$("aspectRange").addEventListener("input", (e) => { $("aspectVal").textContent = Number(e.target.value).toFixed(2); });
+
+const anprDrop = $("anprDrop"), anprFileInput = $("anprFile");
+anprDrop.addEventListener("click", () => anprFileInput.click());
+anprDrop.addEventListener("dragover", (e) => { e.preventDefault(); anprDrop.classList.add("drag"); });
+anprDrop.addEventListener("dragleave", () => anprDrop.classList.remove("drag"));
+anprDrop.addEventListener("drop", (e) => {
+  e.preventDefault(); anprDrop.classList.remove("drag");
+  if (e.dataTransfer.files.length) selectAnprFile(e.dataTransfer.files[0]);
+});
+anprFileInput.addEventListener("change", () => { if (anprFileInput.files.length) selectAnprFile(anprFileInput.files[0]); });
+
+function selectAnprFile(file) {
+  anprSelection = { kind: "file", file: file };
+  $("anprFileName").textContent = file.name + " (" + (file.size / 1024).toFixed(0) + " KB)";
+  $("anprFileName").classList.remove("hidden");
+  document.querySelectorAll("#anprSamples .sample-thumb").forEach((t) => t.classList.remove("selected"));
+  // Immediate preview
+  const url = URL.createObjectURL(file);
+  $("anprStageImg").src = url;
+  $("anprStageImg").classList.remove("hidden");
+  $("anprPlaceholder").classList.add("hidden");
+}
+
+async function loadAnprSamples() {
+  try {
+    const data = await api("/api/samples");
+    const grid = $("anprSamples");
+    grid.innerHTML = "";
+    const samples = data.samples || [];
+    $("anprSampleCount").textContent = samples.length + " images";
+    samples.forEach((s) => {
+      const div = document.createElement("div");
+      div.className = "sample-thumb";
+      div.title = s.name;
+      div.innerHTML = '<img loading="lazy" alt=""><div class="cat"></div>';
+      div.querySelector("img").src = "/api/sample-image/" + encodeURIComponent(s.source) + "/" + encodeURIComponent(s.name);
+      div.querySelector(".cat").textContent = s.category;
+      div.addEventListener("click", () => {
+        anprSelection = { kind: "sample", source: s.source, name: s.name };
+        document.querySelectorAll("#anprSamples .sample-thumb").forEach((t) => t.classList.remove("selected"));
+        div.classList.add("selected");
+        $("anprFileName").textContent = s.name;
+        $("anprFileName").classList.remove("hidden");
+        $("anprStageImg").src = div.querySelector("img").src;
+        $("anprStageImg").classList.remove("hidden");
+        $("anprPlaceholder").classList.add("hidden");
+      });
+      grid.appendChild(div);
+    });
+    if (!samples.length) grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1">No sample images found.</div>';
+  } catch (e) {
+    toast("Samples failed to load", e.message, "err");
+  }
+}
+
+$("anprRun").addEventListener("click", async () => {
+  if (!anprSelection) { toast("Nothing selected", "Upload an image or pick a sample first.", "err"); return; }
+  const btn = $("anprRun");
+  btn.disabled = true; btn.textContent = "Running…";
+  try {
+    const fd = new FormData();
+    if (anprSelection.kind === "file") fd.append("file", anprSelection.file);
+    else { fd.append("sample_source", anprSelection.source); fd.append("sample_name", anprSelection.name); }
+    fd.append("conf_threshold", $("confRange").value);
+    fd.append("enable_aspect_filter", $("aspectFilter").checked ? "true" : "false");
+    fd.append("min_aspect", $("aspectRange").value);
+    anprData = await api("/api/predict", { method: "POST", body: fd });
+    renderAnpr(anprData);
+  } catch (e) {
+    toast("Recognition failed", e.message, "err");
+  } finally {
+    btn.disabled = false; btn.textContent = "Run plate recognition";
+  }
+});
+
+function renderAnpr(d) {
+  $("chipDets").textContent = d.num_detections;
+  $("chipRead").textContent = d.num_plates_read;
+  $("chipDetMs").innerHTML = fmt(d.timing.det_ms, 1) + "<small> ms</small>";
+  $("chipOcrMs").innerHTML = fmt(d.timing.ocr_ms, 1) + "<small> ms</small>";
+  $("chipTotalMs").innerHTML = fmt(d.timing.total_ms, 1) + "<small> ms</small>";
+  $("anprStageMeta").textContent = d.filename + " · " + d.image_size.width + "×" + d.image_size.height;
+  $("anprStageImg").src = stageMode === "annotated" ? d.annotated_image : d.original_image;
+  $("anprStageImg").classList.remove("hidden");
+  $("anprPlaceholder").classList.add("hidden");
+
+  const cards = $("anprCards");
+  cards.innerHTML = "";
+  if (!d.detections.length) {
+    cards.innerHTML = '<div class="empty-state" style="grid-column:1/-1">No plates detected. Try lowering the confidence threshold.</div>';
+    return;
+  }
+  d.detections.forEach((det) => {
+    const card = document.createElement("div");
+    card.className = "plate-card" + (det.is_suspect_aspect ? " suspect" : "");
+    const text = det.clean_text || det.text;
+    const frags = (det.fragments || []).map((f) => '<span class="frag">' + esc(f) + "</span>").join("");
+    card.innerHTML =
+      '<div class="pc-head">' +
+        '<span class="pc-text' + (text ? "" : " empty") + '">' + esc(text || (det.is_suspect_aspect ? "SUSPECT ASPECT — OCR skipped" : "No text read")) + "</span>" +
+        (det.is_suspect_aspect ? '<span class="badge warn" style="margin-left:auto">Suspect aspect</span>' : "") +
+      "</div>" +
+      '<div class="pc-body">' +
+        '<div class="pc-crop">' + (det.crop_base64 ? '<img alt="plate crop" src="' + det.crop_base64 + '">' : '<div class="none">no crop</div>') + "</div>" +
+        '<div class="pc-meta">' +
+          '<div><div class="kv"><span class="k">OCR confidence</span><span class="v">' + (det.ocr_conf > 0 ? (det.ocr_conf * 100).toFixed(1) + "%" : "—") + '</span></div>' +
+          '<div class="confbar" style="margin-top:5px"><span style="width:' + Math.round((det.ocr_conf || 0) * 100) + '%"></span></div></div>' +
+          '<div class="kv"><span class="k">Detection confidence</span><span class="v">' + (det.det_conf * 100).toFixed(1) + "%</span></div>" +
+          '<div class="kv"><span class="k">Aspect (w/h)</span><span class="v">' + fmt(det.aspect, 2) + "</span></div>" +
+          '<div class="kv"><span class="k">Box</span><span class="v">[' + det.box.join(", ") + "]</span></div>" +
+          (frags ? '<div class="frags">' + frags + "</div>" : "") +
+        "</div>" +
+      "</div>";
+    cards.appendChild(card);
+  });
+}
+
+$("tabAnnotated").addEventListener("click", () => {
+  if (!anprData) return;
+  stageMode = "annotated";
+  $("tabAnnotated").classList.add("active"); $("tabOriginal").classList.remove("active");
+  $("anprStageImg").src = anprData.annotated_image;
+});
+$("tabOriginal").addEventListener("click", () => {
+  if (!anprData) return;
+  stageMode = "original";
+  $("tabOriginal").classList.add("active"); $("tabAnnotated").classList.remove("active");
+  $("anprStageImg").src = anprData.original_image;
+});
+
+/* ==========================================================================
+   BEHAVIOR STUDIO
+   ========================================================================== */
+let behaviorSelection = null;   // {kind:'sample'|'upload', name}
+let behaviorMode = "tracking-only";
+let statusTimer = null;
+let lastEventCount = -1;
+
+// -- source mode toggle
+$("srcMode").addEventListener("click", (e) => {
+  const btn = e.target.closest("button"); if (!btn) return;
+  document.querySelectorAll("#srcMode button").forEach((b) => b.classList.toggle("active", b === btn));
+  const uploading = btn.dataset.src === "upload";
+  $("srcSamples").classList.toggle("hidden", uploading);
+  $("srcUpload").classList.toggle("hidden", !uploading);
+});
+
+// -- mode toggle
+$("behaviorMode").addEventListener("click", async (e) => {
+  const btn = e.target.closest("button"); if (!btn) return;
+  behaviorMode = btn.dataset.mode;
+  document.querySelectorAll("#behaviorMode button").forEach((b) => b.classList.toggle("active", b === btn));
+  updateModeHint();
+});
+
+async function loadCapabilities() {
+  try {
+    const data = await api("/api/behavior/status");
+    const caps = data.capabilities || {};
+    window.__caps = caps;
+    const fullBtn = document.querySelector('#behaviorMode button[data-mode="full"]');
+    if (!caps.full_available) {
+      fullBtn.disabled = true; fullBtn.style.opacity = ".5";
+      if (behaviorMode === "full") {
+        behaviorMode = "tracking-only";
+        document.querySelectorAll("#behaviorMode button").forEach((b) => b.classList.toggle("active", b.dataset.mode === "tracking-only"));
+      }
+    } else {
+      fullBtn.disabled = false; fullBtn.style.opacity = "1";
+    }
+    window.__fullBlockedReason = caps.full_blocked_reason || "";
+    updateModeHint();
+  } catch (e) { /* health poller will surface server issues */ }
+}
+
+function updateModeHint() {
+  const hint = $("modeHint");
+  if (behaviorMode === "full") {
+    const lanes = (window.__caps && window.__caps.lane_names) || [];
+    hint.innerHTML = lanes.length
+      ? "Rules active on lane(s): <b>" + esc(lanes.join(", ")) + "</b>. stopped_vehicle &amp; wrong_way use authored geometry."
+      : esc(window.__fullBlockedReason || "Requires authored lane geometry.");
+  } else {
+    hint.textContent = "Detector + ByteTrack, no geometry needed. Validates track-id stability.";
+  }
+}
+
+async function loadBehaviorSamples() {
+  try {
+    const data = await api("/api/behavior/samples");
+    const list = $("behaviorSamples");
+    list.innerHTML = "";
+    $("videoDropHint").textContent = "MP4 / AVI / MOV / MKV · max " + (data.max_upload_mb || 512) + " MB";
+    const all = (data.samples || []).map((c) => Object.assign({ group: "Sample" }, c))
+      .concat((data.uploads || []).map((c) => Object.assign({ group: "Upload" }, c)));
+    if (!all.length) {
+      list.innerHTML = '<div class="empty-state">No clips found. Drop one in <code class="mono">model2_behavior/samples/</code> or upload one.</div>';
+      return;
+    }
+    all.forEach((clip) => {
+      const row = document.createElement("div");
+      row.className = "sample-row";
+      row.innerHTML = '<span class="badge ' + (clip.group === "Sample" ? "info" : "idle") + '">' + clip.group + "</span>" +
+                      '<span class="nm">' + esc(clip.name) + "</span>" +
+                      '<span class="meta">' + clip.size_mb + " MB</span>";
+      row.addEventListener("click", () => {
+        behaviorSelection = { kind: "sample", name: clip.name };
+        document.querySelectorAll("#behaviorSamples .sample-row").forEach((r) => r.classList.remove("selected"));
+        row.classList.add("selected");
+      });
+      list.appendChild(row);
+    });
+  } catch (e) {
+    $("behaviorSamples").innerHTML = '<div class="empty-state">Could not load clips: ' + esc(e.message) + "</div>";
+  }
+}
+
+// -- upload
+const videoDrop = $("videoDrop"), videoInput = $("videoFile");
+videoDrop.addEventListener("click", () => videoInput.click());
+videoDrop.addEventListener("dragover", (e) => { e.preventDefault(); videoDrop.classList.add("drag"); });
+videoDrop.addEventListener("dragleave", () => videoDrop.classList.remove("drag"));
+videoDrop.addEventListener("drop", (e) => { e.preventDefault(); videoDrop.classList.remove("drag"); if (e.dataTransfer.files.length) uploadVideo(e.dataTransfer.files[0]); });
+videoInput.addEventListener("change", () => { if (videoInput.files.length) uploadVideo(videoInput.files[0]); });
+
+async function uploadVideo(file) {
+  const fd = new FormData(); fd.append("file", file);
+  $("videoFileName").textContent = "Uploading " + file.name + "…";
+  $("videoFileName").classList.remove("hidden");
+  try {
+    const res = await api("/api/behavior/upload", { method: "POST", body: fd });
+    behaviorSelection = { kind: "upload", name: res.name };
+    $("videoFileName").textContent = res.name + " · " + res.size_mb + " MB — ready";
+    toast("Clip uploaded", res.name, "ok");
+    loadBehaviorSamples();
+  } catch (e) {
+    $("videoFileName").textContent = "Upload failed: " + e.message;
+    toast("Upload failed", e.message, "err");
+  }
+}
+
+// -- start / stop
+$("behaviorStart").addEventListener("click", async () => {
+  if (!behaviorSelection) { toast("No clip selected", "Pick a sample or upload a clip first.", "err"); return; }
+  const fd = new FormData();
+  fd.append("source", behaviorSelection.name);
+  fd.append("mode", behaviorMode);
+  fd.append("loop", $("behaviorLoop").checked ? "true" : "false");
+  const fps = $("behaviorFps").value;
+  if (fps) fd.append("fps", fps);
+  try {
+    await api("/api/behavior/start", { method: "POST", body: fd });
+    lastEventCount = -1;
+    setStreamOn();
+    pollBehaviorStatus();
+    startBehaviorPolling();
+  } catch (e) {
+    toast("Could not start run", e.message, "err");
+    showBanner("err", "Run refused", e.message);
+  }
+});
+
+$("behaviorStop").addEventListener("click", async () => {
+  try {
+    await api("/api/behavior/stop", { method: "POST" });
+    toast("Stopping", "The run finishes its current frame, then halts.", "ok");
+  } catch (e) { toast("Stop failed", e.message, "err"); }
+});
+
+function setStreamOn() {
+  const img = $("behaviorStream");
+  img.src = "/api/behavior/stream?ts=" + Date.now();
+  $("videoStage").classList.add("live");
+  $("videoPlaceholder").classList.add("hidden");
+  $("hud").classList.remove("hidden");
+}
+function setStreamOff() {
+  const img = $("behaviorStream");
+  img.removeAttribute("src");
+  $("videoStage").classList.remove("live");
+  $("videoPlaceholder").classList.remove("hidden");
+  $("hud").classList.add("hidden");
+}
+
+function showBanner(kind, title, body) {
+  const box = $("behaviorBanners");
+  const div = document.createElement("div");
+  div.className = "banner " + kind;
+  div.innerHTML = '<span class="ico">' + (kind === "err" ? "⛔" : kind === "warn" ? "⚠" : "ℹ") + "</span><div><strong>" + esc(title) + "</strong><br>" + esc(body) + "</div>";
+  box.appendChild(div);
+  setTimeout(() => div.remove(), 14000);
+}
+
+async function pollBehaviorStatus() {
+  try {
+    const data = await api("/api/behavior/status");
+    renderBehaviorStatus(data);
+    const ev = await api("/api/behavior/events");
+    renderEvents(ev.events || []);
+  } catch (e) { /* transient */ }
+}
+
+function startBehaviorPolling() {
+  if (statusTimer) return;
+  statusTimer = setInterval(pollBehaviorStatus, 1000);
+}
+function stopBehaviorPolling() {
+  if (statusTimer) { clearInterval(statusTimer); statusTimer = null; }
+}
+
+function renderBehaviorStatus(data) {
+  const stats = data.stats;
+  const badge = $("behaviorStatusBadge");
+  if (!stats) {
+    badge.className = "badge idle"; badge.innerHTML = '<span class="bdot"></span> Idle';
+    ["mStatus","mMode","mClock"].forEach((k) => $(k).textContent = "—");
+    $("mFrames").textContent = "0"; $("mActive").textContent = "0"; $("mTotal").textContent = "0";
+    $("behaviorDot").style.display = "none";
+    return;
+  }
+  const st = stats.status;
+  const label = { starting: "Starting", running: "Running", finished: "Finished", error: "Error", refused: "Refused" }[st] || st;
+  badge.className = "badge " + (st === "running" ? "running" : st === "starting" ? "starting" : st === "finished" ? "finished" : st === "refused" ? "refused" : "idle");
+  badge.innerHTML = '<span class="bdot"></span> ' + esc(label);
+  $("behaviorDot").style.display = data.active ? "inline-block" : "none";
+
+  $("mStatus").textContent = label;
+  $("mMode").textContent = stats.mode;
+  $("mFps").textContent = stats.fps ? fmt(stats.fps, 1) : "—";
+  $("mFrames").textContent = stats.frame_index;
+  $("mActive").textContent = stats.active_tracks;
+  $("mTotal").textContent = stats.total_tracks;
+  $("mEvents").textContent = stats.event_count;
+  $("mClock").textContent = stats.clock_source ? stats.clock_source.toUpperCase() : "—";
+
+  $("hudFps").textContent = stats.fps ? fmt(stats.fps, 1) : "—";
+  $("hudFrame").textContent = stats.frame_index;
+  $("hudActive").textContent = stats.active_tracks;
+  $("hudTotal").textContent = stats.total_tracks;
+  $("hudClock").textContent = stats.clock_source ? stats.clock_source.toUpperCase() : "—";
+  $("hudRec").style.display = data.active ? "flex" : "none";
+
+  $("behaviorStart").classList.toggle("hidden", data.active);
+  $("behaviorStop").classList.toggle("hidden", !data.active);
+
+  if (stats.message) {
+    const kind = st === "error" || st === "refused" ? "err" : "warn";
+    if (window.__lastMessage !== stats.message) {
+      window.__lastMessage = stats.message;
+      showBanner(kind, label, stats.message);
+    }
+    if (st === "refused" || st === "error") setStreamOff();
+  }
+
+  // Summary on completion
+  const rs = stats.run_summary;
+  if (rs) {
+    $("summaryPanel").classList.remove("hidden");
+    $("summaryRunDir").textContent = data.run_dir || "";
+    $("sFrames").textContent = rs.frames_processed !== undefined ? rs.frames_processed : "—";
+    $("sTracks").textContent = rs.total_tracks !== undefined ? rs.total_tracks : "—";
+    $("sEvents").textContent = rs.events !== undefined ? rs.events : "—";
+    $("sClock").textContent = rs.clock_source ? rs.clock_source.toUpperCase() : "—";
+    const cm = rs.camera_motion || {};
+    $("sMotion").textContent = rs.camera_motion_suspected ? "⚠ Suspected" : (cm.checked ? "Static ✓" : "—");
+    $("summaryNote").textContent = rs.note || "";
+    if (rs.camera_motion_suspected) {
+      if (window.__motionFlagged !== rs) {
+        window.__motionFlagged = rs;
+        showBanner("warn", "Static-camera check tripped",
+          "The scene's global shift crossed the threshold, so image-relative speeds and fixed lane geometry may be invalid. Review this footage before trusting its events.");
+      }
+    }
+  }
+
+  if (st === "finished" || st === "error" || st === "refused") {
+    stopBehaviorPolling();
+    setTimeout(setStreamOff, 1200);
+  }
+}
+
+function renderEvents(events) {
+  if (events.length === lastEventCount) return;
+  lastEventCount = events.length;
+  $("eventsCount").textContent = events.length + (events.length === 1 ? " event" : " events");
+  const body = $("eventsBody");
+  if (!events.length) {
+    body.innerHTML = '<tr><td colspan="7" class="empty-state">No events yet. In tracking-only mode no rules fire, by design.</td></tr>';
+    return;
+  }
+  body.innerHTML = "";
+  events.slice().reverse().forEach((ev) => {
+    const tr = document.createElement("tr");
+    const sev = ev.severity || "Low";
+    tr.innerHTML =
+      '<td class="mono">' + esc((ev.timestamp || "").replace("T", " ").replace("Z", "")) + "</td>" +
+      "<td><b>" + esc(ev.incident_type) + "</b></td>" +
+      '<td class="sev sev-' + esc(sev) + '">' + esc(sev) + "</td>" +
+      "<td>" + esc(ev.zone_id || "—") + "</td>" +
+      '<td class="mono">' + esc((ev.track_ids || []).join(", ")) + "</td>" +
+      "<td>" + esc((ev.vehicle_classes || []).join(", ")) + "</td>" +
+      '<td class="mono">' + (ev.confidence !== undefined ? (ev.confidence * 100).toFixed(0) + "%" : "—") + "</td>";
+    body.appendChild(tr);
+  });
+}
+
+$("exportEvents").addEventListener("click", async () => {
+  try {
+    const ev = await api("/api/behavior/events");
+    if (!ev.events.length) { toast("Nothing to export", "No events have fired in this run.", "err"); return; }
+    const blob = new Blob([JSON.stringify(ev.events, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "behavior_events_" + new Date().toISOString().replace(/[:.]/g, "-") + ".json";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  } catch (e) { toast("Export failed", e.message, "err"); }
+});
+
+/* ==========================================================================
+   RUN ARCHIVE
+   ========================================================================== */
+async function loadRuns() {
+  const body = $("runsBody");
+  try {
+    const data = await api("/api/behavior/runs");
+    const runs = data.runs || [];
+    if (!runs.length) {
+      body.innerHTML = '<tr><td colspan="9" class="empty-state">No runs yet. Every behavior run writes its artifacts here.</td></tr>';
+      return;
+    }
+    body.innerHTML = "";
+    runs.forEach((run) => {
+      const counts = Object.keys(run.event_counts || {}).map((k) => k + " ×" + run.event_counts[k]).join(" · ");
+      const links = ["events.json", "run_summary.json", "effective_config.json"]
+        .map((f) => '<a href="/api/behavior/runs/' + encodeURIComponent(run.name) + "/" + f + '" target="_blank" rel="noopener">' + f + "</a>")
+        .join(" · ");
+      const tr = document.createElement("tr");
+      tr.innerHTML =
+        '<td class="mono">' + esc(run.name) + "</td>" +
+        "<td>" + esc(run.created) + "</td>" +
+        "<td>" + esc(run.mode || "—") + "</td>" +
+        '<td class="mono">' + esc(run.source || "—") + "</td>" +
+        '<td class="mono">' + (run.frames !== undefined && run.frames !== null ? run.frames : "—") + "</td>" +
+        '<td class="mono">' + run.events + "</td>" +
+        "<td>" + esc(counts || "—") + "</td>" +
+        "<td>" + (run.camera_motion_suspected ? '<span class="badge warn">⚠ Suspected</span>' : (run.camera_motion_checked ? '<span class="badge ok">Static ✓</span>' : "—")) + "</td>" +
+        '<td style="white-space:normal">' + links + "</td>";
+      body.appendChild(tr);
+    });
+  } catch (e) {
+    body.innerHTML = '<tr><td colspan="9" class="empty-state">Could not load runs: ' + esc(e.message) + "</td></tr>";
+  }
+}
+$("reloadRuns").addEventListener("click", loadRuns);
+
+/* ==========================================================================
+   Init
+   ========================================================================== */
+(function init() {
+  const hash = (location.hash || "").replace("#", "");
+  checkHealth();
+  setInterval(checkHealth, 15000);
+  loadAnprSamples();
+  loadBehaviorSamples();
+  loadCapabilities();
+  loadRuns();
+  if (["anpr", "behavior", "runs"].indexOf(hash) >= 0) activateView(hash);
+})();
+</script>
+</body>
+</html>

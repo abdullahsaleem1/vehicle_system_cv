@@ -19,7 +19,7 @@ import numpy as np
 import torch
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse, FileResponse
+from fastapi.responses import HTMLResponse, JSONResponse, FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from ultralytics import YOLO
@@ -29,6 +29,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 DETECTOR_PATH = ROOT_DIR / "plate_detection" / "pakistani_finetune" / "weights" / "pk_plate_finetune_v2" / "weights" / "best.pt"
 VAL_DIR = ROOT_DIR / "plate_detection" / "pakistani_finetune" / "data" / "images" / "val"
 CARS_DIR = ROOT_DIR / "Pakistani License Number Plates Data" / "Cars"
+STUDIO_HTML = Path(__file__).resolve().parent / "ui" / "studio.html"
 
 PLATE_CHARSET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-"
 PAD_FRACTION = 0.08
@@ -208,7 +209,28 @@ def get_health():
     device_name = torch.cuda.get_device_name(0) if cuda_avail else "CPU"
     detector = get_detector()
     num_params = sum(p.numel() for p in detector.model.parameters())
-    
+
+    # Model 2 status is a light probe (files + YAML only) — no torch/YOLO
+    # import on this path, so health stays fast and cannot be taken down by a
+    # behavior-side failure.
+    try:
+        import web_app.behavior_bridge as behavior_bridge
+
+        caps = behavior_bridge.probe_capabilities()
+        model2 = {
+            "status": "ready" if caps["full_available"] else "ready (tracking-only)",
+            "weights_path": caps["weights"]["path"],
+            "weights_available": bool(caps["weights"]["exists"]),
+            "weights_size_mb": caps["weights"]["size_mb"],
+            "lanes_configured": caps["lane_names"],
+            "full_mode_available": caps["full_available"],
+            "full_mode_blocked_reason": caps["full_blocked_reason"] or None,
+            "samples_available": len(caps["samples"]),
+            "session": behavior_bridge.SESSION.status()["active"],
+        }
+    except Exception as exc:  # noqa: BLE001 - reported, never hidden
+        model2 = {"status": f"unavailable: {exc}", "full_mode_available": False}
+
     return {
         "status": "healthy",
         "weights_path": str(DETECTOR_PATH),
@@ -218,6 +240,7 @@ def get_health():
         "cuda_available": cuda_avail,
         "device": device_name,
         "easyocr_status": "ready (en)",
+        "model2": model2,
     }
 
 @app.get("/api/samples")
@@ -350,6 +373,153 @@ async def predict_plate(
         "annotated_image": annotated_b64,
         "original_image": orig_b64,
     }
+
+
+# ---------------------------------------------------------------------------
+# Model 2 — behavior / incident detector (FR-20, pending supervisor sign-off)
+#
+# These endpoints delegate to web_app.behavior_bridge, which reuses Model 2's
+# own ViewerState / ViewerRunner / BehaviorPipeline. No pipeline logic is
+# duplicated here.
+# ---------------------------------------------------------------------------
+
+def _behavior_bridge():
+    """Import the Model 2 bridge lazily.
+
+    Model 2's stack (torch + ultralytics + ByteTrack) must not be imported at
+    module load: the studio has to boot and serve Model 1 even if Model 2's
+    environment is incomplete.
+    """
+    import web_app.behavior_bridge as behavior_bridge
+    return behavior_bridge
+
+
+def _source_error_detail(exc: Exception) -> str:
+    return str(exc)
+
+
+@app.get("/api/behavior/status")
+def behavior_status():
+    """Live run state: frame index, throughput, tracks, and final summary."""
+    bridge = _behavior_bridge()
+    payload = bridge.SESSION.status()
+    payload["capabilities"] = bridge.probe_capabilities()
+    payload["config_path"] = str(bridge.CONFIG_PATH)
+    return payload
+
+
+@app.get("/api/behavior/samples")
+def behavior_samples():
+    """List supervised sample clips and studio uploads."""
+    bridge = _behavior_bridge()
+    return {
+        "samples": bridge.list_clips(bridge.SAMPLES_DIR),
+        "uploads": bridge.list_clips(bridge.UPLOADS_DIR),
+        "max_upload_mb": bridge.MAX_UPLOAD_BYTES // (1024 * 1024),
+    }
+
+
+@app.post("/api/behavior/upload")
+async def behavior_upload(file: UploadFile = File(...)):
+    """Store a clip for later runs. Size- and extension-checked."""
+    bridge = _behavior_bridge()
+    data = await file.read()
+    try:
+        stored = bridge.save_upload(file.filename or "clip.mp4", data)
+    except bridge.SourceError as exc:
+        raise HTTPException(status_code=400, detail=_source_error_detail(exc))
+    return {"status": "uploaded", **stored}
+
+
+@app.post("/api/behavior/start")
+async def behavior_start(
+    source: str = Form(...),
+    mode: str = Form("tracking-only"),
+    loop: bool = Form(False),
+    fps: Optional[float] = Form(None),
+):
+    """Start a behavior run (one at a time — the GPU budget belongs to it)."""
+    bridge = _behavior_bridge()
+    try:
+        return bridge.SESSION.start(source_name=source, mode=mode, loop=loop, fps=fps)
+    except bridge.SessionBusyError as exc:
+        raise HTTPException(status_code=409, detail=_source_error_detail(exc))
+    except (bridge.SourceError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=_source_error_detail(exc))
+    except Exception as exc:  # noqa: BLE001 - surfaced to the UI with the cause
+        raise HTTPException(status_code=500, detail=f"Run failed to start: {exc}")
+
+
+@app.post("/api/behavior/stop")
+def behavior_stop():
+    """Stop the active run; the thread finishes its current frame first."""
+    bridge = _behavior_bridge()
+    return {"status": "stopping", **bridge.SESSION.stop()}
+
+
+@app.get("/api/behavior/events")
+def behavior_events():
+    """Events emitted by the active run so far (contract JSON)."""
+    return {"events": _behavior_bridge().SESSION.events()}
+
+
+@app.get("/api/behavior/stream")
+def behavior_stream():
+    """MJPEG stream of the active run's annotated frames.
+
+    Ends when the run ends so the browser falls back to its idle state rather
+    than hanging on a silent connection.
+    """
+    bridge = _behavior_bridge()
+    state = bridge.SESSION.state
+    if state is None:
+        raise HTTPException(status_code=409, detail="No behavior run is active. Start one first.")
+
+    boundary = "model2frame"
+
+    def generate():
+        last = None
+        while True:
+            frame = bridge.SESSION.frame()
+            if frame is None or frame is last:
+                if state.status in ("finished", "error", "refused"):
+                    break
+                bridge.SESSION.wait_for_frame(0.05)
+                continue
+            yield (
+                b"--" + boundary.encode()
+                + b"\r\nContent-Type: image/jpeg\r\nContent-Length: "
+                + str(len(frame)).encode()
+                + b"\r\n\r\n" + frame + b"\r\n"
+            )
+            last = frame
+        try:
+            yield b"--" + boundary.encode() + b"--\r\n"
+        except Exception:  # noqa: BLE001 - client navigated away
+            return
+
+    return StreamingResponse(
+        generate(),
+        media_type=f"multipart/x-mixed-replace; boundary={boundary}",
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.get("/api/behavior/runs")
+def behavior_runs():
+    """Past runs under web_app/behavior_runs/, newest first."""
+    return {"runs": _behavior_bridge().SESSION.list_runs()}
+
+
+@app.get("/api/behavior/runs/{run_name}/{artifact}")
+def behavior_run_artifact(run_name: str, artifact: str):
+    """Fetch a run artifact (events.json, run_summary.json, effective_config.json)."""
+    bridge = _behavior_bridge()
+    try:
+        path = bridge.SESSION.run_artifact(run_name, artifact)
+    except bridge.SourceError as exc:
+        raise HTTPException(status_code=404, detail=_source_error_detail(exc))
+    return FileResponse(str(path))
 
 
 # Embed Interactive UI
@@ -1173,6 +1343,16 @@ INDEX_HTML = """
 
 @app.get("/", response_class=HTMLResponse)
 def index_view():
+    """The production studio: Model 1 (plates) and Model 2 (behavior) in one UI."""
+    if not STUDIO_HTML.is_file():
+        # Degraded fallback: never serve a 500 because a template moved.
+        return HTMLResponse(content=INDEX_HTML)
+    return HTMLResponse(content=STUDIO_HTML.read_text(encoding="utf-8"))
+
+
+@app.get("/legacy", response_class=HTMLResponse)
+def legacy_index_view():
+    """The original Model 1-only studio page, kept for continuity."""
     return HTMLResponse(content=INDEX_HTML)
 
 def main():

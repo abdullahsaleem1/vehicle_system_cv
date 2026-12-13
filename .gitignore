@@ -74,3 +74,36 @@ plate_detection/datasets/
 ocr_integration/outputs*/
 ocr_integration/outputs_cars_test/
 ocr_integration/*_results.json
+
+# ---------------------------------------------------------------------------
+# Model 2 (Tier A) behavior detector - FR-20 (pending supervisor sign-off)
+# ---------------------------------------------------------------------------
+# Downloaded weights live on local disk and are NOT redistributed via git.
+# models/MANIFEST.json IS tracked (it records the verified hash and source);
+# the weight binaries themselves are not.
+model2_behavior/models/*.pt
+model2_behavior/models/*.pth
+model2_behavior/models/*.part
+!model2_behavior/models/MANIFEST.json
+
+# Per-run logs, annotated videos, event JSON, and effective tracker configs
+model2_behavior/logs/
+model2_behavior/outputs/
+model2_behavior/venv/
+outputs/
+
+# Sample footage supplied by the supervisor for local validation. NEVER committed:
+# it may contain real plates and faces.
+model2_behavior/samples/
+
+# ---------------------------------------------------------------------------
+# Web studio (web_app) - Model 1 + Model 2 unified UI
+# ---------------------------------------------------------------------------
+# Uploaded clips and per-run behavior artifacts (events.json, snapshots,
+# effective_config.json) are regenerated locally and may contain real plates
+# / faces. The directories are created on demand; only their contents are
+# ignored so an empty tree is not tracked.
+web_app/uploads/behavior/*
+web_app/behavior_runs/*
+!web_app/uploads/behavior/.gitkeep
+!web_app/behavior_runs/.gitkeep
