@@ -56,7 +56,11 @@ switch ($Command) {
     Invoke-Pg 'psql.exe' @('-h', '127.0.0.1', '-p', $Port, '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-c', "CREATE DATABASE $DbName OWNER $AppUser;")
     Write-Host "Initialised cluster, role '$AppUser' and database '$DbName' on 127.0.0.1:$Port (server is running)."
   }
-  'start'  { Invoke-Pg 'pg_ctl.exe' @('-D', $Data, '-l', $Log, '-w', 'start') }
+  'start'  {
+    & (Join-Path $Bin 'pg_ctl.exe') -D $Data status *> $null
+    if ($LASTEXITCODE -eq 0) { Write-Host 'PostgreSQL is already running.' }
+    else { Invoke-Pg 'pg_ctl.exe' @('-D', $Data, '-l', $Log, '-w', 'start') }
+  }
   'stop'   { Invoke-Pg 'pg_ctl.exe' @('-D', $Data, '-m', 'fast', '-w', 'stop') }
   'status' { & (Join-Path $Bin 'pg_ctl.exe') -D $Data status }
   'psql'   { $env:PGPASSWORD = $AppPw; & (Join-Path $Bin 'psql.exe') -h 127.0.0.1 -p $Port -U $AppUser $DbName }
