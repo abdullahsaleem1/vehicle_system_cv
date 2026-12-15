@@ -1,0 +1,177 @@
+"""IVVSP API application entry point.
+
+Run (from the repository root)::
+
+    .\\yolo_env\\Scripts\\python.exe -m uvicorn ivvsp.main:app --app-dir services/api --host 0.0.0.0 --port 8080
+
+Interactive API docs: http://127.0.0.1:8080/docs  ·  OpenAPI JSON: /openapi.json
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+import mimetypes
+import time
+from contextlib import asynccontextmanager
+
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect, status
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from . import __version__
+from .config import get_settings
+from .db import SessionLocal, get_db
+from .deps import ADMIN_ROLES, user_from_token
+from .jobs import mark_stale_cameras, run_purge
+from .logic import media_root
+from .metrics import RateLimiter, metrics
+from .models import Evidence, Role
+from .realtime import Client, hub
+from .routers import alerts, auth, cases, citizen, detections, edge, governance, notifications, review, users, watchlist, zones
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+log = logging.getLogger("ivvsp")
+settings = get_settings()
+limiter = RateLimiter(settings.rate_limit_per_minute)
+
+
+async def _maintenance_loop() -> None:
+    last_purge = 0.0
+    while True:
+        await asyncio.sleep(15)
+        try:
+            with SessionLocal() as db:
+                await asyncio.to_thread(mark_stale_cameras, db)
+            if time.time() - last_purge > 24 * 3600:
+                with SessionLocal() as db:
+                    await asyncio.to_thread(run_purge, db)
+                last_purge = time.time()
+        except Exception:  # keep the loop alive; errors are logged
+            log.exception("maintenance loop error")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    hub.bind_loop(asyncio.get_running_loop())
+    media_root()
+    task = asyncio.create_task(_maintenance_loop())
+    log.info("IVVSP API %s started (env=%s)", __version__, settings.environment)
+    yield
+    task.cancel()
+
+
+TAGS = [
+    {"name": "Auth", "description": "FR-01 registration, OTP, JWT login/refresh/logout"},
+    {"name": "Users", "description": "FR-01 staff provisioning (super-admin)"},
+    {"name": "Zones & Cameras", "description": "FR-03 zones, devices, stream checks, health"},
+    {"name": "Detections", "description": "FR-02/16/17/18 ingest, search, Re-ID, travel path"},
+    {"name": "Alerts", "description": "FR-04 alert lifecycle"},
+    {"name": "Watchlist", "description": "FR-09 flagged plates"},
+    {"name": "Cases", "description": "FR-05/06 case workflow and evidence"},
+    {"name": "Citizen", "description": "FR-10..15 mobile-app endpoints"},
+    {"name": "Citizen input review", "description": "Admin queue for reports, complaints, vehicles, advisories"},
+    {"name": "Notifications", "description": "In-app notifications"},
+    {"name": "Governance & Analytics", "description": "FR-07 privacy, FR-08 audit, analytics, NFR-21 health"},
+    {"name": "Edge sync", "description": "FR-19 offline cache synchronisation"},
+]
+
+app = FastAPI(
+    title="IVVSP API",
+    version=__version__,
+    description=(
+        "Intelligent Vehicle Verification, Surveillance & Public Safety Platform.\n\n"
+        "Authenticate with `POST /api/v1/auth/login`, then send `Authorization: Bearer <access_token>`.\n"
+        "Real-time events: `ws://<host>/ws?token=<access_token>`."
+    ),
+    openapi_tags=TAGS,
+    lifespan=lifespan,
+)
+app.add_middleware(CORSMiddleware, allow_origins=settings.cors_list, allow_credentials=False,
+                   allow_methods=["*"], allow_headers=["*"])
+
+
+@app.middleware("http")
+async def guard(request: Request, call_next):
+    start = time.perf_counter()
+    path = request.url.path
+    if path.startswith("/api/") and "/ingest/" not in path and "/edge/" not in path and "/heartbeat" not in path:
+        ip = request.client.host if request.client else "unknown"
+        ok, retry = limiter.check(ip)
+        if not ok:
+            return JSONResponse({"detail": "Rate limit exceeded (100 requests/minute)"}, status_code=429,
+                                headers={"Retry-After": str(retry)})
+    response = await call_next(request)
+    elapsed = (time.perf_counter() - start) * 1000
+    if path.startswith("/api/"):
+        metrics.observe(elapsed)
+    response.headers["X-Response-Time-ms"] = f"{elapsed:.1f}"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
+for r in (auth, users, zones, detections, alerts, watchlist, cases, citizen, review, notifications, governance, edge):
+    app.include_router(r.router)
+
+
+@app.get("/", include_in_schema=False)
+def root():
+    return {"service": "IVVSP API", "version": __version__, "docs": "/docs", "openapi": "/openapi.json"}
+
+
+@app.get("/media/{path:path}", tags=["Notifications"], summary="Protected media (snapshots, evidence, audio)")
+def media(path: str, request: Request, token: str | None = Query(None, description="Access token (for <img src>)"),
+          db: Session = Depends(get_db)):
+    raw = token
+    if raw is None:
+        auth_header = request.headers.get("authorization", "")
+        raw = auth_header.split(" ", 1)[1] if " " in auth_header else None
+    if not raw:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not authenticated")
+    user, _ = user_from_token(db, raw)
+    root = media_root().resolve()
+    target = (root / path).resolve()
+    if root not in target.parents or not target.is_file():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "File not found")
+    if user.role == Role.CITIZEN:
+        owned = db.scalar(select(Evidence.id).where(Evidence.file_path == path, Evidence.uploaded_by == user.id))
+        if owned is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "File not found")
+    media_type = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+    return FileResponse(target, media_type=media_type, headers={"Cache-Control": "private, max-age=3600"})
+
+
+@app.websocket("/ws")
+async def websocket_endpoint(ws: WebSocket, token: str = Query(...)):
+    with SessionLocal() as db:
+        try:
+            user, _ = user_from_token(db, token)
+        except HTTPException:
+            await ws.close(code=4401)
+            return
+        client = Client(ws=ws, user_id=user.id, role=user.role.value,
+                        zone_id=user.zone_id if user.role in ADMIN_ROLES else None)
+    await ws.accept()
+    hub.add(client)
+    await ws.send_json({"event": "hello", "data": {"user_id": str(user.id), "role": user.role.value,
+                                                   "zone_id": str(client.zone_id) if client.zone_id else None}})
+
+    async def sender():
+        while True:
+            msg = await client.queue.get()
+            await ws.send_text(msg)
+
+    send_task = asyncio.create_task(sender())
+    try:
+        while True:
+            msg = await ws.receive_text()       # client pings keep the socket alive
+            if msg == "ping":
+                await ws.send_json({"event": "pong"})
+    except WebSocketDisconnect:
+        pass
+    finally:
+        send_task.cancel()
+        hub.remove(client)

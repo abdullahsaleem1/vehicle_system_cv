@@ -107,3 +107,17 @@ web_app/uploads/behavior/*
 web_app/behavior_runs/*
 !web_app/uploads/behavior/.gitkeep
 !web_app/behavior_runs/.gitkeep
+
+# --- IVVSP platform (local-only artifacts) ---
+infra/pg/
+infra/pgdata/
+infra/pgdata.log
+infra/backups/
+services/api/.env
+services/api/media/
+services/vision/cache/
+services/edge/cache/
+services/api/seed_credentials.local.md
+services/api/media_test/
+services/api/.coverage
+services/api/htmlcov/

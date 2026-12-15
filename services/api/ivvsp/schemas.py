@@ -1,0 +1,675 @@
+"""Pydantic request/response models. These define the public API contract."""
+from __future__ import annotations
+
+import uuid
+from datetime import date, datetime
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+from .models import (
+    AlertStatus,
+    AlertType,
+    CameraHealth,
+    CaseStatus,
+    CaseType,
+    ComplaintCategory,
+    NotifyPref,
+    Priority,
+    ReportStatus,
+    ReportType,
+    Role,
+    Severity,
+    VehicleVerification,
+    WatchReason,
+    WatchStatus,
+)
+
+CNIC_PATTERN = r"^\d{5}-?\d{7}-?\d$"
+PHONE_PATTERN = r"^(\+92|0)3\d{2}-?\d{7}$"
+
+
+class ORM(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class Message(BaseModel):
+    detail: str
+
+
+# ------------------------------------------------------------------ auth
+class CitizenRegister(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+    cnic: str = Field(pattern=CNIC_PATTERN, examples=["35202-1234567-1"])
+    phone: str = Field(pattern=PHONE_PATTERN, examples=["03001234567"])
+    consent: bool = Field(description="Citizen accepts the privacy policy (stored as a consent record)")
+
+    @field_validator("password")
+    @classmethod
+    def strong_password(cls, v: str) -> str:
+        if not any(c.isdigit() for c in v) or not any(c.isalpha() for c in v):
+            raise ValueError("Password must contain letters and digits")
+        return v
+
+
+class RegisterResponse(BaseModel):
+    user_id: uuid.UUID
+    otp_sent_to: str
+    dev_otp: str | None = Field(None, description="Only present in development mode (no SMS gateway)")
+
+
+class OtpVerify(BaseModel):
+    user_id: uuid.UUID
+    code: str = Field(pattern=r"^\d{6}$")
+
+
+class OtpResend(BaseModel):
+    user_id: uuid.UUID
+
+
+class LoginRequest(BaseModel):
+    email: EmailStr
+    password: str
+
+
+class RefreshRequest(BaseModel):
+    refresh_token: str
+
+
+class LogoutRequest(BaseModel):
+    refresh_token: str | None = None
+
+
+class TokenPair(BaseModel):
+    access_token: str
+    refresh_token: str
+    token_type: str = "bearer"
+    access_expires_at: datetime
+    refresh_expires_at: datetime
+    user: UserOut
+
+
+class ChangePassword(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class PushTokenIn(BaseModel):
+    push_token: str = Field(max_length=255)
+
+
+# ------------------------------------------------------------------ users
+class UserOut(ORM):
+    id: uuid.UUID
+    name: str
+    email: str
+    role: Role
+    zone_id: uuid.UUID | None
+    is_active: bool
+    is_verified: bool
+    phone: str | None = None
+    cnic: str | None = None
+    created_at: datetime
+    last_login_at: datetime | None = None
+
+
+class AdminCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+    role: Role
+    phone: str | None = Field(None, pattern=PHONE_PATTERN)
+    zone_id: uuid.UUID | None = None
+
+
+class UserUpdate(BaseModel):
+    name: str | None = Field(None, min_length=2, max_length=100)
+    role: Role | None = None
+    zone_id: uuid.UUID | None = None
+    is_active: bool | None = None
+
+
+# ------------------------------------------------------------------ zones / cameras
+class ZoneIn(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    description: str | None = None
+    city: str | None = None
+    boundary: dict = Field(description="GeoJSON Polygon, coordinates as [lng, lat]")
+    alert_thresholds: dict = Field(default_factory=lambda: {"min_plate_confidence": 0.4})
+
+
+class ZoneUpdate(BaseModel):
+    name: str | None = None
+    description: str | None = None
+    city: str | None = None
+    boundary: dict | None = None
+    alert_thresholds: dict | None = None
+
+
+class ZoneOut(ORM):
+    id: uuid.UUID
+    name: str
+    description: str | None
+    city: str | None
+    boundary: dict
+    center_lat: float
+    center_lng: float
+    alert_thresholds: dict
+    created_at: datetime
+    camera_count: int = 0
+
+
+class CameraIn(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    zone_id: uuid.UUID
+    ip_address: str | None = None
+    stream_url: str = Field(description="rtsp://..., http(s)://... or a local video file path for demos")
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+    is_edge: bool = False
+    enabled: bool = True
+
+
+class CameraUpdate(BaseModel):
+    name: str | None = None
+    zone_id: uuid.UUID | None = None
+    ip_address: str | None = None
+    stream_url: str | None = None
+    lat: float | None = None
+    lng: float | None = None
+    is_edge: bool | None = None
+    enabled: bool | None = None
+
+
+class CameraOut(ORM):
+    id: uuid.UUID
+    name: str
+    zone_id: uuid.UUID
+    ip_address: str | None
+    stream_url: str
+    lat: float
+    lng: float
+    is_edge: bool
+    enabled: bool
+    health_status: CameraHealth
+    last_seen_at: datetime | None
+    fps: float | None
+    created_at: datetime
+
+
+class StreamCheck(BaseModel):
+    reachable: bool
+    detail: str
+    width: int | None = None
+    height: int | None = None
+    fps: float | None = None
+
+
+class Heartbeat(BaseModel):
+    status: CameraHealth = CameraHealth.ONLINE
+    fps: float | None = None
+    detail: str | None = None
+
+
+# ------------------------------------------------------------------ detections
+class BBox(BaseModel):
+    x1: float
+    y1: float
+    x2: float
+    y2: float
+
+
+class DetectionIngest(BaseModel):
+    camera_id: uuid.UUID
+    detected_at: datetime
+    plate: str | None = None
+    plate_confidence: float | None = Field(None, ge=0, le=1)
+    vehicle_confidence: float = Field(0.0, ge=0, le=1)
+    vehicle_type: str | None = None
+    vehicle_type_confidence: float | None = Field(None, ge=0, le=1)
+    color: str | None = None
+    color_confidence: float | None = Field(None, ge=0, le=1)
+    vehicle_bbox: BBox | None = None
+    plate_bbox: BBox | None = None
+    snapshot_b64: str | None = Field(None, description="JPEG, base64 (no data: prefix)")
+    plate_crop_b64: str | None = None
+    embedding: list[float] | None = None
+    track_id: int | None = None
+    client_event_id: str | None = Field(None, max_length=80)
+    source: str = "live"
+
+
+class DetectionOut(ORM):
+    id: uuid.UUID
+    camera_id: uuid.UUID
+    camera_name: str | None = None
+    zone_id: uuid.UUID
+    zone_name: str | None = None
+    plate: str | None
+    plate_display: str | None = None
+    plate_confidence: float | None
+    vehicle_confidence: float
+    vehicle_type: str | None
+    vehicle_type_confidence: float | None
+    color: str | None
+    color_confidence: float | None
+    vehicle_bbox: dict | None
+    plate_bbox: dict | None
+    snapshot_url: str | None = None
+    plate_crop_url: str | None = None
+    track_id: int | None
+    source: str
+    detected_at: datetime
+    watchlist_hit: bool = False
+
+
+class SimilarDetection(BaseModel):
+    detection: DetectionOut
+    similarity: float
+
+
+class AnomalyIngest(BaseModel):
+    """Behavior event from Model 2 (stopped vehicle, wrong way, sudden braking, collision proxy)."""
+    camera_id: uuid.UUID
+    event_type: str
+    occurred_at: datetime
+    severity: Severity = Severity.MEDIUM
+    track_id: int | None = None
+    confidence: float | None = None
+    details: dict = Field(default_factory=dict)
+    snapshot_b64: str | None = None
+
+
+# ------------------------------------------------------------------ alerts
+class AlertOut(ORM):
+    id: uuid.UUID
+    alert_type: AlertType
+    severity: Severity
+    status: AlertStatus
+    title: str
+    plate: str | None
+    details: dict
+    detection_id: uuid.UUID | None
+    related_detection_id: uuid.UUID | None
+    report_id: uuid.UUID | None
+    watchlist_id: uuid.UUID | None
+    zone_id: uuid.UUID | None
+    assigned_to: uuid.UUID | None
+    case_id: uuid.UUID | None
+    admin_action: str | None
+    created_at: datetime
+    updated_at: datetime
+    resolved_at: datetime | None
+    snapshot_url: str | None = None
+
+
+class AlertAction(BaseModel):
+    action: str = Field(pattern="^(acknowledge|escalate|dismiss|close|assign|link_case)$")
+    note: str | None = None
+    assigned_to: uuid.UUID | None = None
+    case_id: uuid.UUID | None = None
+
+
+# ------------------------------------------------------------------ watchlist
+class WatchlistIn(BaseModel):
+    plate: str
+    reason: WatchReason
+    notes: str | None = None
+    expiry_date: date | None = None
+    responsible_officer_id: uuid.UUID | None = None
+
+
+class WatchlistUpdate(BaseModel):
+    reason: WatchReason | None = None
+    notes: str | None = None
+    expiry_date: date | None = None
+    responsible_officer_id: uuid.UUID | None = None
+    status: WatchStatus | None = None
+
+
+class WatchlistOut(ORM):
+    id: uuid.UUID
+    plate: str
+    plate_display: str | None = None
+    reason: WatchReason
+    status: WatchStatus
+    notes: str | None
+    expiry_date: date | None
+    added_by: uuid.UUID | None
+    responsible_officer_id: uuid.UUID | None
+    source_report_id: uuid.UUID | None
+    created_at: datetime
+    updated_at: datetime
+
+
+# ------------------------------------------------------------------ cases
+class CaseIn(BaseModel):
+    title: str = Field(min_length=3, max_length=200)
+    case_type: CaseType
+    description: str = Field(min_length=3)
+    priority: Priority
+    zone_id: uuid.UUID | None = None
+    assigned_to: uuid.UUID | None = None
+    alert_ids: list[uuid.UUID] = Field(default_factory=list)
+    report_ids: list[uuid.UUID] = Field(default_factory=list)
+
+
+class CaseUpdate(BaseModel):
+    title: str | None = Field(None, min_length=3, max_length=200)
+    description: str | None = None
+    priority: Priority | None = None
+    case_type: CaseType | None = None
+
+
+class CaseStatusChange(BaseModel):
+    status: CaseStatus
+    note: str | None = None
+    resolution_notes: str | None = None
+
+
+class CaseAssign(BaseModel):
+    officer_id: uuid.UUID
+    note: str | None = None
+
+
+class CaseLinkIn(BaseModel):
+    target_type: str = Field(pattern="^(alert|report|complaint|detection)$")
+    target_id: uuid.UUID
+    note: str | None = None
+
+
+class CaseNoteIn(BaseModel):
+    body: str = Field(min_length=1)
+
+
+class CaseNoteOut(ORM):
+    id: uuid.UUID
+    author_id: uuid.UUID
+    author_name: str | None = None
+    kind: str
+    body: str
+    from_status: str | None
+    to_status: str | None
+    created_at: datetime
+
+
+class EvidenceOut(ORM):
+    id: uuid.UUID
+    case_id: uuid.UUID | None
+    report_id: uuid.UUID | None
+    complaint_id: uuid.UUID | None
+    original_name: str
+    mime_type: str
+    size_bytes: int
+    sha256: str
+    description: str | None
+    uploaded_by: uuid.UUID
+    created_at: datetime
+    url: str | None = None
+
+
+class CaseLinkOut(ORM):
+    id: uuid.UUID
+    target_type: str
+    target_id: uuid.UUID
+    note: str | None
+    created_at: datetime
+
+
+class CaseOut(ORM):
+    id: uuid.UUID
+    case_number: str
+    title: str
+    case_type: CaseType
+    description: str
+    priority: Priority
+    status: CaseStatus
+    zone_id: uuid.UUID | None
+    created_by: uuid.UUID
+    assigned_to: uuid.UUID | None
+    assigned_to_name: str | None = None
+    resolution_notes: str | None
+    summary: dict | None
+    created_at: datetime
+    updated_at: datetime
+    closed_at: datetime | None
+
+
+class CaseDetail(CaseOut):
+    links: list[CaseLinkOut] = []
+    timeline: list[CaseNoteOut] = []
+    evidence: list[EvidenceOut] = []
+
+
+# ------------------------------------------------------------------ citizen
+class VehicleStatusOut(BaseModel):
+    plate: str
+    plate_display: str
+    registration_status: str = Field(description="registered | unregistered | reported_stolen")
+    public_flag: str = Field(description="clear | suspicious")
+    indicator: str = Field(description="green | amber | red")
+    make: str | None = None
+    model: str | None = None
+    color: str | None = None
+    year: int | None = None
+    last_verified_at: datetime | None = None
+    message: str
+
+
+class ReportOut(ORM):
+    id: uuid.UUID
+    reference: str
+    report_type: ReportType
+    citizen_id: uuid.UUID
+    plate: str | None
+    description: str
+    lat: float | None
+    lng: float | None
+    address: str | None
+    incident_date: date | None
+    zone_id: uuid.UUID | None
+    status: ReportStatus
+    cross_reference: dict | None = None
+    admin_notes: str | None = None
+    created_at: datetime
+    updated_at: datetime
+    media: list[EvidenceOut] = []
+
+
+class ReportReview(BaseModel):
+    status: ReportStatus
+    admin_notes: str | None = None
+    confirm_watchlist: bool | None = Field(None, description="For lost/stolen plates: confirm or reject the auto-flag")
+
+
+class ComplaintOut(ORM):
+    id: uuid.UUID
+    reference: str
+    citizen_id: uuid.UUID
+    category: ComplaintCategory
+    plate: str | None
+    description: str
+    transcript: str | None
+    transcript_language: str | None
+    lat: float | None
+    lng: float | None
+    address: str | None
+    zone_id: uuid.UUID | None
+    status: ReportStatus
+    admin_notes: str | None = None
+    created_at: datetime
+    updated_at: datetime
+    has_audio: bool = False
+    media: list[EvidenceOut] = []
+
+
+class ComplaintReview(BaseModel):
+    status: ReportStatus
+    admin_notes: str | None = None
+
+
+class TranscriptionOut(BaseModel):
+    text: str
+    language: str | None
+    duration_s: float | None
+    suggested_category: ComplaintCategory | None
+
+
+class CitizenVehicleOut(ORM):
+    id: uuid.UUID
+    plate: str
+    plate_display: str | None = None
+    make: str
+    model: str
+    color: str
+    year: int
+    notify_pref: NotifyPref
+    verification: VehicleVerification
+    monitoring_enabled: bool
+    created_at: datetime
+
+
+class CitizenVehicleUpdate(BaseModel):
+    notify_pref: NotifyPref | None = None
+    monitoring_enabled: bool | None = None
+
+
+class VehicleSighting(BaseModel):
+    detected_at: datetime
+    zone_name: str | None
+    camera_name: str | None
+
+
+class AdvisoryIn(BaseModel):
+    title: str = Field(min_length=3, max_length=200)
+    body: str
+    zone_id: uuid.UUID | None = None
+    active: bool = True
+
+
+class AdvisoryOut(ORM):
+    id: uuid.UUID
+    title: str
+    body: str
+    zone_id: uuid.UUID | None
+    active: bool
+    created_at: datetime
+
+
+class ZoneSafetySummary(BaseModel):
+    zone_id: uuid.UUID
+    zone_name: str
+    city: str | None
+    incidents_last_7_days: int
+    incidents_last_30_days: int
+    level: str = Field(description="low | moderate | high")
+
+
+class NotificationOut(ORM):
+    id: uuid.UUID
+    kind: str
+    title: str
+    body: str
+    ref_type: str | None
+    ref_id: uuid.UUID | None
+    read: bool
+    created_at: datetime
+
+
+# ------------------------------------------------------------------ governance
+class AuditOut(ORM):
+    id: int
+    actor_id: uuid.UUID | None
+    actor_role: str | None
+    actor_name: str | None = None
+    action: str
+    resource_type: str | None
+    resource_id: str | None
+    details: dict
+    ip_address: str | None
+    created_at: datetime
+
+
+class PrivacySettings(BaseModel):
+    retention_days: dict[str, int] = Field(
+        default_factory=lambda: {"detections_unlinked": 90, "case_linked_after_close": 180,
+                                 "reports": 365, "audit_logs": 1825, "notifications": 90})
+    anonymize: dict[str, bool] = Field(
+        default_factory=lambda: {"cnic_in_exports": True, "phone_in_exports": True,
+                                 "plates_in_public_stats": True})
+
+
+class PurgeResult(BaseModel):
+    detections_deleted: int
+    snapshots_deleted: int
+    notifications_deleted: int
+    watchlist_expired: int
+    ran_at: datetime
+
+
+class EdgeEvent(DetectionIngest):
+    client_event_id: str = Field(max_length=80)
+
+
+class EdgeSyncIn(BaseModel):
+    camera_id: uuid.UUID
+    offline_from: datetime | None = None
+    offline_to: datetime | None = None
+    events: list[EdgeEvent] = Field(max_length=1000)
+
+
+class EdgeSyncOut(BaseModel):
+    batch_id: uuid.UUID
+    received: int
+    inserted: int
+    duplicates: int
+    errors: int
+    error_details: list[str] = []
+
+
+class StatsOverview(BaseModel):
+    detections_today: int
+    detections_last_hour: int
+    plates_read_today: int
+    open_alerts: int
+    high_alerts_open: int
+    open_cases: int
+    pending_reports: int
+    pending_complaints: int
+    cameras_online: int
+    cameras_total: int
+    watchlist_active: int
+
+
+class TimeBucket(BaseModel):
+    bucket: datetime
+    count: int
+
+
+class LabelCount(BaseModel):
+    label: str
+    count: int
+
+
+class SystemHealth(BaseModel):
+    status: str
+    version: str
+    database: str
+    cpu_percent: float | None
+    memory_percent: float | None
+    memory_used_mb: float | None
+    gpu: dict | None
+    api_latency_ms_p50: float | None
+    api_latency_ms_p95: float | None
+    requests_last_minute: int
+    websocket_clients: int
+    cameras: dict[str, int]
+    uptime_s: float
+    checked_at: datetime
+
+
+TokenPair.model_rebuild()
+
+AnyDict = dict[str, Any]
