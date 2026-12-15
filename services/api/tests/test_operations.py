@@ -46,6 +46,14 @@ def test_camera_register_and_heartbeat(client, world, h_super):
     assert cam["health_status"] == "online" and cam["fps"] == 12.5
 
 
+def test_worker_camera_list(client, world):
+    assert client.get("/api/v1/ingest/cameras").status_code == 401
+    cams = client.get("/api/v1/ingest/cameras", headers=INGEST).json()
+    assert {c["name"] for c in cams} >= {"Cam A1", "Cam B1", "Cam Far"}
+    edge = client.get("/api/v1/ingest/cameras", params={"edge": "true"}, headers=INGEST).json()
+    assert [c["name"] for c in edge] == ["Cam Far"]
+
+
 def test_zone_scoping_of_cameras(client, world, h_zadmin_a):
     cams = client.get("/api/v1/cameras", headers=h_zadmin_a).json()
     assert cams and all(c["zone_id"] == str(world["z1"]) for c in cams)

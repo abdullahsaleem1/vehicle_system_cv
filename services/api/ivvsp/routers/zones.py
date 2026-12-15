@@ -208,6 +208,15 @@ def check_camera(camera_id: uuid.UUID, request: Request, actor: User = Depends(r
     return result
 
 
+@router.get("/ingest/cameras", response_model=list[CameraOut], dependencies=[Depends(require_ingest_token)],
+            summary="Vision worker / edge agent: enabled cameras and their stream sources")
+def worker_cameras(edge: bool | None = None, db: Session = Depends(get_db)):
+    stmt = select(Camera).where(Camera.enabled.is_(True)).order_by(Camera.name)
+    if edge is not None:
+        stmt = stmt.where(Camera.is_edge.is_(edge))
+    return db.scalars(stmt).all()
+
+
 @router.post("/cameras/{camera_id}/heartbeat", response_model=Message, dependencies=[Depends(require_ingest_token)],
              summary="Device health heartbeat from the vision worker / edge agent")
 def heartbeat(camera_id: uuid.UUID, body: Heartbeat, db: Session = Depends(get_db)):

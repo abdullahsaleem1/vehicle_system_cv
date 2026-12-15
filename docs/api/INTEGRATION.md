@@ -1,0 +1,220 @@
+# IVVSP API: integration guide for the dashboard and mobile app
+
+This guide is for the two client teams:
+- **Web dashboard** (React), used by super admins, zone admins and officers.
+- **Mobile app** (React Native on Expo Go), used by citizens.
+
+The full machine-readable contract is in [`openapi.json`](openapi.json). Import it into Postman or Insomnia, or open the interactive docs at `http://<laptop-ip>:8080/docs` while the API is running.
+
+---
+
+## 1. Connecting
+
+| What | Value |
+|---|---|
+| Base URL (same laptop) | `http://127.0.0.1:8080` |
+| Base URL (phone or another laptop on the same Wi-Fi) | `http://<laptop-LAN-IP>:8080`; find the IP with `ipconfig` |
+| REST prefix | `/api/v1` |
+| WebSocket | `ws://<host>:8080/ws?token=<access_token>` |
+| Interactive docs | `http://<host>:8080/docs` |
+| Health check (no login) | `GET /api/v1/system/ping` returns `{"ok": true}` |
+
+**Expo Go needs the laptop's LAN IP, not `localhost`.** The phone and laptop must be on the same Wi-Fi. The first time the API starts, Windows asks whether to allow Python through the firewall. Allow it for **Private networks**.
+
+Demo accounts are created by the seed script. Their passwords are in `services/api/seed_credentials.local.md` on the backend laptop, which is not committed to git. Ask the backend owner for them.
+
+| Email | Role | Zone |
+|---|---|---|
+| superadmin@ivvsp.example.com | super_admin | all |
+| zoneadmin.gulberg@ivvsp.example.com | zone_admin | Gulberg |
+| zoneadmin.mall@ivvsp.example.com | zone_admin | Mall Road |
+| officer.gulberg@ivvsp.example.com | officer | Gulberg |
+| citizen@ivvsp.example.com | citizen | owns LEA-1856, already verified |
+| citizen2@ivvsp.example.com | citizen | - |
+
+---
+
+## 2. Authentication
+
+All endpoints except register, verify-otp, resend-otp, login, refresh and ping need the header
+
+```
+Authorization: Bearer <access_token>
+```
+
+### Login (both apps)
+```http
+POST /api/v1/auth/login
+{"email": "citizen@ivvsp.example.com", "password": "..."}
+```
+Response (`TokenPair`):
+```json
+{
+  "access_token": "eyJ...", "refresh_token": "eyJ...", "token_type": "bearer",
+  "access_expires_at": "2026-12-16T10:00:00Z", "refresh_expires_at": "2026-12-23T09:00:00Z",
+  "user": {"id": "uuid", "name": "Demo Citizen", "email": "...", "role": "citizen",
+           "zone_id": null, "is_active": true, "is_verified": true,
+           "phone": "0311*****11", "cnic": "35202-*****11-1"}
+}
+```
+- The access token lasts **60 minutes** and the refresh token **7 days**.
+- Route by `user.role`. The dashboard should refuse `citizen`, and the mobile app should accept only `citizen`.
+- The phone and CNIC are always masked in responses.
+
+### Refresh
+When any call returns **401**, call `POST /api/v1/auth/refresh` with `{"refresh_token": "..."}`. Store the new pair and retry once. Each refresh token works only once (rotation). If refresh also returns 401, send the user back to login.
+
+### Logout
+`POST /api/v1/auth/logout` with `{"refresh_token": "..."}` and the bearer header. Both tokens stop working immediately.
+
+### Citizen registration (mobile)
+```http
+POST /api/v1/auth/register
+{"name": "Ali Khan", "email": "ali@example.com", "password": "min 8 chars, letters+digits",
+ "cnic": "35202-1234567-1", "phone": "03001234567", "consent": true}
+```
+- `consent` must be `true` (privacy notice, FR-01).
+- CNIC format is `#####-#######-#`; the phone is `03XXXXXXXXX`.
+- Response is **201**: `{"user_id": "...", "otp_sent_to": "0300*****67", "dev_otp": "123456"}`.
+  - **`dev_otp` is only present in development mode** (no SMS gateway). Show it in a debug banner or auto-fill it during the demo.
+- Then call `POST /api/v1/auth/verify-otp` with `{"user_id": "...", "code": "123456"}`. It returns a `TokenPair`, so the user is logged in.
+- `POST /api/v1/auth/resend-otp` with `{"user_id": "..."}`.
+- **409** means the email, phone or CNIC is already registered.
+
+Other auth endpoints:
+- `GET /auth/me`
+- `POST /auth/change-password` with `{"current_password", "new_password"}`
+- `PUT /auth/push-token` with `{"push_token": "ExponentPushToken[...]"}`
+
+---
+
+## 3. Errors and conventions
+
+| Status | Meaning | Body |
+|---|---|---|
+| 400 | Bad request (e.g. wrong OTP) | `{"detail": "message"}` |
+| 401 | Missing, expired or revoked token | `{"detail": "..."}`: refresh, then log in again |
+| 403 | Role or zone not allowed | `{"detail": "..."}` |
+| 404 | Not found | `{"detail": "..."}` |
+| 409 | Conflict (duplicate, invalid status change) | `{"detail": "..."}` |
+| 415 | File type not allowed | `{"detail": "..."}` |
+| 422 | Validation error | `{"detail": [{"loc": [...], "msg": "..."}]}` or `{"detail": "message"}` |
+| 429 | More than 100 requests/minute from one IP | `{"detail": "Rate limit exceeded ..."}` |
+
+Conventions:
+- Show `detail` to the user when it is a string. When it is a list, show `detail[0].msg`.
+- **Paged lists** take `?page=1&page_size=25` and return `{"items": [...], "total": 123, "page": 1, "page_size": 25}`. These are alerts, detections, watchlist, cases, audit logs and users.
+- Times are ISO-8601 **UTC**. Convert to Asia/Karachi (UTC+5) for display.
+- **Plates** are accepted in any form (`lea-1856`, `LEA 1856`) and stored as `LEA1856`. Responses carry `plate` (`LEA1856`) and `plate_display` (`LEA-1856`).
+- **Images and files** come as relative URLs such as `"/media/detections/2026/12/16/abc.jpg"`. They are protected:
+  - In `<img>` or `<Image>`, use `http://<host>:8080/media/...?token=<access_token>`.
+  - With fetch or axios, send the bearer header.
+
+---
+
+## 4. Live updates (WebSocket)
+
+Connect to `ws://<host>:8080/ws?token=<access_token>`.
+- The first message is `{"event": "hello", "data": {"user_id", "role", "zone_id"}}`.
+- Send the text `ping` every 30 s; the server replies `{"event": "pong"}`.
+- An invalid token closes the socket with code **4401**. Refresh the token, then reconnect.
+- Reconnect with backoff (1 s, 2 s, 5 s, then 10 s at most).
+
+Every event has this envelope:
+```json
+{"event": "alert.created", "zone_id": "uuid-or-null", "data": {...}, "ts": "2026-12-16T09:00:00Z"}
+```
+
+| Event | Sent to | `data` | Use it to |
+|---|---|---|---|
+| `detection.created` | admins of that zone and super admins | a Detection, as in `GET /detections/{id}` | Prepend to the live feed |
+| `alert.created` | same | an Alert | Toast or siren, alert list, badge |
+| `alert.updated` | same | an Alert | Update the row's status |
+| `camera.health` | same | `{camera_id, name, status, fps?}` | Camera status dots |
+| `edge.synced` | same | `{camera_id, camera_name, inserted, duplicates}` | "Edge camera back online, 42 events synced" |
+| `zone.created` | same | `{id, name}` | Refresh the zone list |
+| `notification.created` | only the target user (citizens too) | `{id, kind, title, body, ref_type, ref_id}` | In-app notification and bell count |
+
+Citizens receive only `notification.created`.
+
+**Push on Expo Go.** Expo Go cannot receive remote push notifications on Android (that needs a development build). For the demo, the mobile app should:
+- keep the WebSocket open while it is in the foreground;
+- show a local notification with `expo-notifications` `scheduleNotificationAsync` when `notification.created` arrives;
+- poll `GET /notifications/unread-count` when it returns to the foreground.
+
+---
+
+## 5. Mobile app (citizen) endpoints
+
+Every one of these needs a citizen token. Admin tokens get 403.
+
+| Screen | Call |
+|---|---|
+| Vehicle status check (FR-10) | `GET /citizen/vehicle-status/{plate}` returns `{plate, plate_display, indicator: green\|amber\|red, message, make, model, color, year, registration_status}`. **amber** means not in the registry. **red** means reported stolen or on the watchlist. Owner data is never returned. |
+| Report suspicious vehicle (FR-12) | `POST /citizen/reports` as **multipart**: `report_type=suspicious_vehicle`, `description` (10+ chars), `plate?`, `lat`, `lng` (or `address`), `files` (repeatable, JPEG/PNG/MP4, up to 50 MB each) |
+| Report lost/stolen plate (FR-13) | Same endpoint: `report_type=lost_plate` or `stolen_plate`, `plate` required, and **at least one file** (registration document photo). The plate goes on the watchlist immediately. |
+| My reports | `GET /citizen/reports`, `GET /citizen/reports/{id}`; `status`: pending, under_review, resolved, dismissed. Each has a `reference` such as `RPT-20261216-AB12`. |
+| Voice to text (FR-15) | `POST /citizen/transcribe` (multipart `audio`: m4a/mp3/wav/webm) returns `{text, language, duration_s, suggested_category}`. **This may return 503 if speech recognition is not installed on the server.** If so, submit the audio with the complaint anyway. |
+| Complaint (FR-15) | `POST /citizen/complaints` (multipart): `category` (reckless_driving, illegal_parking, signal_violation, road_hazard, other), `description?`, `audio?`, `plate?`, `lat`/`lng` or `address`, `files?`. Needs a description or audio. |
+| My complaints | `GET /citizen/complaints` |
+| My vehicles (FR-14) | `GET /citizen/vehicles`; `POST /citizen/vehicles` (multipart: `plate, make, model, color, year, notify_pref?` (push, sms, both), `document` file); `PATCH /citizen/vehicles/{id}` (JSON: `monitoring_enabled`, `notify_pref`); `DELETE`. If the registry owner's CNIC matches the citizen's, `verification` is `verified` straight away; otherwise it is `pending` until an admin approves it. |
+| Where was my car seen | `GET /citizen/vehicles/{id}/sightings` returns `[{detected_at, zone_name, camera_name}]`. Verified vehicles only. |
+| Safety info (FR-11) | `GET /citizen/advisories`; `GET /citizen/safety-summary` returns `[{zone_id, zone_name, incidents_last_7_days, level: low\|moderate\|high}]`; `GET /citizen/zones` |
+| Notifications | `GET /notifications`; `GET /notifications/unread-count` returns `{"unread": n}`; `POST /notifications/{id}/read`; `POST /notifications/read-all` |
+
+Multipart example (React Native):
+```js
+const fd = new FormData();
+fd.append("report_type", "suspicious_vehicle");
+fd.append("description", "White Corolla circling the school gate");
+fd.append("plate", "LEA-1856");
+fd.append("lat", String(coords.latitude));
+fd.append("lng", String(coords.longitude));
+fd.append("files", { uri: photo.uri, name: "photo.jpg", type: "image/jpeg" });
+await fetch(`${API}/api/v1/citizen/reports`, {
+  method: "POST", headers: { Authorization: `Bearer ${token}` }, body: fd,   // no Content-Type: fetch sets the boundary
+});
+```
+
+---
+
+## 6. Dashboard (admin) endpoints
+
+Role rules (NFR-07):
+- **super_admin** sees everything.
+- **zone_admin** sees only their zone.
+- **officer** sees their zone's alerts and **only cases assigned to them**, and cannot close cases.
+- Hide menu items by `user.role`. The server enforces these rules anyway.
+
+| Page | Calls |
+|---|---|
+| Overview | `GET /stats/overview` (KPI tiles); `GET /stats/detections-timeseries?hours=24`; `GET /stats/breakdown?field=vehicle_type\|color\|alert_type\|zone`; `GET /stats/hotspots` (lat/lng and counts for the map); `GET /alerts/counts` |
+| Live monitoring (FR-02) | `GET /cameras`; WebSocket `detection.created`. **Live video:** each running vision worker serves annotated MJPEG at `http://<host>:<preview-port>/stream.mjpg` (default 8090, 8091, ... per camera), so use `<img src=...>`. `/snapshot.jpg` gives a single frame. |
+| Detection search (FR-17) | `GET /detections?plate=&zone_id=&camera_id=&vehicle_type=&color=&has_plate=&since=&until=&page=`; `GET /detections/{id}` |
+| Re-ID / vehicle path (FR-18) | `GET /detections/{id}/similar?threshold=0.75&limit=10&hours=24` returns `[{similarity, detection}]`; `GET /vehicles/{plate}/path` returns chronological sightings with camera lat/lng (draw a polyline) |
+| Alerts (FR-04) | `GET /alerts?status=&severity=&alert_type=&plate=&zone_id=`; `GET /alerts/{id}`; `POST /alerts/{id}/actions` with `{"action": "acknowledge\|escalate\|dismiss\|close\|assign\|link_case", "note"?, "assigned_to"?, "case_id"?}`. Types: watchlist_hit, clone, anomaly, suspicious_report. |
+| Watchlist (FR-09) | `GET /watchlist`; `POST /watchlist` with `{plate, reason: stolen\|wanted\|suspect\|lost_plate, notes?, expiry_date?}`; `PATCH /watchlist/{id}`; `DELETE /watchlist/{id}` |
+| Cases (FR-05/06) | `GET /cases`; `POST /cases` with `{title, case_type, description, priority, zone_id?, alert_ids?, report_ids?}`; `GET /cases/{id}` (links, `timeline`, evidence); `POST /cases/{id}/status` with `{status, resolution_notes?}`; `POST /cases/{id}/assign` with `{officer_id}`; `POST /cases/{id}/links` with `{target_type: alert\|report\|complaint\|detection, target_id}`; `POST /cases/{id}/notes` with `{body}`; `POST /cases/{id}/evidence` (multipart `file`, `description?`). Status flow: open → in_progress → under_review → closed (closing needs `resolution_notes` and a zone or super admin). |
+| Citizen review queue | `GET /review/reports`, `POST /review/reports/{id}` with `{status, admin_notes?, confirm_watchlist?}`; `GET /review/complaints`, `POST /review/complaints/{id}`; `GET /review/vehicles`, `POST /review/vehicles/{id}?approve=true\|false`; `GET/POST /review/advisories`, `PATCH /review/advisories/{id}` |
+| Zones and cameras (FR-03) | `GET/POST /zones` (GeoJSON Polygon `boundary`); `PATCH/DELETE /zones/{id}`; `GET/POST /cameras`, `PATCH/DELETE /cameras/{id}`; `POST /cameras/{id}/check` returns `{reachable, detail, width, height, fps}` (up to 15 s) |
+| Users | `GET /users`, `POST /users` (super admin only), `PATCH /users/{id}`, `GET /users/officers` |
+| Audit trail (FR-08) | `GET /audit-logs?actor_id=&action=&since=&until=`; `GET /audit-logs/export` (CSV, super admin) |
+| Privacy (FR-07) | `GET/PUT /settings/privacy`, `POST /settings/privacy/purge`, `GET /exports/citizens.csv` |
+| System health | `GET /system/health` (super admin): CPU, RAM, GPU, database and camera counts, p50/p95 API latency |
+| Edge sync | `GET /edge/batches` |
+
+CSV downloads need the bearer header. Fetch them as a blob, or append `?token=` to the URL.
+
+---
+
+## 7. Running the backend (backend laptop)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File infra\db.ps1 start     # PostgreSQL on 127.0.0.1:5433
+yolo_env\Scripts\python.exe -m uvicorn ivvsp.main:app --app-dir services/api --host 0.0.0.0 --port 8080
+```
+To feed a video into a camera (shows up live in the dashboard):
+```powershell
+$env:PYTHONPATH="services\vision"
+yolo_env\Scripts\python.exe -m ivvsp_vision.worker --camera-name "Liberty Chowk Cam 1" --source demo\videos\cars_slideshow.mp4 --realtime --loop --preview-port 8090
+```

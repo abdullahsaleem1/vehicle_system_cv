@@ -27,6 +27,7 @@ from ivvsp.db import SessionLocal  # noqa: E402
 from ivvsp.models import (  # noqa: E402
     Advisory,
     Camera,
+    CitizenVehicle,
     CameraHealth,
     Detection,
     RegistrationStatus,
@@ -34,6 +35,7 @@ from ivvsp.models import (  # noqa: E402
     Role,
     SystemSetting,
     User,
+    VehicleVerification,
     WatchlistEntry,
     WatchReason,
     Zone,
@@ -155,7 +157,7 @@ def main() -> int:
         add_user("Officer Mall Road", "officer.mall@ivvsp.example.com", Role.OFFICER, zones[1], "03000000005")
         add_user("Officer Model Town", "officer.modeltown@ivvsp.example.com", Role.OFFICER, zones[2], "03000000006")
         citizen_cnic = "35202-1111111-1"
-        add_user("Demo Citizen", "citizen@ivvsp.example.com", Role.CITIZEN, phone="03111111111", cnic=citizen_cnic)
+        demo_citizen = add_user("Demo Citizen", "citizen@ivvsp.example.com", Role.CITIZEN, phone="03111111111", cnic=citizen_cnic)
         add_user("Second Citizen", "citizen2@ivvsp.example.com", Role.CITIZEN, phone="03222222222", cnic="35202-2222222-2")
         db.flush()
 
@@ -181,6 +183,10 @@ def main() -> int:
                 owner_cnic_enc=crypto.encrypt(owner_cnic), owner_cnic_index=crypto.blind_index(owner_cnic),
                 status=status, registered_on=date(rng.randint(2005, 2025), rng.randint(1, 12), rng.randint(1, 28))))
         db.add_all(rows)
+        # The demo citizen has already added their own car (LEA1856) in the app, verified against the registry,
+        # so the worker's sightings of it produce "your vehicle was seen" notifications (FR-14).
+        db.add(CitizenVehicle(owner_id=demo_citizen.id, plate="LEA1856", make="Toyota", model="Corolla",
+                              color="Silver", year=2018, verification=VehicleVerification.VERIFIED))
 
         # ---- watchlist ----
         for plate, reason, note in [("LEF3503", WatchReason.STOLEN, "Stolen from Gulberg III, FIR 512/26"),
