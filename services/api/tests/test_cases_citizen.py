@@ -214,3 +214,23 @@ def test_ingest_token_unused_by_people(client, h_citizen):
     r = client.post("/api/v1/ingest/detections", headers={**h_citizen, **{"X-Ingest-Token": "wrong"}}, json={})
     assert r.status_code in (401, 422)
     assert INGEST
+
+
+# ------------------------------------------------------------------ FR-15 voice helpers
+def test_voice_decode_and_category(tmp_path):
+    import wave
+
+    import numpy as np
+
+    from ivvsp import voice
+    p = tmp_path / "tone.wav"
+    with wave.open(str(p), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(8000)                    # resampled to 16 kHz by decode_audio
+        w.writeframes((np.sin(np.arange(8000) / 3) * 3000).astype(np.int16).tobytes())
+    audio = voice.decode_audio(p)
+    assert audio.dtype == np.float32 and abs(len(audio) - 16000) < 200 and np.abs(audio).max() <= 1.0
+    assert voice.suggest_category("He jumped the red light").value == "signal_violation"
+    assert voice.suggest_category("گاڑی پارکنگ میں کھڑی تھی").value == "illegal_parking"
+    assert voice.suggest_category("nothing relevant here") is None

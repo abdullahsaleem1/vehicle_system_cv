@@ -53,9 +53,31 @@ def suggest_category(text: str) -> ComplaintCategory | None:
     return best if scores[best] > 0 else None
 
 
+def decode_audio(path: Path, sampling_rate: int = 16000):
+    """Decode any phone recording (m4a, mp3, wav, webm, ogg) to 16 kHz mono float32.
+
+    Done here rather than inside faster-whisper because its own decoder passes an
+    argument that newer PyAV releases no longer accept.
+    """
+    import av
+    import numpy as np
+
+    resampler = av.AudioResampler(format="s16", layout="mono", rate=sampling_rate)
+    chunks = []
+    with av.open(str(path), mode="r") as container:
+        for frame in container.decode(audio=0):
+            for out in resampler.resample(frame):
+                chunks.append(out.to_ndarray().reshape(-1))
+        for out in resampler.resample(None):        # flush
+            chunks.append(out.to_ndarray().reshape(-1))
+    if not chunks:
+        return np.zeros(0, dtype=np.float32)
+    return np.concatenate(chunks).astype(np.float32) / 32768.0
+
+
 def transcribe(path: Path) -> dict:
     model = _get_model()
-    segments, info = model.transcribe(str(path), beam_size=5, vad_filter=True)
+    segments, info = model.transcribe(decode_audio(path), beam_size=5, vad_filter=True)
     text = " ".join(s.text.strip() for s in segments).strip()
     return {"text": text, "language": info.language, "duration_s": round(info.duration, 2),
             "suggested_category": suggest_category(text)}

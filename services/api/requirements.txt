@@ -1,0 +1,32 @@
+# IVVSP platform API + vision worker. Versions tested on the demo laptop (Python 3.12, Windows 11).
+# Install into yolo_env after the root requirements.txt (which brings torch, ultralytics, easyocr, opencv):
+#   yolo_env\Scripts\python.exe -m pip install -r services\api\requirements.txt
+
+# API
+fastapi==0.168.1
+uvicorn==0.57.0
+python-multipart==0.0.34
+pydantic==2.14.4
+pydantic-settings==2.16.4
+email-validator==2.4.0
+SQLAlchemy==2.1.10
+psycopg[binary]==3.3.10
+PyJWT==2.15.1
+bcrypt==5.1.0
+cryptography==51.0.1
+shapely==2.2.0
+numpy==2.5.5
+psutil==7.2.2
+
+# Voice complaints (local speech-to-text, CPU). The "small" model (~460 MB) is fetched
+# from Hugging Face on first use; set IVVSP_WHISPER_MODEL=base for a lighter model.
+faster-whisper==1.2.1
+av==19.1.0
+
+# Vision worker / edge agent HTTP client
+requests==2.34.2
+
+# Tests
+pytest==9.2.0
+pytest-cov==7.1.0
+httpx==0.29.0
