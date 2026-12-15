@@ -27,7 +27,10 @@ def classify_color(vehicle_bgr: np.ndarray) -> tuple[str | None, float]:
 
     labels = np.full(len(hsv), -1)
     black = val < 55
-    achrom = (~black) & (sat < 45)
+    # Street cameras render shaded grey/silver paint with a cool cast (low-saturation blue),
+    # so blue needs clearly more saturation than other hues before it counts.
+    bluish = (hue >= 85) & (hue < 130)
+    achrom = (~black) & ((sat < 50) | (bluish & (sat < 95)))
     labels[black] = 0
     labels[achrom & (val >= 185)] = 1                         # white
     labels[achrom & (val >= 125) & (val < 185)] = 2           # silver

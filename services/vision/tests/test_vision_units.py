@@ -22,6 +22,9 @@ from ivvsp_vision.model2_bridge import to_payload  # noqa: E402
     ("LEA-1856", "LEA1856"),
     ("PUNJAB LE 4787", "LE4787"),
     ("ICT ABC 123", "ABC123"),
+    ("L 0", ""),                 # OCR fragments are not plates
+    ("E2", ""),
+    ("LL7694", "LL7694"),
     ("JGL 2195 PUNJAB", "JGL2195"),
     ("LEA1856", "LEA1856"),
     ("", ""),
@@ -43,6 +46,7 @@ def _car(bgr):
     ((20, 20, 20), "black"),
     ((30, 30, 200), "red"),
     ((200, 60, 20), "blue"),
+    ((150, 135, 125), "silver"),    # shaded silver with a cool cast is not blue
     ((150, 150, 150), "silver"),
     ((90, 90, 90), "grey"),
     ((0, 210, 230), "yellow"),

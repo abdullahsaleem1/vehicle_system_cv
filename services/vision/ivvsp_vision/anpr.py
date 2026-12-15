@@ -20,7 +20,10 @@ PLATE_CHARSET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-"
 CORRECTIONS = {"PUMJAB": "PUNJAB", "PUNJAB-": "PUNJAB"}
 # Words printed on Pakistani plates that are not part of the registration number.
 NOISE_WORDS = {"PUNJAB", "SINDH", "ICT", "ISLAMABAD", "PAKISTAN", "KPK", "BALOCHISTAN", "GOVT", "LAHORE"}
-PLATE_RE = re.compile(r"^[A-Z]{1,4}[0-9]{1,6}$")
+# Pakistani registrations: 2-4 letters then 2-5 digits (LE-4787, LEA-1856, BRA-1408, ABC-12345).
+# Stricter than the API's own check on purpose: OCR fragments such as "L0" or "E2" are rejected
+# here so they never reach the database as fake plates.
+PLATE_RE = re.compile(r"^[A-Z]{2,4}[0-9]{2,5}$")
 
 
 @dataclass
