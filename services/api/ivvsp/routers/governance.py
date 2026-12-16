@@ -18,13 +18,14 @@ from sqlalchemy.orm import Session
 from .. import __version__, audit, crypto
 from ..db import DB
 from ..deps import require_admin, require_manager, require_super, zone_scope
-from ..jobs import get_privacy, run_purge
+from ..jobs import get_privacy, purge_preview, run_purge
 from ..metrics import metrics
 from ..models import (
     Alert,
     AlertStatus,
     AuditLog,
     Camera,
+    ConsentRecord,
     CameraHealth,
     Case,
     CaseStatus,
@@ -83,6 +84,33 @@ def audit_logs(
     return {"items": items, "total": total, "page": page, "page_size": page_size}
 
 
+AUDIT_VERIFY_SQL = text("""
+    WITH c AS (
+        SELECT id, chain_seq, hash, prev_hash, ivvsp_audit_hash(a) AS recomputed,
+               lag(hash) OVER (ORDER BY chain_seq) AS expected_prev,
+               lag(chain_seq) OVER (ORDER BY chain_seq) AS previous_seq
+        FROM audit_logs a WHERE chain_seq IS NOT NULL
+    )
+    SELECT (SELECT count(*) FROM c) AS checked,
+           (SELECT count(*) FROM audit_logs WHERE chain_seq IS NULL) AS unchained,
+           (SELECT id FROM c WHERE hash IS DISTINCT FROM recomputed
+                OR prev_hash IS DISTINCT FROM coalesce(expected_prev, 'GENESIS')
+                OR chain_seq <> coalesce(previous_seq, 0) + 1
+            ORDER BY chain_seq LIMIT 1) AS broken_at
+""")
+
+
+@router.get("/audit-logs/verify", summary="Re-compute the audit hash chain and report the first broken entry")
+def verify_audit_chain(request: Request, user: User = Depends(require_manager), db: Session = DB):
+    row = db.execute(AUDIT_VERIFY_SQL).one()
+    result = {"ok": row.broken_at is None, "checked": row.checked, "broken_at_id": row.broken_at,
+              "unchained_legacy_entries": row.unchained}
+    audit.record(db, "audit.verified", actor=user, resource_type="audit_log",
+                 details={"ok": result["ok"], "checked": row.checked, "broken_at_id": row.broken_at}, request=request)
+    db.commit()
+    return result
+
+
 @router.get("/audit-logs/export", summary="Export filtered audit entries as CSV")
 def export_audit(
     request: Request, actor_id: uuid.UUID | None = None, action: str | None = None,
@@ -127,6 +155,24 @@ def write_privacy(body: PrivacySettings, request: Request, user: User = Depends(
     return body
 
 
+@router.get("/settings/privacy/purge/preview", summary="How many detections the next purge would delete")
+def purge_preview_count(user: User = Depends(require_super), db: Session = DB):
+    return {"detections": purge_preview(db)}
+
+
+@router.get("/consents", summary="Citizen consent records (read-only; citizens grant or withdraw them in the app)")
+def list_consents(page: int = 1, page_size: int = Query(100, le=200), user: User = Depends(require_super),
+                  db: Session = DB):
+    stmt = (select(ConsentRecord, User.name).join(User, User.id == ConsentRecord.user_id)
+            .order_by(ConsentRecord.created_at.desc()))
+    total = db.scalar(select(func.count()).select_from(ConsentRecord)) or 0
+    rows = db.execute(stmt.offset((max(page, 1) - 1) * page_size).limit(page_size)).all()
+    items = [{"id": c.id, "user_id": c.user_id, "citizen_name": name, "consent_type": c.consent_type,
+              "granted": c.granted, "policy_version": c.policy_version, "created_at": c.created_at}
+             for c, name in rows]
+    return {"items": items, "total": total, "page": page, "page_size": page_size}
+
+
 @router.post("/settings/privacy/purge", response_model=PurgeResult, summary="Run the retention purge now")
 def purge_now(user: User = Depends(require_super), db: Session = DB):
     return run_purge(db, actor=user)
@@ -155,10 +201,14 @@ def export_citizens(request: Request, user: User = Depends(require_super), db: S
 
 # ------------------------------------------------------------------ analytics
 @router.get("/stats/overview", response_model=StatsOverview, summary="Dashboard KPI tiles")
-def overview(user: User = Depends(require_admin), db: Session = DB):
+def overview(day_start: datetime | None = Query(
+                 None, description="Start of the viewer's day (their local midnight). Default: midnight UTC."),
+             user: User = Depends(require_admin), db: Session = DB):
     scope = zone_scope(user)
     now = datetime.now(timezone.utc)
     day = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    if day_start is not None:
+        day = day_start if day_start.tzinfo else day_start.replace(tzinfo=timezone.utc)
 
     def count(model, *conds):
         stmt = select(func.count()).select_from(model).where(*conds)
@@ -265,7 +315,9 @@ def system_health(user: User = Depends(require_super), db: Session = DB):
     cpu = mem = mem_mb = None
     try:
         import psutil
-        cpu = psutil.cpu_percent(interval=None)
+        # interval=None compares with this process's previous call; each API worker's first call has none and reads 0.
+        # A short sample instead (the handler runs in a worker thread, and the dashboard polls every 30 s).
+        cpu = psutil.cpu_percent(interval=0.2)
         vm = psutil.virtual_memory()
         mem, mem_mb = vm.percent, round((vm.total - vm.available) / 1024 / 1024, 1)
     except ImportError:

@@ -62,8 +62,11 @@ def evidence_out(e: Evidence) -> EvidenceOut:
 
 def _case_out(db: Session, c: Case) -> dict:
     data = CaseOut.model_validate(c).model_dump()
-    if c.assigned_to:
-        data["assigned_to_name"] = db.scalar(select(User.name).where(User.id == c.assigned_to))
+    # names travel with the case: an officer may not read the user list, but must see who created and holds the case
+    ids = {i for i in (c.created_by, c.assigned_to) if i}
+    names = dict(db.execute(select(User.id, User.name).where(User.id.in_(ids))).all()) if ids else {}
+    data["created_by_name"] = names.get(c.created_by)
+    data["assigned_to_name"] = names.get(c.assigned_to) if c.assigned_to else None
     return data
 
 
@@ -150,17 +153,28 @@ def create_case(body: CaseIn, request: Request, user: User = Depends(require_adm
 def get_case(case_id: uuid.UUID, user: User = Depends(require_admin), db: Session = DB):
     c = _get_case(db, user, case_id)
     data = _case_out(db, c)
-    data["links"] = [CaseLinkOut.model_validate(x) for x in
-                     db.scalars(select(CaseLink).where(CaseLink.case_id == c.id).order_by(CaseLink.created_at))]
-    names = dict(db.execute(select(User.id, User.name)).all())
+    links = list(db.scalars(select(CaseLink).where(CaseLink.case_id == c.id).order_by(CaseLink.created_at)))
+    notes = list(db.scalars(select(CaseNote).where(CaseNote.case_id == c.id).order_by(CaseNote.created_at)))
+    files = list(db.scalars(select(Evidence).where(Evidence.case_id == c.id).order_by(Evidence.created_at)))
+    ids = {n.author_id for n in notes if n.author_id} | {e.uploaded_by for e in files} | {x.linked_by for x in links}
+    names = dict(db.execute(select(User.id, User.name).where(User.id.in_(ids))).all()) if ids else {}
+    data["links"] = []
+    for x in links:
+        item = CaseLinkOut.model_validate(x)
+        item.linked_by_name = names.get(x.linked_by)
+        data["links"].append(item)
     timeline = []
-    for n in db.scalars(select(CaseNote).where(CaseNote.case_id == c.id).order_by(CaseNote.created_at)):
+    for n in notes:
         item = CaseNoteOut.model_validate(n)
         item.author_name = names.get(n.author_id)
         timeline.append(item)
     data["timeline"] = timeline
-    data["evidence"] = [evidence_out(e) for e in
-                        db.scalars(select(Evidence).where(Evidence.case_id == c.id).order_by(Evidence.created_at))]
+    evidence = []
+    for e in files:
+        item = evidence_out(e)
+        item.uploaded_by_name = names.get(e.uploaded_by)
+        evidence.append(item)
+    data["evidence"] = evidence
     audit.record(db, "case.viewed", actor=user, resource_type="case", resource_id=c.id)
     db.commit()
     return data

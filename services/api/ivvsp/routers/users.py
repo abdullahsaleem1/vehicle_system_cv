@@ -12,7 +12,7 @@ from ..common import paginate
 from ..db import DB
 from ..deps import require_manager, require_super, zone_scope
 from ..models import Role, User, Zone
-from ..schemas import AdminCreate, UserOut, UserUpdate
+from ..schemas import AdminCreate, AdminPasswordReset, Message, UserOut, UserUpdate
 from ..security import hash_password
 from .auth import user_out
 
@@ -86,3 +86,18 @@ def update_user(user_id: uuid.UUID, body: UserUpdate, request: Request, actor: U
                  request=request)
     db.commit()
     return user_out(u)
+
+
+@router.post("/{user_id}/reset-password", response_model=Message, summary="Set a new password for a staff account")
+def reset_password(user_id: uuid.UUID, body: AdminPasswordReset, request: Request,
+                   actor: User = Depends(require_super), db: Session = DB):
+    u = db.get(User, user_id)
+    if u is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
+    if u.role == Role.CITIZEN:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Citizens reset their own password in the app")
+    u.password_hash = hash_password(body.password)
+    # the password itself is never written to the audit trail
+    audit.record(db, "user.password_reset", actor=actor, resource_type="user", resource_id=u.id, request=request)
+    db.commit()
+    return {"detail": "Password updated"}

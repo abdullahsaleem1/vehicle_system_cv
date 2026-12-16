@@ -35,9 +35,9 @@ from .routers import alerts, auth, cases, citizen, detections, edge, governance,
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("ivvsp")
 settings = get_settings()
-# With several API processes each one sees roughly 1/N of a client's requests, so each
-# enforces its share of the per-IP limit (NFR-09).
-limiter = RateLimiter(max(1, -(-settings.rate_limit_per_minute // max(1, settings.workers))))
+# NFR-09 per-IP limit, enforced by each API process. A browser keeps its connections open (keep-alive), so most of
+# one client's requests reach the same process: splitting the limit across processes blocked normal dashboard use.
+limiter = RateLimiter(settings.rate_limit_per_minute)
 MAINTENANCE_LOCK = 734_221   # pg advisory lock: only one API process runs a maintenance cycle
 
 
@@ -114,11 +114,13 @@ app.add_middleware(CORSMiddleware, allow_origins=settings.cors_list, allow_crede
 async def guard(request: Request, call_next):
     start = time.perf_counter()
     path = request.url.path
-    if path.startswith("/api/") and "/ingest/" not in path and "/edge/" not in path and "/heartbeat" not in path:
+    # CORS preflights (OPTIONS) are the browser's own checks, not client requests: they are not counted
+    if (path.startswith("/api/") and request.method != "OPTIONS"
+            and "/ingest/" not in path and "/edge/" not in path and "/heartbeat" not in path):
         ip = request.client.host if request.client else "unknown"
         ok, retry = limiter.check(ip)
         if not ok:
-            return JSONResponse({"detail": "Rate limit exceeded (100 requests/minute)"}, status_code=429,
+            return JSONResponse({"detail": f"Rate limit exceeded ({settings.rate_limit_per_minute} requests/minute)"}, status_code=429,
                                 headers={"Retry-After": str(retry)})
     response = await call_next(request)
     elapsed = (time.perf_counter() - start) * 1000

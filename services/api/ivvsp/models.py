@@ -182,6 +182,8 @@ class Camera(Base):
                                                        default=CameraHealth.OFFLINE, index=True)
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     fps: Mapped[float | None] = mapped_column(Float)
+    # port of the vision worker's annotated MJPEG preview (http://<worker-host>:<port>/stream.mjpg), from heartbeats
+    preview_port: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     zone: Mapped[Zone] = relationship(back_populates="cameras")
@@ -498,6 +500,11 @@ class AuditLog(Base):
     details: Mapped[dict] = mapped_column(JSONB, default=dict)
     ip_address: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    # Hash chain, filled by the audit_logs_chain trigger (scripts/init_db.py): each entry's hash covers its content
+    # and the previous entry's hash, so changing or removing any entry breaks every hash after it.
+    chain_seq: Mapped[int | None] = mapped_column(BigInteger, unique=True)
+    prev_hash: Mapped[str | None] = mapped_column(String(64))
+    hash: Mapped[str | None] = mapped_column(String(64))
 
 
 class SystemSetting(Base):

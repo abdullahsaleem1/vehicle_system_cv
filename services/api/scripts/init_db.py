@@ -32,9 +32,41 @@ CREATE TRIGGER audit_logs_no_update BEFORE UPDATE OR DELETE ON audit_logs
 DROP TRIGGER IF EXISTS audit_logs_no_truncate ON audit_logs;
 CREATE TRIGGER audit_logs_no_truncate BEFORE TRUNCATE ON audit_logs
     FOR EACH STATEMENT EXECUTE FUNCTION ivvsp_audit_immutable();
+
+-- Hash chain (FR-08 tamper evidence). Columns may be missing on databases created before the chain existed.
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS chain_seq bigint UNIQUE;
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS prev_hash varchar(64);
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS hash varchar(64);
+
+-- One definition of an entry's hash, used by the insert trigger and by verification. Epoch seconds and jsonb text
+-- are independent of the session's time zone and key order, so the same row always hashes the same way.
+CREATE OR REPLACE FUNCTION ivvsp_audit_hash(r audit_logs) RETURNS text LANGUAGE sql STABLE AS $$
+    SELECT encode(sha256(convert_to(concat_ws('|', r.chain_seq, extract(epoch FROM r.created_at),
+        coalesce(r.actor_id::text, ''), coalesce(r.actor_role, ''), r.action, coalesce(r.resource_type, ''),
+        coalesce(r.resource_id, ''), coalesce(r.details::text, '{}'), coalesce(r.ip_address, ''), r.prev_hash),
+        'UTF8')), 'hex')
+$$;
+
+-- Appends are serialised by a transaction-level advisory lock, so API workers in different processes cannot fork
+-- the chain: the next insert waits until the previous one commits, then links to it.
+CREATE OR REPLACE FUNCTION ivvsp_audit_chain() RETURNS trigger AS $$
+DECLARE last_seq bigint; last_hash text;
+BEGIN
+    PERFORM pg_advisory_xact_lock(734222);
+    SELECT chain_seq, hash INTO last_seq, last_hash FROM audit_logs
+        WHERE chain_seq IS NOT NULL ORDER BY chain_seq DESC LIMIT 1;
+    NEW.chain_seq := coalesce(last_seq, 0) + 1;
+    NEW.prev_hash := coalesce(last_hash, 'GENESIS');
+    NEW.hash := ivvsp_audit_hash(NEW);
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS audit_logs_chain ON audit_logs;
+CREATE TRIGGER audit_logs_chain BEFORE INSERT ON audit_logs FOR EACH ROW EXECUTE FUNCTION ivvsp_audit_chain();
 """
 
 EXTRA_INDEXES = """
+ALTER TABLE cameras ADD COLUMN IF NOT EXISTS preview_port integer;
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 -- plate search is "contains" (LIKE '%LEA18%'); a trigram index keeps it fast at millions of rows
 CREATE INDEX IF NOT EXISTS ix_detections_plate_trgm ON detections USING gin (plate gin_trgm_ops);
@@ -53,6 +85,7 @@ def main() -> int:
         with engine.begin() as conn:
             conn.execute(text("DROP TRIGGER IF EXISTS audit_logs_no_update ON audit_logs"))
             conn.execute(text("DROP TRIGGER IF EXISTS audit_logs_no_truncate ON audit_logs"))
+            conn.execute(text("DROP FUNCTION IF EXISTS ivvsp_audit_hash(audit_logs) CASCADE"))
         Base.metadata.drop_all(engine)
         print("Dropped all tables.")
     Base.metadata.create_all(engine)

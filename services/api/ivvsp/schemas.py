@@ -96,6 +96,10 @@ class ChangePassword(BaseModel):
     new_password: str = Field(min_length=8, max_length=128)
 
 
+class AdminPasswordReset(BaseModel):
+    password: str = Field(min_length=8, max_length=128)
+
+
 class PushTokenIn(BaseModel):
     push_token: str = Field(max_length=255)
 
@@ -196,7 +200,12 @@ class CameraOut(ORM):
     health_status: CameraHealth
     last_seen_at: datetime | None
     fps: float | None
+    preview_port: int | None = None
     created_at: datetime
+
+
+class StreamUrlCheck(BaseModel):
+    stream_url: str = Field(min_length=3, max_length=500)
 
 
 class StreamCheck(BaseModel):
@@ -211,6 +220,7 @@ class Heartbeat(BaseModel):
     status: CameraHealth = CameraHealth.ONLINE
     fps: float | None = None
     detail: str | None = None
+    preview_port: int | None = Field(None, ge=1, le=65535, description="worker's MJPEG preview port, if any")
 
 
 # ------------------------------------------------------------------ detections
@@ -303,6 +313,10 @@ class AlertOut(ORM):
     updated_at: datetime
     resolved_at: datetime | None
     snapshot_url: str | None = None
+    camera_id: uuid.UUID | None = None
+    camera_name: str | None = None
+    vehicle_type: str | None = None
+    vehicle_color: str | None = None
 
 
 class AlertAction(BaseModel):
@@ -408,6 +422,7 @@ class EvidenceOut(ORM):
     uploaded_by: uuid.UUID
     created_at: datetime
     url: str | None = None
+    uploaded_by_name: str | None = None
 
 
 class CaseLinkOut(ORM):
@@ -415,6 +430,8 @@ class CaseLinkOut(ORM):
     target_type: str
     target_id: uuid.UUID
     note: str | None
+    linked_by: uuid.UUID
+    linked_by_name: str | None = None
     created_at: datetime
 
 
@@ -430,6 +447,7 @@ class CaseOut(ORM):
     created_by: uuid.UUID
     assigned_to: uuid.UUID | None
     assigned_to_name: str | None = None
+    created_by_name: str | None = None
     resolution_notes: str | None
     summary: dict | None
     created_at: datetime
@@ -590,6 +608,9 @@ class AuditOut(ORM):
     details: dict
     ip_address: str | None
     created_at: datetime
+    chain_seq: int | None = None
+    prev_hash: str | None = None
+    hash: str | None = None
 
 
 class PrivacySettings(BaseModel):

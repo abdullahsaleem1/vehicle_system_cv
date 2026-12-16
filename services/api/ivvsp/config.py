@@ -43,7 +43,7 @@ class Settings(BaseSettings):
     # pool smaller than the thread count deadlocks under load: threads waiting for a
     # connection starve the threads that would release one.
     worker_threads: int = 40
-    # Number of API processes (uvicorn --workers). Used to split the per-IP rate limit.
+    # Number of API processes (uvicorn --workers); start_api.ps1 passes it to uvicorn.
     workers: int = 1
     # Deliver WebSocket events through PostgreSQL LISTEN/NOTIFY so every API process (or
     # server, behind a load balancer) reaches its own connected clients (NFR-16).

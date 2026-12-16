@@ -43,7 +43,12 @@ def test_camera_register_and_heartbeat(client, world, h_super):
     r = client.post(f"/api/v1/cameras/{cid}/heartbeat", json={"status": "online", "fps": 12.5}, headers=INGEST)
     assert r.status_code == 200
     cam = client.get(f"/api/v1/cameras/{cid}", headers=h_super).json()
-    assert cam["health_status"] == "online" and cam["fps"] == 12.5
+    assert cam["health_status"] == "online" and cam["fps"] == 12.5 and cam["preview_port"] is None
+    # a worker with a live preview reports its port; stopping the worker clears it
+    client.post(f"/api/v1/cameras/{cid}/heartbeat", json={"status": "online", "preview_port": 8090}, headers=INGEST)
+    assert client.get(f"/api/v1/cameras/{cid}", headers=h_super).json()["preview_port"] == 8090
+    client.post(f"/api/v1/cameras/{cid}/heartbeat", json={"status": "offline"}, headers=INGEST)
+    assert client.get(f"/api/v1/cameras/{cid}", headers=h_super).json()["preview_port"] is None
 
 
 def test_worker_camera_list(client, world):
@@ -115,6 +120,8 @@ def test_watchlist_hit_raises_high_alert(client, world, h_super, h_zadmin_a):
     alerts = client.get("/api/v1/alerts", params={"plate": "LEX777", "alert_type": "watchlist_hit"},
                         headers=h_super).json()["items"]
     assert len(alerts) == 1 and alerts[0]["severity"] == "high" and alerts[0]["status"] == "new"
+    assert alerts[0]["camera_id"] == str(world["c1"])            # where it happened, for the dashboard
+    assert alerts[0]["camera_name"] and alerts[0]["vehicle_type"] == "car"
     # throttled: a second sighting within 5 minutes does not create a duplicate alert
     ingest(client, world["c1"], plate="LEX777")
     assert client.get("/api/v1/alerts", params={"plate": "LEX777", "alert_type": "watchlist_hit"},
@@ -243,3 +250,10 @@ def test_events_from_another_process_reach_websocket(client, h_super):
                          {"c": CHANNEL, "p": json.dumps({"m": msg, "z": None, "u": None})})
         got = ws.receive_json()
         assert got["event"] == "alert.created" and got["data"]["title"] == "from worker 2"
+
+
+def test_check_stream_url_before_registering(client, h_super, h_zadmin_a):
+    body = {"stream_url": "does/not/exist.mp4"}
+    assert client.post("/api/v1/cameras/check-url", json=body, headers=h_zadmin_a).status_code == 403
+    r = client.post("/api/v1/cameras/check-url", json=body, headers=h_super)
+    assert r.status_code == 200 and r.json()["reachable"] is False

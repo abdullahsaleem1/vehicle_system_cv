@@ -625,6 +625,64 @@
         }
       }
     },
+    "/api/v1/users/{user_id}/reset-password": {
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Set a new password for a staff account",
+        "operationId": "reset_password_api_v1_users__user_id__reset_password_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminPasswordReset"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/zones": {
       "get": {
         "tags": [
@@ -1100,6 +1158,52 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/cameras/check-url": {
+      "post": {
+        "tags": [
+          "Zones & Cameras"
+        ],
+        "summary": "Verify a stream URL before the camera is registered",
+        "operationId": "check_stream_url_api_v1_cameras_check_url_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StreamUrlCheck"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamCheck"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/v1/cameras/{camera_id}/check": {
@@ -4467,6 +4571,30 @@
         }
       }
     },
+    "/api/v1/audit-logs/verify": {
+      "get": {
+        "tags": [
+          "Governance & Analytics"
+        ],
+        "summary": "Re-compute the audit hash chain and report the first broken entry",
+        "operationId": "verify_audit_chain_api_v1_audit_logs_verify_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/audit-logs/export": {
       "get": {
         "tags": [
@@ -4656,6 +4784,87 @@
         ]
       }
     },
+    "/api/v1/settings/privacy/purge/preview": {
+      "get": {
+        "tags": [
+          "Governance & Analytics"
+        ],
+        "summary": "How many detections the next purge would delete",
+        "operationId": "purge_preview_count_api_v1_settings_privacy_purge_preview_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/consents": {
+      "get": {
+        "tags": [
+          "Governance & Analytics"
+        ],
+        "summary": "Citizen consent records (read-only; citizens grant or withdraw them in the app)",
+        "operationId": "list_consents_api_v1_consents_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "default": 100,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/settings/privacy/purge": {
       "post": {
         "tags": [
@@ -4713,6 +4922,32 @@
         ],
         "summary": "Dashboard KPI tiles",
         "operationId": "overview_api_v1_stats_overview_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "day_start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Start of the viewer's day (their local midnight). Default: midnight UTC.",
+              "title": "Day Start"
+            },
+            "description": "Start of the viewer's day (their local midnight). Default: midnight UTC."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -4723,13 +4958,18 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        }
       }
     },
     "/api/v1/stats/detections-timeseries": {
@@ -5133,6 +5373,21 @@
         ],
         "title": "AdminCreate"
       },
+      "AdminPasswordReset": {
+        "properties": {
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "title": "AdminPasswordReset"
+      },
       "AdvisoryIn": {
         "properties": {
           "title": {
@@ -5430,6 +5685,51 @@
               }
             ],
             "title": "Snapshot Url"
+          },
+          "camera_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera Id"
+          },
+          "camera_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera Name"
+          },
+          "vehicle_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Type"
+          },
+          "vehicle_color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Color"
           }
         },
         "type": "object",
@@ -5979,6 +6279,17 @@
             ],
             "title": "Fps"
           },
+          "preview_port": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Port"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -6190,6 +6501,17 @@
               }
             ],
             "title": "Assigned To Name"
+          },
+          "created_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Name"
           },
           "resolution_notes": {
             "anyOf": [
@@ -6576,6 +6898,17 @@
               }
             ],
             "title": "Assigned To Name"
+          },
+          "created_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Name"
           },
           "resolution_notes": {
             "anyOf": [
@@ -7861,6 +8194,17 @@
               }
             ],
             "title": "Url"
+          },
+          "uploaded_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploaded By Name"
           }
         },
         "type": "object",
@@ -7919,6 +8263,20 @@
               }
             ],
             "title": "Detail"
+          },
+          "preview_port": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 65535.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Port",
+            "description": "worker's MJPEG preview port, if any"
           }
         },
         "type": "object",
@@ -8579,6 +8937,21 @@
           "detail"
         ],
         "title": "StreamCheck"
+      },
+      "StreamUrlCheck": {
+        "properties": {
+          "stream_url": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Stream Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stream_url"
+        ],
+        "title": "StreamUrlCheck"
       },
       "SystemHealth": {
         "properties": {

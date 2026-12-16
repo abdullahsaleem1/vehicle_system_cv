@@ -52,6 +52,10 @@ def test_case_full_lifecycle(client, world, h_super, h_zadmin_a, h_officer_a):
     detail = client.get(f"/api/v1/cases/{case['id']}", headers=h_zadmin_a).json()
     kinds = [t["kind"] for t in detail["timeline"]]
     assert {"status", "assignment", "note", "evidence", "link"} <= set(kinds)
+    # names travel with the case, so an officer (who cannot list users) still sees who is involved
+    officer_view = client.get(f"/api/v1/cases/{case['id']}", headers=h_officer_a).json()
+    assert officer_view["created_by_name"] and officer_view["assigned_to_name"]
+    assert officer_view["evidence"][0]["uploaded_by_name"] == officer_view["assigned_to_name"]
     assert client.get(f"/api/v1/alerts/{alert['id']}", headers=h_super).json()["status"] == "closed"
 
 

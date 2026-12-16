@@ -11,7 +11,7 @@ from sqlalchemy.exc import DBAPIError
 from conftest import INGEST
 from ivvsp.db import SessionLocal
 from ivvsp.metrics import RateLimiter
-from ivvsp.models import AuditLog, Detection
+from ivvsp.models import AuditLog, Detection, User
 from test_operations import ingest
 
 
@@ -50,7 +50,9 @@ def test_audit_export_csv(client, h_super, h_zadmin_a):
 
 def test_zone_admin_sees_only_zone_audit(client, world, h_zadmin_a):
     items = client.get("/api/v1/audit-logs", headers=h_zadmin_a).json()["items"]
-    allowed = {str(world["users"]["zadmin_a"]), str(world["users"]["officer_a"])}
+    with SessionLocal() as db:                                   # everyone whose account belongs to zone 1
+        allowed = {str(u) for u in db.scalars(select(User.id).where(User.zone_id == world["z1"]))}
+    assert str(world["users"]["zadmin_a"]) in allowed
     assert all(i["actor_id"] in allowed for i in items if i["actor_id"])
 
 
@@ -120,6 +122,10 @@ def test_rate_limiter_unit():
 def test_rate_limit_middleware_returns_429(client, monkeypatch):
     import ivvsp.main as m
     monkeypatch.setattr(m, "limiter", RateLimiter(limit=2, window_s=60))
+    # CORS preflights are not counted
+    pre = [client.options("/api/v1/auth/me", headers={"Origin": "http://localhost:5173",
+                                                     "Access-Control-Request-Method": "GET"}).status_code for _ in range(3)]
+    assert 429 not in pre
     codes = [client.get("/api/v1/auth/me").status_code for _ in range(3)]
     assert codes[-1] == 429
 
@@ -128,6 +134,9 @@ def test_rate_limit_middleware_returns_429(client, monkeypatch):
 def test_stats_and_health(client, h_super, h_zadmin_a):
     ov = client.get("/api/v1/stats/overview", headers=h_super).json()
     assert ov["detections_today"] >= 1 and ov["cameras_total"] >= 3
+    # the viewer's own day start (e.g. Lahore midnight); a day starting in the future counts nothing
+    future = client.get("/api/v1/stats/overview", params={"day_start": "2999-01-01T00:00:00+05:00"}, headers=h_super).json()
+    assert future["detections_today"] == 0 and future["cameras_total"] == ov["cameras_total"]
     assert client.get("/api/v1/stats/detections-timeseries", headers=h_super).status_code == 200
     br = client.get("/api/v1/stats/breakdown", params={"field": "vehicle_type"}, headers=h_super).json()
     assert any(b["label"] == "car" for b in br)
@@ -162,3 +171,46 @@ def test_backup_written_and_pruned(tmp_path):
     assert info["file"] in files and len(files) == 2 and info["pruned"] == 2
     assert (tmp_path / info["file"]).read_bytes()[:5] == b"PGDMP"     # pg_dump custom format
     assert not backup_due(s)
+
+
+def test_purge_preview_and_consents(client, world, h_super, h_zadmin_a):
+    old = datetime.now(timezone.utc) - timedelta(days=200)
+    ingest(client, world["c1"], plate="LEP4242", when=old)
+    assert client.get("/api/v1/settings/privacy/purge/preview", headers=h_zadmin_a).status_code == 403
+    n = client.get("/api/v1/settings/privacy/purge/preview", headers=h_super).json()["detections"]
+    assert n >= 1
+    removed = client.post("/api/v1/settings/privacy/purge", headers=h_super).json()["detections_deleted"]
+    assert removed == n
+    assert client.get("/api/v1/settings/privacy/purge/preview", headers=h_super).json()["detections"] == 0
+    # consent records are visible to the super admin only, read-only
+    assert client.get("/api/v1/consents", headers=h_zadmin_a).status_code == 403
+    items = client.get("/api/v1/consents", headers=h_super).json()["items"]
+    assert items and {"citizen_name", "consent_type", "granted"} <= set(items[0])
+
+
+def test_audit_hash_chain_detects_tampering(client, h_super, h_officer_a):
+    assert client.get("/api/v1/audit-logs/verify", headers=h_officer_a).status_code == 403
+    ok = client.get("/api/v1/audit-logs/verify", headers=h_super).json()
+    assert ok["ok"] is True and ok["checked"] > 5 and ok["broken_at_id"] is None
+    with SessionLocal() as db:                       # entries link to each other
+        a, b = db.execute(text("SELECT hash, prev_hash FROM audit_logs ORDER BY chain_seq DESC LIMIT 2")).all()
+        assert a.prev_hash == b.hash and len(a.hash) == 64
+    # simulate an attacker with database owner rights: bypass the append-only trigger and edit one entry
+    def edit(entry_id, details_json):
+        with SessionLocal() as db:
+            db.execute(text("ALTER TABLE audit_logs DISABLE TRIGGER audit_logs_no_update"))
+            db.execute(text("UPDATE audit_logs SET details = CAST(:d AS jsonb) WHERE id = :i"),
+                       {"d": details_json, "i": entry_id})
+            db.execute(text("ALTER TABLE audit_logs ENABLE TRIGGER audit_logs_no_update"))
+            db.commit()
+
+    with SessionLocal() as db:
+        victim, original = db.execute(text(
+            "SELECT id, details::text FROM audit_logs ORDER BY chain_seq LIMIT 1 OFFSET 2")).one()
+    edit(victim, '{"tampered": true}')
+    try:
+        bad = client.get("/api/v1/audit-logs/verify", headers=h_super).json()
+        assert bad["ok"] is False and bad["broken_at_id"] == victim
+    finally:
+        edit(victim, original)                       # later tests expect an intact chain
+    assert client.get("/api/v1/audit-logs/verify", headers=h_super).json()["ok"] is True

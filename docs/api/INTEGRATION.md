@@ -99,7 +99,7 @@ Other auth endpoints:
 | 409 | Conflict (duplicate, invalid status change) | `{"detail": "..."}` |
 | 415 | File type not allowed | `{"detail": "..."}` |
 | 422 | Validation error | `{"detail": [{"loc": [...], "msg": "..."}]}` or `{"detail": "message"}` |
-| 429 | More than 100 requests/minute from one IP | `{"detail": "Rate limit exceeded ..."}` |
+| 429 | More than 100 requests/minute from one IP (CORS preflight `OPTIONS` requests are not counted) | `{"detail": "Rate limit exceeded ..."}` |
 
 Conventions:
 - Show `detail` to the user when it is a string. When it is a list, show `detail[0].msg`.
@@ -189,18 +189,19 @@ Role rules (NFR-07):
 
 | Page | Calls |
 |---|---|
-| Overview | `GET /stats/overview` (KPI tiles); `GET /stats/detections-timeseries?hours=24`; `GET /stats/breakdown?field=vehicle_type\|color\|alert_type\|zone`; `GET /stats/hotspots` (lat/lng and counts for the map); `GET /alerts/counts` |
+| Overview | `GET /stats/overview?day_start=` (KPI tiles; pass the viewer's local midnight as ISO-8601, e.g. `2026-12-17T00:00:00+05:00`, so "today" means their day, default midnight UTC); `GET /stats/detections-timeseries?hours=24`; `GET /stats/breakdown?field=vehicle_type\|color\|alert_type\|zone`; `GET /stats/hotspots` (lat/lng and counts for the map); `GET /alerts/counts` |
 | Live monitoring (FR-02) | `GET /cameras`; WebSocket `detection.created`. **Live video:** each running vision worker serves annotated MJPEG at `http://<host>:<preview-port>/stream.mjpg` (default 8090, 8091, ... per camera), so use `<img src=...>`. `/snapshot.jpg` gives a single frame. |
+| Detection fields | `plate` is null when nothing was read. `plate_crop_url` is set whenever the camera found a plate, read or not: plate null with a crop means **plate unreadable**, plate null without a crop means **no plate in view** (side angle, hidden by a rider). |
 | Detection search (FR-17) | `GET /detections?plate=&zone_id=&camera_id=&vehicle_type=&color=&has_plate=&since=&until=&page=`; `GET /detections/{id}` |
 | Re-ID / vehicle path (FR-18) | `GET /detections/{id}/similar?threshold=0.75&limit=10&hours=24` returns `[{similarity, detection}]`; `GET /vehicles/{plate}/path` returns chronological sightings with camera lat/lng (draw a polyline) |
-| Alerts (FR-04) | `GET /alerts?status=&severity=&alert_type=&plate=&zone_id=`; `GET /alerts/{id}`; `POST /alerts/{id}/actions` with `{"action": "acknowledge\|escalate\|dismiss\|close\|assign\|link_case", "note"?, "assigned_to"?, "case_id"?}`. Types: watchlist_hit, clone, anomaly, suspicious_report. |
+| Alerts (FR-04) | `GET /alerts?status=&severity=&alert_type=&plate=&zone_id=`; `GET /alerts/{id}`; `POST /alerts/{id}/actions` with `{"action": "acknowledge\|escalate\|dismiss\|close\|assign\|link_case", "note"?, "assigned_to"?, "case_id"?}`. Types: watchlist_hit, clone, anomaly, suspicious_report. Alerts carry `camera_id`, `camera_name`, `vehicle_type` and `vehicle_color` for the alert card. |
 | Watchlist (FR-09) | `GET /watchlist`; `POST /watchlist` with `{plate, reason: stolen\|wanted\|suspect\|lost_plate, notes?, expiry_date?}`; `PATCH /watchlist/{id}`; `DELETE /watchlist/{id}` |
-| Cases (FR-05/06) | `GET /cases`; `POST /cases` with `{title, case_type, description, priority, zone_id?, alert_ids?, report_ids?}`; `GET /cases/{id}` (links, `timeline`, evidence); `POST /cases/{id}/status` with `{status, resolution_notes?}`; `POST /cases/{id}/assign` with `{officer_id}`; `POST /cases/{id}/links` with `{target_type: alert\|report\|complaint\|detection, target_id}`; `POST /cases/{id}/notes` with `{body}`; `POST /cases/{id}/evidence` (multipart `file`, `description?`). Status flow: open → in_progress → under_review → closed (closing needs `resolution_notes` and a zone or super admin). |
+| Cases (FR-05/06) | `GET /cases`; `POST /cases` with `{title, case_type, description, priority, zone_id?, alert_ids?, report_ids?}`; `GET /cases/{id}` (links, `timeline`, evidence; `created_by_name`, `assigned_to_name` and each evidence item's `uploaded_by_name` are included so officers, who cannot list users, see names rather than ids); `POST /cases/{id}/status` with `{status, resolution_notes?}`; `POST /cases/{id}/assign` with `{officer_id}`; `POST /cases/{id}/links` with `{target_type: alert\|report\|complaint\|detection, target_id}`; `POST /cases/{id}/notes` with `{body}`; `POST /cases/{id}/evidence` (multipart `file`, `description?`). Status flow: open → in_progress → under_review → closed (closing needs `resolution_notes` and a zone or super admin). |
 | Citizen review queue | `GET /review/reports`, `POST /review/reports/{id}` with `{status, admin_notes?, confirm_watchlist?}`; `GET /review/complaints`, `POST /review/complaints/{id}`; `GET /review/vehicles`, `POST /review/vehicles/{id}?approve=true\|false`; `GET/POST /review/advisories`, `PATCH /review/advisories/{id}` |
-| Zones and cameras (FR-03) | `GET/POST /zones` (GeoJSON Polygon `boundary`); `PATCH/DELETE /zones/{id}`; `GET/POST /cameras`, `PATCH/DELETE /cameras/{id}`; `POST /cameras/{id}/check` returns `{reachable, detail, width, height, fps}` (up to 15 s) |
-| Users | `GET /users`, `POST /users` (super admin only), `PATCH /users/{id}`, `GET /users/officers` |
-| Audit trail (FR-08) | `GET /audit-logs?actor_id=&action=&since=&until=`; `GET /audit-logs/export` (CSV, super admin) |
-| Privacy (FR-07) | `GET/PUT /settings/privacy`, `POST /settings/privacy/purge`, `GET /exports/citizens.csv` |
+| Zones and cameras (FR-03) | `GET/POST /zones` (GeoJSON Polygon `boundary`); `PATCH/DELETE /zones/{id}`; `GET/POST /cameras`, `PATCH/DELETE /cameras/{id}`; `POST /cameras/{id}/check` returns `{reachable, detail, width, height, fps}` (up to 15 s; give the request a 30 s timeout); `POST /cameras/check-url` with `{stream_url}` runs the same check on a URL or video file **before** the camera is registered (super admin). Cameras report `preview_port` (their live MJPEG port) in `GET /cameras`. |
+| Users | `GET /users`, `POST /users` (super admin only), `PATCH /users/{id}`, `GET /users/officers`; `POST /users/{id}/reset-password` with `{password}` (8-128 characters, super admin) |
+| Audit trail (FR-08) | `GET /audit-logs?actor_id=&action=&since=&until=`; `GET /audit-logs/export` (CSV, super admin); `GET /audit-logs/verify` (zone or super admin) recomputes the tamper-evident hash chain and returns `{ok, checked, broken_at_id, unchained_legacy_entries}`. Every entry carries `chain_seq`, `prev_hash` and `hash`; changing or deleting an old entry breaks the chain from that point. |
+| Privacy (FR-07) | `GET/PUT /settings/privacy`; `GET /settings/privacy/purge/preview` returns `{detections}` (how many a purge would delete now); `POST /settings/privacy/purge`; `GET /consents?page=` (citizen consent records); `GET /exports/citizens.csv`. All super admin. |
 | System health | `GET /system/health` (super admin): CPU, RAM, GPU, database and camera counts, p50/p95 API latency |
 | Edge sync | `GET /edge/batches` |
 
@@ -215,7 +216,7 @@ powershell -ExecutionPolicy Bypass -File infra\db.ps1 start          # PostgreSQ
 powershell -ExecutionPolicy Bypass -File infra\start_api.ps1         # API on 0.0.0.0:8080, 4 worker processes
 ```
 - `start_api.ps1 -Workers 1` runs a single process (easier to debug). Live events still reach every WebSocket client with 4 workers, because the processes share events through PostgreSQL.
-- The rate limit (100 requests/minute per IP) is split across the workers. One client that sends bursts from a single IP can get `429` a little earlier than 100. Retry after a second.
+- The rate limit (100 requests/minute per IP) is counted in each worker process, so a client's real allowance is up to 100 per worker. CORS preflights are not counted, so the dashboard's first load fits easily.
 - `/ws` needs the `websockets` package, which `services/api/requirements.txt` now installs. If `/ws` returns 404, run `pip install -r services/api/requirements.txt`.
 To feed a video into a camera (shows up live in the dashboard):
 ```powershell

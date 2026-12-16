@@ -38,18 +38,28 @@ def get_privacy(db: Session) -> PrivacySettings:
     return PrivacySettings.model_validate(row.value) if row else PrivacySettings()
 
 
-def run_purge(db: Session, actor=None) -> dict:
-    policy = get_privacy(db)
-    now = datetime.now(timezone.utc)
-    cutoff = now - timedelta(days=policy.retention_days.get("detections_unlinked", 90))
-
+def _purgeable_detections(policy: PrivacySettings):
+    """WHERE clause for detections past retention that no case depends on."""
+    cutoff = datetime.now(timezone.utc) - timedelta(days=policy.retention_days.get("detections_unlinked", 90))
     linked_det = select(CaseLink.target_id).where(CaseLink.target_type == "detection")
     case_alert_det = select(Alert.detection_id).where(Alert.case_id.is_not(None), Alert.detection_id.is_not(None))
     case_alert_rel = select(Alert.related_detection_id).where(Alert.case_id.is_not(None),
                                                               Alert.related_detection_id.is_not(None))
+    return (Detection.detected_at < cutoff, Detection.id.not_in(linked_det), Detection.id.not_in(case_alert_det),
+            Detection.id.not_in(case_alert_rel))
+
+
+def purge_preview(db: Session) -> int:
+    """How many detections the next purge would delete (shown before an admin runs it)."""
+    from sqlalchemy import func
+    return db.scalar(select(func.count()).select_from(Detection).where(*_purgeable_detections(get_privacy(db)))) or 0
+
+
+def run_purge(db: Session, actor=None) -> dict:
+    policy = get_privacy(db)
+    now = datetime.now(timezone.utc)
     victims = db.execute(select(Detection.id, Detection.snapshot_path, Detection.plate_crop_path).where(
-        Detection.detected_at < cutoff, Detection.id.not_in(linked_det), Detection.id.not_in(case_alert_det),
-        Detection.id.not_in(case_alert_rel))).all()
+        *_purgeable_detections(policy))).all()
     ids = [v.id for v in victims]
     files_deleted = 0
     if ids:

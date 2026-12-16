@@ -62,6 +62,7 @@ def database():
     with engine.begin() as conn:
         conn.execute(text("DROP TRIGGER IF EXISTS audit_logs_no_update ON audit_logs"))
         conn.execute(text("DROP TRIGGER IF EXISTS audit_logs_no_truncate ON audit_logs"))
+        conn.execute(text("DROP FUNCTION IF EXISTS ivvsp_audit_hash(audit_logs) CASCADE"))
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     with engine.begin() as conn:

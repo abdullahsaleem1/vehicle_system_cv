@@ -17,7 +17,8 @@ from ..db import DB
 from ..deps import ensure_zone_access, require_admin, require_ingest_token, require_super, zone_scope
 from ..models import Camera, CameraHealth, User, Zone
 from ..realtime import hub
-from ..schemas import CameraIn, CameraOut, CameraUpdate, Heartbeat, Message, StreamCheck, ZoneIn, ZoneOut, ZoneUpdate
+from ..schemas import (CameraIn, CameraOut, CameraUpdate, Heartbeat, Message, StreamCheck, StreamUrlCheck, ZoneIn,
+                       ZoneOut, ZoneUpdate)
 
 router = APIRouter(prefix="/api/v1", tags=["Zones & Cameras"])
 
@@ -189,6 +190,20 @@ def _probe_stream(url: str) -> StreamCheck:
         cap.release()
 
 
+@router.post("/cameras/check-url", response_model=StreamCheck,
+             summary="Verify a stream URL before the camera is registered")
+def check_stream_url(body: StreamUrlCheck, request: Request, actor: User = Depends(require_super), db: Session = DB):
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        try:
+            result = pool.submit(_probe_stream, body.stream_url).result(timeout=15)
+        except concurrent.futures.TimeoutError:
+            result = StreamCheck(reachable=False, detail="Timed out after 15 seconds")
+    audit.record(db, "camera.stream_checked", actor=actor, resource_type="stream",
+                 details={"url": body.stream_url, "reachable": result.reachable}, request=request)
+    db.commit()
+    return result
+
+
 @router.post("/cameras/{camera_id}/check", response_model=StreamCheck, summary="Verify stream connectivity")
 def check_camera(camera_id: uuid.UUID, request: Request, actor: User = Depends(require_super),
                  db: Session = DB):
@@ -228,11 +243,15 @@ def heartbeat(camera_id: uuid.UUID, body: Heartbeat, db: Session = DB):
     cam.last_seen_at = datetime.now(timezone.utc)
     if body.fps is not None:
         cam.fps = body.fps
+    if body.status == CameraHealth.OFFLINE:
+        cam.preview_port = None                    # worker stopped: no live preview any more
+    elif body.preview_port is not None:
+        cam.preview_port = body.preview_port
     if changed:
         audit.record(db, "camera.health_changed", resource_type="camera", resource_id=cam.id, actor_role="system",
                      details={"status": body.status.value, "detail": body.detail})
     db.commit()
     if changed:
         hub.publish("camera.health", {"camera_id": str(cam.id), "name": cam.name, "status": body.status.value,
-                                      "fps": cam.fps}, zone_id=cam.zone_id)
+                                      "fps": cam.fps, "preview_port": cam.preview_port}, zone_id=cam.zone_id)
     return Message(detail="ok")

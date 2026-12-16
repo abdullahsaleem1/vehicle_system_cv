@@ -116,3 +116,15 @@ def test_super_admin_provisions_staff(client, world, h_super, h_zadmin_a):
                        headers=h_super).status_code == 422
     with SessionLocal() as db:
         assert db.scalar(select(User).where(User.email == "newofficer@test.example.com")).is_verified
+
+
+def test_super_admin_resets_staff_password(client, world, h_super, h_zadmin_a):
+    body = {"name": "Reset Me", "email": "resetme@test.example.com", "password": "Original123", "role": "officer",
+            "zone_id": str(world["z1"])}
+    uid = client.post("/api/v1/users", json=body, headers=h_super).json()["id"]
+    url = f"/api/v1/users/{uid}/reset-password"
+    assert client.post(url, json={"password": "Brandnew123"}, headers=h_zadmin_a).status_code == 403
+    assert client.post(url, json={"password": "short"}, headers=h_super).status_code == 422
+    assert client.post(url, json={"password": "Brandnew123"}, headers=h_super).status_code == 200
+    assert client.post("/api/v1/auth/login", json={"email": body["email"], "password": "Original123"}).status_code == 401
+    assert client.post("/api/v1/auth/login", json={"email": body["email"], "password": "Brandnew123"}).status_code == 200

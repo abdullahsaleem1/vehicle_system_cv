@@ -153,6 +153,11 @@ def alert_dict(a: Alert) -> dict:
         "watchlist_id": a.watchlist_id, "zone_id": a.zone_id, "assigned_to": a.assigned_to,
         "case_id": a.case_id, "admin_action": a.admin_action, "created_at": a.created_at,
         "updated_at": a.updated_at, "resolved_at": a.resolved_at, "snapshot_url": media_url(snap),
+        "camera_id": a.detection.camera_id if a.detection is not None else None,
+        "vehicle_type": a.detection.vehicle_type if a.detection is not None else None,
+        "vehicle_color": a.detection.color if a.detection is not None else None,
+        "camera_name": (a.detection.camera.name if a.detection is not None
+                        else a.details.get("camera") or a.details.get("camera_b")),
     }
 
 
