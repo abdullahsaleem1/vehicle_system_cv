@@ -1,0 +1,77 @@
+import { useEffect } from 'react';
+import { MapContainer, TileLayer, Polygon, Polyline, CircleMarker, Tooltip, useMap, useMapEvents } from 'react-leaflet';
+import 'leaflet/dist/leaflet.css';
+import { COLORS } from '../../theme';
+
+const TILES = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+const ATTR = '&copy; OpenStreetMap contributors';
+const STATUS_COLOR = { online: COLORS.dotSuccess, degraded: COLORS.dotWarning, offline: COLORS.dotDanger };
+const PK_CENTER = [31.5, 73.3];
+
+const Fit = ({ points, pad = 40 }) => {
+  const map = useMap();
+  useEffect(() => {
+    if (points && points.length > 1) map.fitBounds(points, { padding: [pad, pad], maxZoom: 15 });
+    else if (points && points.length === 1) map.setView(points[0], 13);
+  }, [JSON.stringify(points)]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+};
+
+const Base = ({ height, children, center = PK_CENTER, zoom = 6 }) => (
+  <MapContainer center={center} zoom={zoom} style={{ height, width: '100%' }} scrollWheelZoom={false}>
+    <TileLayer url={TILES} attribution={ATTR} />
+    {children}
+  </MapContainer>
+);
+
+// All zones + cameras. When a zone is selected the map zooms to its boundary.
+export const ZonesMap = ({ zones, cameras, selected, height = 340 }) => {
+  const z = zones.find((x) => x.id === selected);
+  const focus = z ? z.boundary : zones.flatMap((x) => x.boundary);
+  return (
+    <Base height={height}>
+      <Fit points={focus} />
+      {zones.map((zone) => (
+        <Polygon key={zone.id} positions={zone.boundary} pathOptions={{ color: zone.color, weight: selected === zone.id ? 3 : 2, fillOpacity: selected === zone.id ? 0.22 : 0.12 }}>
+          <Tooltip sticky>{zone.name} · {zone.area}</Tooltip>
+        </Polygon>
+      ))}
+      {zones.map((zone) => {
+        const c = zone.boundary.reduce((a, p) => [a[0] + p[0] / zone.boundary.length, a[1] + p[1] / zone.boundary.length], [0, 0]);
+        return !selected || selected === 'all' ? <CircleMarker key={`c-${zone.id}`} center={c} radius={9} pathOptions={{ color: zone.color, fillColor: zone.color, fillOpacity: 0.85 }}><Tooltip>{zone.name}</Tooltip></CircleMarker> : null;
+      })}
+      {cameras.filter((c) => !selected || selected === 'all' || c.zoneId === selected).map((c) => (
+        <CircleMarker key={c.id} center={[c.lat, c.lng]} radius={6} pathOptions={{ color: '#fff', weight: 1.5, fillColor: STATUS_COLOR[c.status], fillOpacity: 1 }}>
+          <Tooltip>{c.id} · {c.name} ({c.status})</Tooltip>
+        </CircleMarker>
+      ))}
+    </Base>
+  );
+};
+
+// Click the map to add boundary points (FR-03: interactive map boundary drawing)
+const Clicker = ({ onAdd }) => { useMapEvents({ click: (e) => onAdd([+e.latlng.lat.toFixed(5), +e.latlng.lng.toFixed(5)]) }); return null; };
+export const BoundaryPicker = ({ value = [], onChange, height = 300, color = COLORS.primary }) => (
+  <Base height={height}>
+    <Fit points={value.length ? value : undefined} />
+    <Clicker onAdd={(p) => onChange([...value, p])} />
+    {value.length >= 3 ? <Polygon positions={value} pathOptions={{ color, fillOpacity: 0.2 }} /> : value.length === 2 ? <Polyline positions={value} pathOptions={{ color }} /> : null}
+    {value.map((p, i) => <CircleMarker key={i} center={p} radius={5} pathOptions={{ color: '#fff', fillColor: color, fillOpacity: 1 }}><Tooltip>Point {i + 1}</Tooltip></CircleMarker>)}
+  </Base>
+);
+
+// Travel path of one vehicle across cameras, oldest -> newest
+export const PathMap = ({ points, height = 300 }) => {
+  const line = points.map((p) => [p.lat, p.lng]);
+  return (
+    <Base height={height}>
+      <Fit points={line} />
+      {line.length > 1 && <Polyline positions={line} pathOptions={{ color: COLORS.primary, weight: 3, dashArray: '6 8' }} />}
+      {points.map((p, i) => (
+        <CircleMarker key={`${p.id}-${i}`} center={[p.lat, p.lng]} radius={i === points.length - 1 ? 9 : 6} pathOptions={{ color: '#fff', weight: 1.5, fillColor: i === points.length - 1 ? COLORS.primary : '#60A5FA', fillOpacity: 1 }}>
+          <Tooltip>{i + 1}. {p.label}</Tooltip>
+        </CircleMarker>
+      ))}
+    </Base>
+  );
+};

@@ -1,0 +1,279 @@
+// Domain services: the ONLY way page components change data.
+// Every function returns a Promise, so pages are written once and work in both modes (USE_MOCK_DATA in config.js):
+//  * demo    : runs the business rules in src/store/dataStore.js (unchanged demo engine, audit chain, notifications)
+//  * backend : calls the IVVSP API (routes in config.ENDPOINTS), maps the response with services/backend.js and
+//              reconciles it into the same store, so every screen keeps reading from one place.
+import useDataStore from '../store/dataStore';
+import useAuthStore from '../store/authStore';
+import { http, path, ApiError } from './api';
+import * as B from './backend';
+import { USE_MOCK_DATA, ENDPOINTS as E } from '../config';
+
+const store = () => useDataStore.getState();
+const me = () => useAuthStore.getState().user;
+
+// Run the demo action, turning `{ ok: false, error }` results into a rejected ApiError like a backend 422 would.
+const demo = async (fn) => {
+  const r = fn();
+  if (r && typeof r === 'object' && r.ok === false) throw new ApiError(r.error, { code: 'VALIDATION', status: 422 });
+  return r;
+};
+const pick = (mockFn, realFn) => (USE_MOCK_DATA ? demo(mockFn) : realFn());
+const upsert = (collection, record) => { if (record?.id != null) store().upsertItem(collection, record); return record; };
+const notSupported = (what) => Promise.reject(new ApiError(what, { code: 'NOT_AVAILABLE', status: 400 }));
+const items = (body) => (Array.isArray(body) ? body : body?.items ?? []);
+// paged lists: newest first, up to `max` records (the API caps a page at 200)
+const fetchPaged = async (url, max = 200, params = {}) => {
+  const out = [];
+  for (let page = 1; out.length < max; page += 1) {
+    const body = await http.get(url, { ...params, page, page_size: Math.min(200, max - out.length) });
+    const got = items(body);
+    out.push(...got);
+    if (!got.length || out.length >= (body?.total ?? 0)) break;
+  }
+  return out;
+};
+
+// ------------------------------------------------------------------ initial load (backend mode only)
+// The case list has no links, notes or evidence. Load those for the most recent open cases now (dashboards and alert
+// links use them) and for any other case when it is opened (CaseDetail calls caseService.refresh).
+const CASE_DETAIL_PRELOAD = 20;
+const loadCases = async () => {
+  const list = await fetchPaged(E.cases, 400);
+  const open = new Set(list.filter((c) => c.status !== 'closed').slice(0, CASE_DETAIL_PRELOAD).map((c) => c.id));
+  const full = await Promise.all(list.map((c) => (open.has(c.id) ? http.get(path(E.case, { id: c.id })).catch(() => c) : c)));
+  return full.map(B.toDashCase);
+};
+const LOADERS = {
+  zones: async () => items(await http.get(E.zones)).map(B.toDashZone),
+  cameras: async () => B.toDashCameras(items(await http.get(E.cameras))),
+  detections: async () => (await fetchPaged(E.detections, 200)).map(B.toDashDetection),
+  alerts: async () => (await fetchPaged(E.alerts, 400)).map(B.toDashAlert),
+  cases: loadCases,
+  reports: async () => {
+    const [reports, complaints] = await Promise.all([fetchPaged(E.reports, 200), fetchPaged(E.complaints, 200)]);
+    return [...reports.map(B.toDashReport), ...complaints.map(B.toDashComplaint)].sort((a, b) => b.ts - a.ts);
+  },
+  watchlist: async () => (await fetchPaged(E.watchlist, 400)).map(B.toDashWatch),
+  users: async () => {
+    // super admin: every staff account; zone admin: the officers of their zone (for assignment)
+    const list = me()?.role === 'super_admin' ? await fetchPaged(E.users, 600) : items(await http.get(E.officers));
+    return list.filter((u) => u.role !== 'citizen').map(B.toDashUser);
+  },
+  auditLogs: async () => (await fetchPaged(E.auditLogs, 400)).map((l) => B.toDashAudit(l, me())),
+  consents: async () => (await fetchPaged(E.consents, 200)).map(B.toDashConsent),
+  notifications: async () => items(await http.get(E.notifications, { limit: 100 })).map((n) => B.toDashNotification(n, me()?.id)),
+};
+// Records are shown by short codes (CAM-07, ALT-1A2B3C, CASE-..., report references) that are learnt as each collection
+// loads, so a collection loads after the ones it refers to: cameras before detections and alerts; alerts and reports
+// before the cases that link them; cases before the notifications and audit entries that point at them.
+const ORDER = [
+  ['zones', 'cameras', 'users'],
+  ['detections', 'alerts', 'reports', 'watchlist', 'consents'],
+  ['cases'],
+  ['auditLogs', 'notifications'],
+];
+
+export const loadAllData = async () => {
+  if (USE_MOCK_DATA) return;
+  store().setSync({ status: 'loading', error: null });
+  const failures = [];
+  for (const group of ORDER) {
+    await Promise.all(group.map(async (key) => {
+      try { store().replaceCollection(key, await LOADERS[key]()); }
+      catch (e) {
+        // a collection this role may not read comes back 403: it simply stays empty
+        if (e?.status === 403) store().replaceCollection(key, []);
+        else failures.push(e);
+      }
+    }));
+  }
+  if (me()?.role === 'super_admin') {
+    const settings = await http.get(E.privacy).catch(() => null);
+    if (settings) store().setSettings(B.toDashSettings(settings));
+  }
+  store().setSync(failures.length ? { status: 'error', error: failures[0].message } : { status: 'ready', error: null, at: Date.now() });
+};
+export const reloadCollection = async (key) => {
+  if (USE_MOCK_DATA) return;
+  store().replaceCollection(key, await LOADERS[key]());
+};
+
+// ------------------------------------------------------------------ alerts (FR-04)
+const alertAction = (id, action, extra = {}) => http.post(path(E.alertAction, { id: B.idOf(id) }), { action, ...extra })
+  .then((a) => upsert('alerts', B.toDashAlert(a)));
+export const alertService = {
+  acknowledge: (id) => pick(() => store().ackAlert(id), () => alertAction(id, 'acknowledge')),
+  escalate: (id) => pick(() => store().escalateAlert(id), () => alertAction(id, 'escalate')),
+  dismiss: (id, reason) => pick(() => store().dismissAlert(id, reason), () => alertAction(id, 'dismiss', { note: reason || null })),
+  linkToCase: (id, caseId) => pick(() => store().linkAlertToCase(id, caseId), async () => {
+    const a = await alertAction(id, 'link_case', { case_id: B.idOf(caseId) });
+    await refreshCase(caseId);
+    return a;
+  }),
+};
+
+// ------------------------------------------------------------------ cases (FR-05, FR-06)
+const refreshCase = async (code) => upsert('cases', B.toDashCase(await http.get(path(E.case, { id: B.idOf(code) }))));
+const setCaseStatus = async (id, status, extra = {}) => {
+  await http.post(path(E.caseStatus, { id: B.idOf(id) }), { status, ...extra });
+  return refreshCase(id);
+};
+export const caseService = {
+  // API mode: re-read one case in full (no-op in demo mode, where the store already holds everything)
+  refresh: (id) => (USE_MOCK_DATA ? Promise.resolve(null) : refreshCase(id)),
+  create: (data) => pick(() => store().createCase(data), async () => {
+    const zoneId = data.zoneId || me()?.zoneId || null;
+    const c = await http.post(E.cases, B.toApiCase({ ...data, zoneId }));
+    const full = await refreshCase(c.id);
+    // alerts linked at creation now point to this case
+    (data.linkedAlertIds || []).forEach((aid) => {
+      const a = store().alerts.find((x) => x.id === aid);
+      if (a) upsert('alerts', { ...a, caseId: full.id, status: a.status === 'New' ? 'Acknowledged' : a.status });
+    });
+    return full.id;
+  }),
+  assign: (id, officerId) => pick(() => store().assignCase(id, officerId), async () => {
+    await http.post(path(E.caseAssign, { id: B.idOf(id) }), { officer_id: officerId });
+    return refreshCase(id);
+  }),
+  start: (id) => pick(() => store().startCase(id), () => setCaseStatus(id, 'in_progress')),
+  submitForReview: (id) => pick(() => store().submitReview(id), () => setCaseStatus(id, 'under_review')),
+  close: (id, resolution) => pick(() => store().closeCase(id, resolution), () => setCaseStatus(id, 'closed', { resolution_notes: resolution, note: resolution })),
+  returnForRework: (id, reason) => pick(() => store().rejectCase(id, reason), () => setCaseStatus(id, 'in_progress', { note: reason })),
+  reopen: (id, reason) => pick(() => store().reopenCase(id, reason), () => setCaseStatus(id, 'in_progress', { note: reason })),
+  addNote: (id, text) => pick(() => store().addCaseNote(id, text), async () => {
+    await http.post(path(E.caseNotes, { id: B.idOf(id) }), { body: text });
+    return refreshCase(id);
+  }),
+  // evidence: { refType: 'file'|'detection'|'report', ... }. Files go up as multipart; detections/reports become case links.
+  addEvidence: (id, evidence, file, onProgress) => pick(() => store().addEvidence(id, evidence), async () => {
+    if (evidence.refType === 'file') {
+      if (!file) throw new ApiError('Choose a file to upload.', { code: 'VALIDATION', status: 422 });
+      const form = new FormData();
+      form.append('file', file);
+      if (evidence.note) form.append('description', evidence.note);
+      await http.upload(path(E.caseEvidence, { id: B.idOf(id) }), form, onProgress);
+    } else {
+      const report = evidence.refType === 'report' ? store().reports.find((r) => r.id === evidence.refId) : null;
+      await http.post(path(E.caseLinks, { id: B.idOf(id) }), {
+        target_type: report ? report.source : evidence.refType, target_id: B.idOf(evidence.refId), note: evidence.note || null,
+      });
+    }
+    return refreshCase(id);
+  }),
+  annotateEvidence: (id, evidenceId, note) => pick(() => store().annotateEvidence(id, evidenceId, note),
+    () => notSupported('Evidence is immutable once stored (its SHA-256 is recorded). Add a case note instead.')),
+};
+
+// ------------------------------------------------------------------ citizen reports and complaints (FR-12, 13, 15)
+export const reportService = {
+  setStatus: (id, status, note) => pick(() => store().setReportStatus(id, status, note), async () => {
+    const r = store().reports.find((x) => x.id === id);
+    if (!r) throw new ApiError('Report not found.', { status: 404 });
+    const body = { status: B.reportStatusApi[status] || 'under_review', admin_notes: note || null };
+    if (r.kind === 'lost_stolen' && ['Resolved', 'Rejected'].includes(status)) body.confirm_watchlist = status === 'Resolved';
+    const url = path(r.source === 'complaint' ? E.complaintReview : E.reportReview, { id: r.uuid });
+    const out = await http.post(url, body);
+    const mapped = r.source === 'complaint' ? B.toDashComplaint(out) : B.toDashReport(out);
+    if (r.kind === 'lost_stolen') reloadCollection('watchlist').catch(() => null);
+    return upsert('reports', { ...mapped, citizen: r.citizen });
+  }),
+};
+
+// ------------------------------------------------------------------ watchlist (FR-09)
+export const watchlistService = {
+  add: (data) => pick(() => store().addWatch(data), async () => upsert('watchlist', B.toDashWatch(await http.post(E.watchlist, B.toApiWatch(data))))),
+  update: (id, patch) => pick(() => store().updateWatch(id, patch), async () => upsert('watchlist', B.toDashWatch(await http.patch(path(E.watchItem, { id: B.idOf(id) }), B.toApiWatch(patch))))),
+  remove: (id) => pick(() => store().removeWatch(id), async () => upsert('watchlist', B.toDashWatch(await http.del(path(E.watchItem, { id: B.idOf(id) }))))),
+};
+
+// ------------------------------------------------------------------ zones & cameras (FR-03, FR-19)
+export const zoneService = {
+  create: (zone) => pick(() => store().addZone(zone), async () => {
+    const z = await http.post(E.zones, B.toApiZone(zone));
+    return upsert('zones', B.toDashZone(z, store().zones.length)).id;
+  }),
+  update: (id, patch) => pick(() => store().updateZone(id, patch), async () => {
+    const z = await http.patch(path(E.zone, { id }), B.toApiZone(patch));
+    return upsert('zones', B.toDashZone(z, store().zones.findIndex((x) => x.id === id)));
+  }),
+  remove: (id) => pick(() => store().deleteZone(id), async () => { await http.del(path(E.zone, { id })); store().removeItem('zones', id); }),
+};
+const camUuid = (code) => store().cameras.find((c) => c.id === code)?.uuid || B.idOf(code);
+export const cameraService = {
+  create: (cam) => pick(() => store().addCamera(cam), async () => upsert('cameras', B.toDashCamera(await http.post(E.cameras, B.toApiCamera(cam))))),
+  update: (id, patch) => pick(() => store().updateCamera(id, patch), async () => upsert('cameras', B.toDashCamera(await http.patch(path(E.camera, { id: camUuid(id) }), B.toApiCamera(patch))))),
+  remove: (id) => pick(() => store().removeCamera(id), async () => { await http.del(path(E.camera, { id: camUuid(id) })); store().removeItem('cameras', id); }),
+  // the switch on the Zones page enables or disables a camera; its health comes from the worker's heartbeats
+  setStatus: (id, status) => pick(() => store().setCameraStatus(id, status), async () => upsert('cameras', B.toDashCamera(
+    await http.patch(path(E.camera, { id: camUuid(id) }), { enabled: status !== 'offline' })))),
+  // UC-03: verify the stream before saving. Existing camera: by id; new camera: by URL.
+  verify: ({ id, streamUrl }) => (USE_MOCK_DATA ? Promise.resolve(null)
+    // the server tries the stream for up to 15 s, so wait longer than that for its answer
+    : http.post(id ? path(E.cameraCheck, { id: camUuid(id) }) : E.cameraCheckUrl, id ? undefined : { stream_url: streamUrl }, { timeout: 30000 })),
+};
+
+// ------------------------------------------------------------------ users (UC-01 provisioning)
+export const userService = {
+  create: (u) => pick(() => store().addUser(u), async () => upsert('users', B.toDashUser(await http.post(E.users, B.toApiUserCreate(u))))),
+  update: (id, patch) => pick(() => store().updateUser(id, patch), async () => upsert('users', B.toDashUser(await http.patch(path(E.user, { id }), B.toApiUserUpdate(patch))))),
+  toggleActive: (id) => pick(() => store().toggleUser(id), async () => {
+    const u = store().users.find((x) => x.id === id);
+    return upsert('users', B.toDashUser(await http.patch(path(E.user, { id }), { is_active: !(u?.active) })));
+  }),
+  resetPassword: (id, password) => pick(() => store().resetPassword(id, password), () => http.post(path(E.userPassword, { id }), { password })),
+};
+
+// ------------------------------------------------------------------ privacy & compliance (FR-07, NFR-25)
+const saveSettings = async (next) => {
+  const res = await http.put(E.privacy, B.toApiSettings(next));
+  store().setSettings(B.toDashSettings(res));
+};
+export const settingsService = {
+  update: (section, patch, label) => pick(() => store().updateSettings(section, patch, label),
+    () => saveSettings({ ...store().settings, [section]: { ...store().settings[section], ...patch } })),
+  setPermission: (role, module, value) => pick(() => store().setPermission(role, module, value),
+    () => notSupported('Role permissions are enforced by the server for each role and cannot be edited here.')),
+  resetPermissions: (defaults) => pick(() => store().resetPermissions(defaults),
+    () => notSupported('Role permissions are enforced by the server for each role and cannot be edited here.')),
+  purgePreview: () => pick(() => store().purgePreview(), async () => (await http.get(E.purgePreview))?.detections ?? 0),
+  runPurge: () => pick(() => store().runPurge(), async () => {
+    const res = await http.post(E.purge);
+    store().setSettings({ lastPurge: Date.now() });
+    await reloadCollection('detections');
+    return res?.detections_deleted ?? 0;
+  }),
+  setConsentStatus: (id, status) => pick(() => store().setConsentStatus(id, status),
+    () => notSupported('Consent is granted or withdrawn by the citizen in the mobile app.')),
+  // demo only: restore the seeded demo data
+  resetDemo: () => pick(() => store().resetDemo(), () => notSupported('Demo reset is only available in demo mode.')),
+};
+
+// ------------------------------------------------------------------ audit & notifications (FR-08)
+export const auditService = {
+  // the API writes its own audit entries for every change; a dashboard-side export has no server record
+  logExport: (what, count) => pick(() => store().logExport(what, count), () => Promise.resolve(null)),
+  // API mode only: the server re-computes the audit hash chain
+  verifyChain: () => http.get(E.auditVerify),
+};
+export const notificationService = {
+  markRead: (ids, userId) => pick(() => store().markRead(ids, userId), async () => {
+    store().markRead(ids, userId); // optimistic
+    await Promise.all(ids.map((id) => http.post(path(E.notificationRead, { id })).catch(() => null)));
+  }),
+};
+
+// ------------------------------------------------------------------ backend-only lookups
+// Re-ID (FR-18): detections that look like this vehicle, by appearance embedding.
+export const reidService = {
+  similar: async (detectionId, limit = 8) => {
+    if (USE_MOCK_DATA) return [];
+    const res = await http.get(path(E.similar, { id: detectionId }), { limit, hours: 720 });
+    return (res || []).map((m) => ({ ...B.toDashDetection(m.detection), similarity: m.similarity }));
+  },
+  path: async (plate, hours = 720) => {
+    if (USE_MOCK_DATA) return [];
+    return http.get(path(E.vehiclePath, { plate: B.apiPlate(plate) }), { hours });
+  },
+};
