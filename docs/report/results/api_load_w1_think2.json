@@ -1,0 +1,69 @@
+{
+  "machine": {
+    "cpu": "Intel64 Family 6 Model 165 Stepping 2, GenuineIntel",
+    "os": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.10"
+  },
+  "server": "1 uvicorn process(es); PostgreSQL 17 and the load generator on the same laptop",
+  "seconds_per_level": 20.0,
+  "levels": [
+    {
+      "concurrent_users": 100,
+      "think_time_s": 2.0,
+      "client_processes": 4,
+      "duration_s": 23.8,
+      "requests": 1002,
+      "throughput_rps": 42.1,
+      "p50_ms": 16.9,
+      "p95_ms": 45.8,
+      "p99_ms": 72.5,
+      "mean_ms": 20.5,
+      "server_p50_ms": 11.5,
+      "server_p95_ms": 34.3,
+      "error_rate_pct": 0.0,
+      "status_counts": {
+        "200": 1002
+      },
+      "per_endpoint_p95_ms": {
+        "/api/v1/alerts": 35.6,
+        "/api/v1/alerts/counts": 28.8,
+        "/api/v1/cameras": 37.1,
+        "/api/v1/citizen/advisories": 33.1,
+        "/api/v1/citizen/safety-summary": 50.8,
+        "/api/v1/citizen/vehicle-status/LEA1856": 37.2,
+        "/api/v1/detections": 55.2,
+        "/api/v1/notifications/unread-count": 29.9,
+        "/api/v1/stats/overview": 49.6
+      }
+    },
+    {
+      "concurrent_users": 500,
+      "think_time_s": 2.0,
+      "client_processes": 4,
+      "duration_s": 24.4,
+      "requests": 3501,
+      "throughput_rps": 143.6,
+      "p50_ms": 911.1,
+      "p95_ms": 1181.1,
+      "p99_ms": 2114.8,
+      "mean_ms": 928.8,
+      "server_p50_ms": 844.7,
+      "server_p95_ms": 1050.4,
+      "error_rate_pct": 0.0,
+      "status_counts": {
+        "200": 3501
+      },
+      "per_endpoint_p95_ms": {
+        "/api/v1/alerts": 1045.5,
+        "/api/v1/alerts/counts": 1691.4,
+        "/api/v1/cameras": 1100.7,
+        "/api/v1/citizen/advisories": 1759.8,
+        "/api/v1/citizen/safety-summary": 1482.5,
+        "/api/v1/citizen/vehicle-status/LEA1856": 1110.1,
+        "/api/v1/detections": 1177.6,
+        "/api/v1/notifications/unread-count": 977.2,
+        "/api/v1/stats/overview": 1423.0
+      }
+    }
+  ]
+}

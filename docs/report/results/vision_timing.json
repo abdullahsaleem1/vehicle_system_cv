@@ -1,0 +1,57 @@
+{
+  "video": "lahore_chowk_a.mp4",
+  "resolution": "1920x1080",
+  "frames": 600,
+  "gpu": "Quadro T2000 with Max-Q Design",
+  "gpu_peak_memory_mb": 247,
+  "machine": "Intel64 Family 6 Model 165 Stepping 2, GenuineIntel",
+  "full_pipeline_per_frame": {
+    "n": 600,
+    "mean_ms": 44.7,
+    "p50_ms": 35.6,
+    "p95_ms": 72.0,
+    "max_ms": 263.4
+  },
+  "full_pipeline_fps": 22.4,
+  "vehicle_detection_tracking_per_frame": {
+    "n": 200,
+    "mean_ms": 31.4,
+    "p50_ms": 31.4,
+    "p95_ms": 32.3,
+    "max_ms": 33.5
+  },
+  "plate_detection_full_frame_1080p_imgsz1280": {
+    "n": 200,
+    "mean_ms": 21.5,
+    "p50_ms": 21.5,
+    "p95_ms": 22.7,
+    "max_ms": 27.0
+  },
+  "plate_detection_per_vehicle_crop": {
+    "n": 200,
+    "mean_ms": 12.6,
+    "p50_ms": 12.3,
+    "p95_ms": 15.7,
+    "max_ms": 23.3
+  },
+  "ocr_per_plate": {
+    "n": 110,
+    "mean_ms": 38.4,
+    "p50_ms": 47.7,
+    "p95_ms": 59.6,
+    "max_ms": 111.2
+  },
+  "reid_embedding_per_vehicle": {
+    "n": 200,
+    "mean_ms": 13.7,
+    "p50_ms": 13.2,
+    "p95_ms": 17.3,
+    "max_ms": 25.3
+  },
+  "pipeline_stats": {
+    "frames": 620,
+    "tracks": 121,
+    "reported": 56,
+    "plates": 2
+  }
+}

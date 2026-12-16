@@ -1,0 +1,95 @@
+{
+  "machine": {
+    "cpu": "Intel64 Family 6 Model 165 Stepping 2, GenuineIntel",
+    "os": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.10"
+  },
+  "server": "4 uvicorn process(es); PostgreSQL 17 and the load generator on the same laptop",
+  "seconds_per_level": 15.0,
+  "levels": [
+    {
+      "concurrent_users": 1,
+      "think_time_s": 0.0,
+      "client_processes": 1,
+      "duration_s": 15.2,
+      "requests": 1513,
+      "throughput_rps": 99.2,
+      "p50_ms": 9.8,
+      "p95_ms": 15.9,
+      "p99_ms": 17.1,
+      "mean_ms": 9.9,
+      "server_p50_ms": 7.4,
+      "server_p95_ms": 13.0,
+      "error_rate_pct": 0.0,
+      "status_counts": {
+        "200": 1513
+      },
+      "per_endpoint_p95_ms": {
+        "/api/v1/alerts": 7.6,
+        "/api/v1/alerts/counts": 7.0,
+        "/api/v1/cameras": 7.1,
+        "/api/v1/detections": 16.6,
+        "/api/v1/stats/overview": 12.7
+      }
+    },
+    {
+      "concurrent_users": 100,
+      "think_time_s": 0.0,
+      "client_processes": 4,
+      "duration_s": 16.0,
+      "requests": 5190,
+      "throughput_rps": 323.6,
+      "p50_ms": 251.2,
+      "p95_ms": 685.1,
+      "p99_ms": 1082.0,
+      "mean_ms": 290.0,
+      "server_p50_ms": 143.1,
+      "server_p95_ms": 390.7,
+      "error_rate_pct": 0.0,
+      "status_counts": {
+        "200": 5190
+      },
+      "per_endpoint_p95_ms": {
+        "/api/v1/alerts": 636.3,
+        "/api/v1/alerts/counts": 650.0,
+        "/api/v1/cameras": 651.4,
+        "/api/v1/citizen/advisories": 685.1,
+        "/api/v1/citizen/safety-summary": 825.0,
+        "/api/v1/citizen/vehicle-status/LEA1856": 616.0,
+        "/api/v1/detections": 701.9,
+        "/api/v1/notifications/unread-count": 558.5,
+        "/api/v1/stats/overview": 803.2
+      }
+    },
+    {
+      "concurrent_users": 500,
+      "think_time_s": 0.0,
+      "client_processes": 4,
+      "duration_s": 31.7,
+      "requests": 3726,
+      "throughput_rps": 117.6,
+      "p50_ms": 1101.8,
+      "p95_ms": 30329.3,
+      "p99_ms": 30495.1,
+      "mean_ms": 3035.2,
+      "server_p50_ms": 1017.1,
+      "server_p95_ms": 1300.1,
+      "error_rate_pct": 6.52,
+      "status_counts": {
+        "200": 3483,
+        "ReadTimeout": 243
+      },
+      "per_endpoint_p95_ms": {
+        "/api/v1/alerts": 1451.9,
+        "/api/v1/alerts/counts": 30404.3,
+        "/api/v1/cameras": 1389.9,
+        "/api/v1/citizen/advisories": 30425.5,
+        "/api/v1/citizen/safety-summary": 30419.0,
+        "/api/v1/citizen/vehicle-status/LEA1856": 1413.6,
+        "/api/v1/detections": 30324.1,
+        "/api/v1/notifications/unread-count": 1225.8,
+        "/api/v1/stats/overview": 30397.5
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "source_rows": {
+    "detections": 9994012,
+    "cameras": 10,
+    "zones": 5,
+    "users": 1,
+    "audit_logs": 5
+  },
+  "dump_bytes": 648266450,
+  "dump_mb": 648,
+  "backup_seconds": 65.0,
+  "restore_seconds": 130.2,
+  "restore_jobs": 4,
+  "restored_rows": {
+    "detections": 9994012,
+    "cameras": 10,
+    "zones": 5,
+    "users": 1,
+    "audit_logs": 5
+  },
+  "rows_match": true
+}

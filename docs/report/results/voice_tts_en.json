@@ -1,0 +1,318 @@
+{
+  "set": "demo\\voice_eval\\tts_en",
+  "model": "small",
+  "device": "cpu int8",
+  "clips": 30,
+  "word_accuracy_pct": 92.7,
+  "wer_pct": 7.3,
+  "per_language": {
+    "en": {
+      "word_accuracy_pct": 92.7,
+      "words": 424
+    }
+  },
+  "category_suggestion_accuracy_pct": 86.7,
+  "mean_seconds_per_clip": 4.45,
+  "items": [
+    {
+      "file": "david_01.wav",
+      "reference": "A white car jumped the red light at Kalma Chowk and almost hit a motorcycle.",
+      "transcript": "A white car jumped the red light at Kalmachauk and almost hit a motorcycle.",
+      "detected_language": "en",
+      "word_errors": 2,
+      "words": 15,
+      "suggested_category": "signal_violation",
+      "expected_category": "signal_violation"
+    },
+    {
+      "file": "david_02.wav",
+      "reference": "A truck is parked on the main road outside Services Hospital and is blocking an ambulance.",
+      "transcript": "A truck is parked on the main road outside Services Hospital and is blocking an ambulance.",
+      "detected_language": "en",
+      "word_errors": 0,
+      "words": 16,
+      "suggested_category": "illegal_parking",
+      "expected_category": "illegal_parking"
+    },
+    {
+      "file": "david_03.wav",
+      "reference": "Two boys on a motorcycle are doing one wheeling on Canal Road near Thokar.",
+      "transcript": "Two boys on a motorcycle are doing one wheeling on Canal Road near Dhokhar.",
+      "detected_language": "en",
+      "word_errors": 1,
+      "words": 14,
+      "suggested_category": "reckless_driving",
+      "expected_category": "reckless_driving"
+    },
+    {
+      "file": "david_04.wav",
+      "reference": "There is a big pothole on Ferozepur Road near the metro station.",
+      "transcript": "There is a big pothole on Faroza per road near the metro station.",
+      "detected_language": "en",
+      "word_errors": 2,
+      "words": 12,
+      "suggested_category": "road_hazard",
+      "expected_category": "road_hazard"
+    },
+    {
+      "file": "david_05.wav",
+      "reference": "A rickshaw driver ignored the traffic signal at Liberty Chowk.",
+      "transcript": "A rickshaw driver ignored the traffic signal at Liberty Chowk.",
+      "detected_language": "en",
+      "word_errors": 0,
+      "words": 10,
+      "suggested_category": "signal_violation",
+      "expected_category": "signal_violation"
+    },
+    {
+      "file": "david_06.wav",
+      "reference": "Cars are double parked in front of the school gate in Model Town every morning.",
+      "transcript": "Cars are double-parked in front of the school gate in Model Town every morning.",
+      "detected_language": "en",
+      "word_errors": 0,
+      "words": 15,
+      "suggested_category": "illegal_parking",
+      "expected_category": "illegal_parking"
+    },
+    {
+      "file": "david_07.wav",
+      "reference": "A bus was driving very fast and overtaking from the wrong side on Mall Road.",
+      "transcript": "A bus was driving very fast and overtaking from the wrong side on Mall Road.",
+      "detected_language": "en",
+      "word_errors": 0,
+      "words": 15,
+      "suggested_category": null,
+      "expected_category": "reckless_driving"
+    },
+    {
+      "file": "david_08.wav",
+      "reference": "Oil has spilled on the road at Gulberg Main Boulevard and bikes are slipping.",
+      "transcript": "Oil has spilled on the road at Gulberg main boulevard and bikes are slipping.",
+      "detected_language": "en",
+      "word_errors": 0,
+      "words": 14,
+      "suggested_category": "road_hazard",
+      "expected_category": "road_hazard"
+    },
+    {
+      "file": "david_09.wav",
+      "reference": "The traffic light at Shadman Chowk is broken and nobody is controlling the traffic.",
+      "transcript": "The traffic light at Shad Manchuk is broken and nobody is controlling the traffic.",
+      "detected_language": "en",
+      "word_errors": 2,
+      "words": 14,
+      "suggested_category": "signal_violation",
+      "expected_category": "road_hazard"
+    },
+    {
+      "file": "david_10.wav",
+      "reference": "A black Corolla with number plate L E A eighteen fifty six was racing on the Ring Road.",
+      "transcript": "A black Corolla with number plate LE1856 was racing on the Ring Road.",
+      "detected_language": "en",
+      "word_errors": 6,
+      "words": 18,
+      "suggested_category": "reckless_driving",
+      "expected_category": "reckless_driving"
+    },
+    {
+      "file": "david_11.wav",
+      "reference": "A van is parked on the footpath near Anarkali Bazaar so people are walking on the road.",
+      "transcript": "A van is parked on the footpath near Anarkali Bazaar so people are walking on the road.",
+      "detected_language": "en",
+      "word_errors": 0,
+      "words": 17,
+      "suggested_category": "illegal_parking",
+      "expected_category": "illegal_parking"
+    },
+    {
+      "file": "david_12.wav",
+      "reference": "A car crossed the red signal at Jail Road while pedestrians were crossing.",
+      "transcript": "A car crossed the red signal at Jail Road while pedestrians were crossing.",
+      "detected_language": "en",
+      "word_errors": 0,
+      "words": 13,
+      "suggested_category": "signal_violation",
+      "expected_category": "signal_violation"
+    },
+    {
+      "file": "david_13.wav",
+      "reference": "There was an accident near Expo Centre and the road is blocked.",
+      "transcript": "There was an accident near Expo Center and the road is blocked.",
+      "detected_language": "en",
+      "word_errors": 1,
+      "words": 12,
+      "suggested_category": "road_hazard",
+      "expected_category": "road_hazard"
+    },
+    {
+      "file": "david_14.wav",
+      "reference": "A loader rickshaw is overloaded with iron rods and is dangerous for other vehicles.",
+      "transcript": "A loader rickshaw is overloaded with iron rods and is dangerous for other vehicles.",
+      "detected_language": "en",
+      "word_errors": 0,
+      "words": 14,
+      "suggested_category": "reckless_driving",
+      "expected_category": "reckless_driving"
+    },
+    {
+      "file": "david_15.wav",
+      "reference": "Someone has parked a car in the disabled parking area at Packages Mall.",
+      "transcript": "Someone has parked a car in the disabled parking area at Packages Mall.",
+      "detected_language": "en",
+      "word_errors": 0,
+      "words": 13,
+      "suggested_category": "illegal_parking",
+      "expected_category": "illegal_parking"
+    },
+    {
+      "file": "zira_01.wav",
+      "reference": "A white car jumped the red light at Kalma Chowk and almost hit a motorcycle.",
+      "transcript": "A white car jumped the red light at Kalmachauk and almost hit a motorcycle.",
+      "detected_language": "en",
+      "word_errors": 2,
+      "words": 15,
+      "suggested_category": "signal_violation",
+      "expected_category": "signal_violation"
+    },
+    {
+      "file": "zira_02.wav",
+      "reference": "A truck is parked on the main road outside Services Hospital and is blocking an ambulance.",
+      "transcript": "A truck is parked on the main road outside Service's Hospital and is blocking an ambulance.",
+      "detected_language": "en",
+      "word_errors": 2,
+      "words": 16,
+      "suggested_category": "illegal_parking",
+      "expected_category": "illegal_parking"
+    },
+    {
+      "file": "zira_03.wav",
+      "reference": "Two boys on a motorcycle are doing one wheeling on Canal Road near Thokar.",
+      "transcript": "Two boys on a motorcycle are doing one wheeling on Canal Road near the car.",
+      "detected_language": "en",
+      "word_errors": 2,
+      "words": 14,
+      "suggested_category": "reckless_driving",
+      "expected_category": "reckless_driving"
+    },
+    {
+      "file": "zira_04.wav",
+      "reference": "There is a big pothole on Ferozepur Road near the metro station.",
+      "transcript": "There is a big pothole on Faroza per road near the metro station.",
+      "detected_language": "en",
+      "word_errors": 2,
+      "words": 12,
+      "suggested_category": "road_hazard",
+      "expected_category": "road_hazard"
+    },
+    {
+      "file": "zira_05.wav",
+      "reference": "A rickshaw driver ignored the traffic signal at Liberty Chowk.",
+      "transcript": "A rickshaw driver ignored the traffic signal at Liberty Chowk.",
+      "detected_language": "en",
+      "word_errors": 0,
+      "words": 10,
+      "suggested_category": "signal_violation",
+      "expected_category": "signal_violation"
+    },
+    {
+      "file": "zira_06.wav",
+      "reference": "Cars are double parked in front of the school gate in Model Town every morning.",
+      "transcript": "Cars are double-parked in front of the school gate in Model Town every morning.",
+      "detected_language": "en",
+      "word_errors": 0,
+      "words": 15,
+      "suggested_category": "illegal_parking",
+      "expected_category": "illegal_parking"
+    },
+    {
+      "file": "zira_07.wav",
+      "reference": "A bus was driving very fast and overtaking from the wrong side on Mall Road.",
+      "transcript": "A bus was driving very fast and overtaking from the wrong side on Mall Road.",
+      "detected_language": "en",
+      "word_errors": 0,
+      "words": 15,
+      "suggested_category": null,
+      "expected_category": "reckless_driving"
+    },
+    {
+      "file": "zira_08.wav",
+      "reference": "Oil has spilled on the road at Gulberg Main Boulevard and bikes are slipping.",
+      "transcript": "Oil has spilled on the road at Goldberg Main Boulevard and bikes are slipping.",
+      "detected_language": "en",
+      "word_errors": 1,
+      "words": 14,
+      "suggested_category": "road_hazard",
+      "expected_category": "road_hazard"
+    },
+    {
+      "file": "zira_09.wav",
+      "reference": "The traffic light at Shadman Chowk is broken and nobody is controlling the traffic.",
+      "transcript": "The traffic light at Shadmin Chowk is broken and nobody is controlling the traffic.",
+      "detected_language": "en",
+      "word_errors": 1,
+      "words": 14,
+      "suggested_category": "signal_violation",
+      "expected_category": "road_hazard"
+    },
+    {
+      "file": "zira_10.wav",
+      "reference": "A black Corolla with number plate L E A eighteen fifty six was racing on the Ring Road.",
+      "transcript": "A black Corolla with number plate LEA 1856 was racing on the Ring Road.",
+      "detected_language": "en",
+      "word_errors": 6,
+      "words": 18,
+      "suggested_category": "reckless_driving",
+      "expected_category": "reckless_driving"
+    },
+    {
+      "file": "zira_11.wav",
+      "reference": "A van is parked on the footpath near Anarkali Bazaar so people are walking on the road.",
+      "transcript": "A van is parked on the footpath near Anarkali Bazaar so people are walking on the road.",
+      "detected_language": "en",
+      "word_errors": 0,
+      "words": 17,
+      "suggested_category": "illegal_parking",
+      "expected_category": "illegal_parking"
+    },
+    {
+      "file": "zira_12.wav",
+      "reference": "A car crossed the red signal at Jail Road while pedestrians were crossing.",
+      "transcript": "A car crossed the red signal at Jail Road while pedestrians were crossing.",
+      "detected_language": "en",
+      "word_errors": 0,
+      "words": 13,
+      "suggested_category": "signal_violation",
+      "expected_category": "signal_violation"
+    },
+    {
+      "file": "zira_13.wav",
+      "reference": "There was an accident near Expo Centre and the road is blocked.",
+      "transcript": "There was an accident near Expo Center and the road is blocked.",
+      "detected_language": "en",
+      "word_errors": 1,
+      "words": 12,
+      "suggested_category": "road_hazard",
+      "expected_category": "road_hazard"
+    },
+    {
+      "file": "zira_14.wav",
+      "reference": "A loader rickshaw is overloaded with iron rods and is dangerous for other vehicles.",
+      "transcript": "A loader rickshaw is overloaded with iron rods and is dangerous for other vehicles.",
+      "detected_language": "en",
+      "word_errors": 0,
+      "words": 14,
+      "suggested_category": "reckless_driving",
+      "expected_category": "reckless_driving"
+    },
+    {
+      "file": "zira_15.wav",
+      "reference": "Someone has parked a car in the disabled parking area at Packages Mall.",
+      "transcript": "Someone has parked a car in the disabled parking area at Packages Mall.",
+      "detected_language": "en",
+      "word_errors": 0,
+      "words": 13,
+      "suggested_category": "illegal_parking",
+      "expected_category": "illegal_parking"
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "detections_in_table": 9998918,
+  "table_size_with_indexes": "3735 MB",
+  "endpoints": {
+    "GET /detections (newest 25, dashboard default)": {
+      "median_ms": 291.6,
+      "max_ms": 306.5,
+      "runs": 5
+    },
+    "GET /detections?plate=<exact>": {
+      "median_ms": 48394.3,
+      "max_ms": 48875.8,
+      "runs": 5
+    },
+    "GET /detections?plate=<partial, 5 chars>": {
+      "median_ms": 1838.0,
+      "max_ms": 1933.4,
+      "runs": 5
+    },
+    "GET /detections?zone_id&since=24h": {
+      "median_ms": 16.5,
+      "max_ms": 20.4,
+      "runs": 5
+    },
+    "GET /detections?vehicle_type=bus&color=red": {
+      "median_ms": 1384.3,
+      "max_ms": 1436.3,
+      "runs": 5
+    },
+    "GET /vehicles/{plate}/path (30 days)": {
+      "median_ms": 12.7,
+      "max_ms": 13.2,
+      "runs": 5
+    },
+    "GET /stats/overview": {
+      "median_ms": 108.8,
+      "max_ms": 138.4,
+      "runs": 5
+    },
+    "GET /stats/detections-timeseries (24 h)": {
+      "median_ms": 51.3,
+      "max_ms": 60.4,
+      "runs": 5
+    },
+    "GET /stats/breakdown?field=vehicle_type (7 days)": {
+      "median_ms": 880.2,
+      "max_ms": 895.3,
+      "runs": 5
+    },
+    "GET /stats/hotspots": {
+      "median_ms": 8.8,
+      "max_ms": 11.4,
+      "runs": 5
+    },
+    "POST /ingest/detections (rules: watchlist + clone check)": {
+      "median_ms": 11.3,
+      "max_ms": 16.3,
+      "runs": 5
+    }
+  }
+}
