@@ -160,7 +160,7 @@ def main(argv: list[str] | None = None) -> None:
                     if cv2.waitKey(1) & 0xFF == 27:
                         raise KeyboardInterrupt
                 if time.time() - last_hb > 10:
-                    api.heartbeat(cam["id"], "online", fps=round(fps, 1))
+                    api.heartbeat(cam["id"], "online", fps=round(fps, 1), preview_port=args.preview_port or None)
                     last_hb = time.time()
                     log.info("fps=%.1f %s", fps, pipe.stats)
                 if args.max_frames and processed >= args.max_frames:

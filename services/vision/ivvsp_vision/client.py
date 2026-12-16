@@ -68,10 +68,11 @@ class ApiClient:
         return r.json()
 
     def heartbeat(self, camera_id: str, status: str = "online", fps: float | None = None,
-                  detail: str | None = None) -> None:
+                  detail: str | None = None, preview_port: int | None = None) -> None:
         try:
             self.s.post(self._url(f"/cameras/{camera_id}/heartbeat"),
-                        json={"status": status, "fps": fps, "detail": detail}, timeout=5)
+                        json={"status": status, "fps": fps, "detail": detail, "preview_port": preview_port},
+                        timeout=5)
         except requests.RequestException as exc:
             log.debug("heartbeat failed: %s", exc)
 

@@ -52,6 +52,7 @@ plate_detection/**/weights/*_ft*.pt
 !plate_detection/pakistani_finetune/weights/pk_plate_finetune_v2/weights/best.pt
 !plate_detection/pakistani_finetune/weights/pk_plate_finetune/weights/best.pt
 !plate_detection/weights/plate_detector/weights/best.pt
+!services/vision/models/plate_ocr.pt
 
 # ---------------------------------------------------------------------------
 # Training datasets (not redistributed in git)

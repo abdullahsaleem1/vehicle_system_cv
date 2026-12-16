@@ -1,9 +1,10 @@
 """Per-camera video pipeline.
 
 For every frame: YOLO11 vehicle detection + ByteTrack. For every track:
-  * plate reads are attempted on the vehicle crop every ``plate_every`` frames until a
-    confident, valid registration is read (best read wins, so each vehicle costs a few
-    OCR calls rather than one per frame);
+  * plate reads are attempted on the vehicle crop every ``plate_every`` frames while the vehicle is in view and
+    not shrinking (a vehicle is usually closest, and its plate largest, late in its track). Every valid read is a
+    vote; the track's plate is the consensus (best-supported text, then a per-character vote among reads of
+    the same length), so one bad frame (KAB6678 for KAB6628) does not decide the plate;
   * the sharpest, largest view of the vehicle is kept as the snapshot;
   * the track is reported once: immediately when a confident plate is read (low alert
     latency), otherwise when the track ends (vehicle left the view).
@@ -25,13 +26,23 @@ from typing import Callable
 import cv2
 import numpy as np
 
-from .anpr import PlateReader
+from .anpr import PLATE_RE, PlateReader
 from .attributes import VEHICLE_CLASSES, classify_color
 from .client import jpeg_b64
 
 log = logging.getLogger("ivvsp.vision")
 REPO_ROOT = Path(__file__).resolve().parents[3]
 VEHICLE_WEIGHTS = REPO_ROOT / "model2_behavior" / "models" / "yolo11m.pt"
+
+
+def edit_distance(a: str, b: str) -> int:
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
+        prev = cur
+    return prev[-1]
 
 
 @dataclass
@@ -49,6 +60,11 @@ class TrackInfo:
     plate_crop: np.ndarray | None = None
     plate_box: tuple | None = None
     plate_attempts: int = 0
+    plate_votes: dict = field(default_factory=dict)      # text -> summed OCR confidence
+    plate_reads: list = field(default_factory=list)      # (text, conf)
+    best_plate_conf: float = 0.0                         # crop of the single best read is kept as evidence
+    last_attempt_area: int = 0
+    frames_since_check: int = 0
     last_seen_frame: int = 0
     frames: int = 0
     reported: bool = False
@@ -59,15 +75,97 @@ class PipelineConfig:
     vehicle_conf: float = 0.35
     imgsz: int = 640
     plate_every: int = 3            # attempt OCR every N frames per track
-    max_plate_attempts: int = 8
-    confident_plate: float = 0.55   # report immediately above this OCR confidence
+    max_plate_attempts: int = 24
+    confident_votes: float = 1.4    # report immediately once the leading plate has this much summed confidence
+    confident_single: float = 0.9   # ... or one read this confident
     min_vehicle_px: int = 80        # ignore tiny/far vehicles (no readable plate, poor attributes)
     lost_after: int = 30            # frames without a sighting before a track is finalised
     min_track_frames: int = 3       # drop flickers
     report_without_plate: bool = True
+    bike_plate_aspect: float = 0.7  # motorcycle plates are two-line and nearly square (cars keep the reader's 1.2)
+    repeat_seconds: float = 30.0    # the same plate from this camera within this time is the same sighting
+    recheck_every: int = 15         # after reporting, read the track's plate again every N frames ...
+    switch_conf: float = 0.8        # ... and a different plate read this confidently is a new vehicle
 
 
 class VehiclePipeline:
+    # ------------------------------------------------------------------ plate voting
+    @staticmethod
+    def _agreeing(t: TrackInfo, plate: str) -> list[float]:
+        """Confidences of the reads that agree with ``plate`` (same length, at most one character different)."""
+        return [c for txt, c in t.plate_reads
+                if len(txt) == len(plate) and sum(a != b for a, b in zip(txt, plate)) <= 1]
+
+    @staticmethod
+    def _consensus(t: TrackInfo) -> str:
+        """Plate agreed by the track's reads: the best-supported text, refined by a per-character vote."""
+        if not t.plate_votes:
+            return ""
+        best = max(t.plate_votes, key=t.plate_votes.get)
+        same = [(txt, c) for txt, c in t.plate_reads if len(txt) == len(best)]
+        if len(same) >= 3:
+            chars = []
+            for k in range(len(best)):
+                tally: dict[str, float] = {}
+                for txt, c in same:
+                    tally[txt[k]] = tally.get(txt[k], 0.0) + c
+                chars.append(max(tally, key=tally.get))
+            voted = "".join(chars)
+            if PLATE_RE.fullmatch(voted):
+                best = voted
+        return best
+
+    def _add_read(self, t: TrackInfo, read) -> None:
+        t.plate_votes[read.text] = t.plate_votes.get(read.text, 0.0) + read.ocr_conf
+        t.plate_reads.append((read.text, read.ocr_conf))
+        if read.ocr_conf > t.best_plate_conf:
+            t.best_plate_conf, t.plate_crop, t.plate_box = read.ocr_conf, read.crop, read.box
+        t.plate = self._consensus(t)
+        agree = self._agreeing(t, t.plate)
+        # reported confidence: mean OCR confidence of the reads that agree with the plate
+        t.plate_conf = sum(agree) / max(1, len(agree))
+
+    def _plate_confident(self, t: TrackInfo) -> bool:
+        if not t.plate:
+            return False
+        agree = self._agreeing(t, t.plate)
+        return sum(agree) >= self.cfg.confident_votes or max(agree, default=0.0) >= self.cfg.confident_single
+
+    def _repeat(self, t: TrackInfo, when: datetime) -> bool:
+        """True if this camera already reported this vehicle's plate moments ago. The same vehicle can be tracked
+        twice (an occluded motorbike gets a new id) and its plate read slightly differently (KAB6628 / AAB6628), so a
+        plate one character away from a recent one counts as the same, unless this read is more confident: then it is
+        sent as well, so a wrong first read never hides the correct (possibly wanted) plate."""
+        window = self.cfg.repeat_seconds
+        self.recent_plates = {p: v for p, v in self.recent_plates.items() if (when - v[0]).total_seconds() < window}
+        for plate, (_, conf) in self.recent_plates.items():
+            if edit_distance(plate, t.plate) <= 1 and t.plate_conf <= conf + 0.05:
+                log.debug("track %s: %s repeats %s", t.track_id, t.plate, plate)
+                return True
+        self.recent_plates[t.plate] = (when, t.plate_conf)
+        return False
+
+    def _plate_aspect(self, cls: int) -> float | None:
+        return self.cfg.bike_plate_aspect if VEHICLE_CLASSES.get(cls) == "motorcycle" else None
+
+    def _switched(self, t: TrackInfo, crop: np.ndarray, cls: int) -> bool:
+        """Once a track has a plate, look again now and then. A clearly different, confident plate means the tracker
+        moved this id to another vehicle (an id switch in traffic, or the next car stopping in the same spot)."""
+        t.frames_since_check += 1
+        if t.frames_since_check < self.cfg.recheck_every:
+            return False
+        t.frames_since_check = 0
+        read = self.plates.read(crop, min_aspect=self._plate_aspect(cls))
+        if not (read and read.text and read.ocr_conf >= self.cfg.switch_conf):
+            return False
+        if not t.reported and sum(self._agreeing(t, t.plate)) < self.cfg.switch_conf:
+            self._add_read(t, read)        # the current plate is still weakly supported: this read is just a vote
+            return False
+        differs = len(read.text) != len(t.plate) or sum(a != b for a, b in zip(read.text, t.plate)) >= 2
+        if differs:
+            log.debug("track %s: plate %s after %s, treating as a new vehicle", t.track_id, read.text, t.plate)
+        return differs
+
     def __init__(self, camera_id: str, sink: Callable[[dict], None], cfg: PipelineConfig | None = None,
                  device: str | int | None = None) -> None:
         import torch
@@ -80,6 +178,7 @@ class VehiclePipeline:
         self.model = YOLO(str(VEHICLE_WEIGHTS))
         self.plates = PlateReader(device=self.device)
         self.tracks: dict[int, TrackInfo] = {}
+        self.recent_plates: dict[str, tuple[datetime, float]] = {}   # plate -> (last reported, confidence)
         self.frame_idx = 0
         self.stats = {"frames": 0, "tracks": 0, "reported": 0, "plates": 0}
         self.last_annotated: np.ndarray | None = None
@@ -104,6 +203,8 @@ class VehiclePipeline:
         if not t.plate and not self.cfg.report_without_plate:
             return
         t.reported = True
+        if t.plate and self._repeat(t, when):
+            return
         cls = max(t.class_votes, key=t.class_votes.get) if t.class_votes else None
         vtype = VEHICLE_CLASSES.get(cls) if cls is not None else None
         type_conf = t.class_votes[cls] / max(1, sum(t.class_votes.values())) if cls is not None else None
@@ -157,26 +258,37 @@ class VehiclePipeline:
                 if x2 - x1 < 8 or y2 - y1 < 8:
                     continue
                 t = self.tracks.get(tid)
+                big_enough = min(x2 - x1, y2 - y1) >= self.cfg.min_vehicle_px
+                if t is not None and t.plate and big_enough and self._switched(t, frame[y1:y2, x1:x2], cls):
+                    # the tracker kept this id but it is now on another vehicle: close the first, start a new one
+                    if not t.reported and t.frames >= self.cfg.min_track_frames:
+                        self._report(t, when)
+                    t = None
                 if t is None:
                     t = self.tracks[tid] = TrackInfo(track_id=tid, first_seen=when)
                     self.stats["tracks"] += 1
                 t.frames += 1
                 t.last_seen_frame = self.frame_idx
                 t.class_votes[cls] = t.class_votes.get(cls, 0) + 1
-                big_enough = min(x2 - x1, y2 - y1) >= self.cfg.min_vehicle_px
                 score = (x2 - x1) * (y2 - y1) * conf
                 if big_enough and score > t.best_score:
                     t.best_score, t.best_conf = score, conf
                     t.best_crop = frame[y1:y2, x1:x2].copy()
                     t.best_frame = frame
                     t.best_box = (float(x1), float(y1), float(x2), float(y2))
-                if (big_enough and not t.reported and t.plate_conf < self.cfg.confident_plate
-                        and t.plate_attempts < self.cfg.max_plate_attempts and t.frames % self.cfg.plate_every == 1):
+                area = (x2 - x1) * (y2 - y1)
+                # read while the vehicle is not moving away (its plate is no smaller than at the last attempt)
+                if (big_enough and not t.reported and t.plate_attempts < self.cfg.max_plate_attempts
+                        and t.frames % self.cfg.plate_every == 1 and area >= 0.8 * t.last_attempt_area):
                     t.plate_attempts += 1
-                    read = self.plates.read(frame[y1:y2, x1:x2])
-                    if read and read.text and read.ocr_conf > t.plate_conf:
-                        t.plate, t.plate_conf, t.plate_crop, t.plate_box = read.text, read.ocr_conf, read.crop, read.box
-                        if read.ocr_conf >= self.cfg.confident_plate and t.frames >= self.cfg.min_track_frames:
+                    t.last_attempt_area = max(t.last_attempt_area, area)
+                    read = self.plates.read(frame[y1:y2, x1:x2], min_aspect=self._plate_aspect(cls))
+                    if read and not read.text and t.plate_crop is None and read.crop is not None:
+                        # a plate is in view but could not be read: keep its crop, so the report says so
+                        t.plate_crop, t.plate_box = read.crop, read.box
+                    if read and read.text:
+                        self._add_read(t, read)
+                        if self._plate_confident(t) and t.frames >= self.cfg.min_track_frames:
                             self._report(t, when)
                 label = f"#{tid} {VEHICLE_CLASSES.get(cls, cls)}" + (f" {t.plate}" if t.plate else "")
                 colour = (0, 200, 0) if t.plate else (0, 165, 255)

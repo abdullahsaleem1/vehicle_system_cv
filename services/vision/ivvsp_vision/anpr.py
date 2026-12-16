@@ -1,11 +1,20 @@
 """Plate detection + OCR (FR-16).
 
-This is the Model 1 pipeline from ``web_app/app.py`` (fine-tuned Pakistani plate YOLO,
-aspect-ratio gate, two-pass EasyOCR, line clustering) packaged so it can run on
-vehicle crops inside the video worker.
+The fine-tuned Pakistani plate YOLO finds the plate. Two readers then check each other ("ensemble", the default when
+the trained weights are present):
+
+* the Model 1 reader from ``web_app/app.py`` (two-pass EasyOCR, line clustering, ``normalise_registration``), which is
+  very accurate on clear plates but often reads nothing on small, blurred video plates;
+* the project's own recogniser (``plate_ocr.py``, trained on Pakistani plates), which reads small plates far more
+  often but, like any classifier, also answers for a blob nobody could read.
+
+So an EasyOCR read is kept, at higher confidence when the recogniser agrees and lower when it does not (the pipeline
+then needs more frames to confirm it); when EasyOCR reads nothing, the recogniser's answer is used only if it is very
+confident. ``IVVSP_PLATE_OCR`` = ``easyocr`` | ``model`` | ``ensemble`` forces one behaviour.
 """
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -16,14 +25,20 @@ import numpy as np
 REPO_ROOT = Path(__file__).resolve().parents[3]
 PLATE_WEIGHTS = (REPO_ROOT / "plate_detection" / "pakistani_finetune" / "weights" / "pk_plate_finetune_v2"
                  / "weights" / "best.pt")
+PLATE_OCR_WEIGHTS = Path(__file__).resolve().parents[1] / "models" / "plate_ocr.pt"
 PLATE_CHARSET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-"
 CORRECTIONS = {"PUMJAB": "PUNJAB", "PUNJAB-": "PUNJAB"}
 # Words printed on Pakistani plates that are not part of the registration number.
-NOISE_WORDS = {"PUNJAB", "SINDH", "ICT", "ISLAMABAD", "PAKISTAN", "KPK", "BALOCHISTAN", "GOVT", "LAHORE"}
-# Pakistani registrations: 2-4 letters then 2-5 digits (LE-4787, LEA-1856, BRA-1408, ABC-12345).
-# Stricter than the API's own check on purpose: OCR fragments such as "L0" or "E2" are rejected
-# here so they never reach the database as fake plates.
-PLATE_RE = re.compile(r"^[A-Z]{2,4}[0-9]{2,5}$")
+NOISE_WORDS = {"PUNJAB", "SINDH", "ICT", "ISLAMABAD", "PAKISTAN", "KPK", "BALOCHISTAN", "GOVT", "LAHORE",
+               "PESHAWAR", "KARACHI", "KHYBER", "PAKHTUNKHWA", "POLICE", "QUETTA", "GILGIT", "AJK"}
+# Pakistani registration (FR-16): area letters (2-3) and a number (3-4 digits): LE-9088, LEA-1856, MNE-103,
+# VX-814. Plates also print a 2-digit year (LEA . 16 / 1856), which is not part of the registration. Stricter
+# than the API's own check on purpose: OCR fragments such as "L0" or "E2" never reach the database as plates.
+PLATE_RE = re.compile(r"^[A-Z]{2,3}[0-9]{3,4}$")
+# OCR confusions, fixed by position: letters expected in the area code, digits in the number
+TO_LETTER = str.maketrans({"0": "O", "1": "I", "2": "Z", "4": "A", "5": "S", "6": "G", "8": "B"})
+TO_DIGIT = str.maketrans({"O": "0", "D": "0", "Q": "0", "I": "1", "L": "1", "Z": "2", "S": "5", "G": "6",
+                          "B": "8", "T": "7"})
 
 
 @dataclass
@@ -54,28 +69,93 @@ def _cluster_lines(frags: list[dict]) -> list[dict]:
     return out
 
 
+def _runs(raw: str) -> list[str]:
+    """Split OCR text into letter runs and digit runs: '69MNA3082' -> ['69', 'MNA', '3082']."""
+    out = []
+    for word in re.split(r"[^A-Z0-9]+", raw.upper()):
+        if word and word not in NOISE_WORDS:
+            out.extend(re.findall(r"[A-Z]+|[0-9]+", word))
+    return out
+
+
+def _area_code(run: str) -> str | None:
+    """Letters of the area code from a letter run; None if the run cannot be one."""
+    if run in NOISE_WORDS or len(run) > 4:
+        return None
+    if len(run) < 2:
+        return None
+    if len(run) == 4:
+        # real area codes have at most 3 letters: the 4th is a plate edge or mark. On the left the edge reads as 'I'
+        # or doubles the first letter ('IBFM' -> 'BFM', 'LLET' -> 'LET'); on the right it is a stray letter ('LEAR')
+        return run[1:] if run[0] == "I" or run[0] == run[1] else run[:3]
+    return run
+
+
 def normalise_registration(raw: str) -> str:
-    """Turn OCR output like 'LEA 1856' or 'PUNJAB LE 4787' into 'LEA1856' / 'LE4787' when valid."""
-    tokens = [t for t in re.split(r"[\s\-]+", raw.upper()) if t and t not in NOISE_WORDS]
-    letters = "".join(t for t in tokens if t.isalpha())
-    digits = "".join(t for t in tokens if t.isdigit())
-    mixed = [t for t in tokens if not t.isalpha() and not t.isdigit()]
-    candidates = []
-    if letters and digits:
-        candidates.append(letters + digits)
-    candidates.extend(re.sub(r"[^A-Z0-9]", "", t) for t in mixed)
-    candidates.append(re.sub(r"[^A-Z0-9]", "", "".join(tokens)))
-    for c in candidates:
-        if PLATE_RE.fullmatch(c):
-            return c
+    """Registration from OCR text, or '' when it does not read as a Pakistani plate.
+
+    'LEB 18 1194' -> 'LEB1194' (year dropped), '69MNA3082' -> 'MNA3082' (year first), 'MN 13 913' -> 'MN913',
+    'BB 3914 PESHAWAR' -> 'BB3914', 'LEA 16 4861 A' -> 'LEA4861' (trailing series letter dropped).
+    """
+    runs = _runs(raw)
+    # second pass with one misread character repaired: a digit inside a 2-3 letter area code ('M8A' -> 'MBA') or a
+    # letter inside a number ('18O6' -> '1806')
+    fixed = []
+    for r in re.split(r"[^A-Z0-9]+", raw.upper()):
+        if not r or r in NOISE_WORDS:
+            continue
+        letters = sum(c.isalpha() for c in r)
+        if 2 <= len(r) <= 3 and letters >= len(r) - 1 and letters < len(r):
+            r = r.translate(TO_LETTER)
+        elif len(r) >= 3 and letters == 1 and not r[0].isalpha():
+            r = r.translate(TO_DIGIT)
+        fixed.extend(re.findall(r"[A-Z]+|[0-9]+", r))
+    for tokens in (runs, fixed):
+        for i, tok in enumerate(tokens):
+            area = _area_code(tok) if tok.isalpha() else None
+            if not area:
+                continue
+            # Runs after the area code, up to the next word: the year (1-2 digits, sometimes misread as 3) comes
+            # first, then the number. A lone letter in between (a mark read as 'A') is skipped.
+            nums = []
+            for nxt in tokens[i + 1:]:
+                if nxt.isalpha():
+                    if len(nxt) == 1 and not nums:
+                        continue
+                    break
+                nums.append(nxt)
+                if len(nums) == 3:
+                    break
+            if not nums:
+                continue
+            fits = [n for n in nums if 3 <= len(n) <= 4]
+            if fits:
+                number = fits[-1]                  # 'MNA 087 5007': '087' is the year, 5007 the number
+            elif len(nums[0]) in (5, 6):
+                number = nums[0][2:]               # year and number read as one run: '151637' -> '1637'
+            else:
+                continue
+            if PLATE_RE.fullmatch(area + number):
+                return area + number
     return ""
 
 
+def _close(a: str, b: str) -> bool:
+    """Same plate allowing one wrong character (same length) or one character missing or extra."""
+    if a == b:
+        return True
+    if len(a) == len(b):
+        return sum(x != y for x, y in zip(a, b)) <= 1
+    if abs(len(a) - len(b)) != 1:
+        return False
+    s, t = (a, b) if len(a) < len(b) else (b, a)
+    return any(t[:i] + t[i + 1:] == s for i in range(len(t)))
+
+
 class PlateReader:
-    def __init__(self, device: str | int, plate_conf: float = 0.25, min_aspect: float = 1.2) -> None:
+    def __init__(self, device: str | int, plate_conf: float = 0.25, min_aspect: float = 1.2,
+                 engine: str | None = None, min_read_conf: float = 0.3, model_alone_conf: float = 0.75) -> None:
         from ultralytics import YOLO
-        import easyocr
-        import torch
 
         if not PLATE_WEIGHTS.exists():
             raise FileNotFoundError(f"Plate detector weights not found: {PLATE_WEIGHTS} (run git lfs pull)")
@@ -83,7 +163,38 @@ class PlateReader:
         self.device = device
         self.plate_conf = plate_conf
         self.min_aspect = min_aspect
-        self.reader = easyocr.Reader(["en"], gpu=torch.cuda.is_available(), verbose=False)
+        self.min_read_conf = min_read_conf
+        self.model_alone_conf = model_alone_conf      # on the test photos every answer above 0.7 was right
+        engine = (engine or os.environ.get("IVVSP_PLATE_OCR", "auto")).lower()
+        if engine == "auto":
+            engine = "ensemble" if PLATE_OCR_WEIGHTS.exists() else "easyocr"
+        self.engine = engine
+        if engine in ("model", "ensemble"):
+            from .plate_ocr import PlateRecognizer
+            self.recognizer = PlateRecognizer(PLATE_OCR_WEIGHTS, device)
+        if engine in ("easyocr", "ensemble"):
+            import easyocr
+            import torch
+            self.reader = easyocr.Reader(["en"], gpu=torch.cuda.is_available(), verbose=False)
+
+    def read_text(self, crop: np.ndarray) -> tuple[str, str, float]:
+        """Read a plate crop -> (registration or '', raw text, confidence)."""
+        if self.engine == "model":
+            text, conf = self.recognizer.read(crop)
+            # the recogniser always answers; a low-confidence answer is a guess, not a read
+            return (text if conf >= self.min_read_conf and PLATE_RE.match(text) else ""), text, conf
+        raw, conf = self._ocr(crop)
+        text = normalise_registration(raw)
+        if self.engine == "easyocr":
+            return text, raw, conf
+        m_text, m_conf = self.recognizer.read(crop)
+        if text:
+            if _close(text, m_text):
+                return text, raw, max(conf, m_conf)          # both readers agree
+            return text, raw, conf * 0.6                      # they disagree: a weaker vote
+        if m_conf >= self.model_alone_conf and PLATE_RE.match(m_text):
+            return m_text, f"{raw} | model {m_text}", m_conf * 0.8
+        return "", raw, conf
 
     def _ocr(self, crop: np.ndarray) -> tuple[str, float]:
         h, w = crop.shape[:2]
@@ -113,8 +224,13 @@ class PlateReader:
         parts = [f["text"] for f in ordered if f["conf"] >= 0.2]
         return " ".join(parts), float(np.mean([f["conf"] for f in ordered]))
 
-    def read(self, image: np.ndarray) -> PlateRead | None:
-        """Detect the best plate in ``image`` (typically a vehicle crop) and read it."""
+    def read(self, image: np.ndarray, min_aspect: float | None = None) -> PlateRead | None:
+        """Detect the best plate in ``image`` (typically a vehicle crop) and read it.
+
+        ``min_aspect`` (width / height) rejects boxes that cannot be a plate. Car plates are wide (default 1.2);
+        motorcycle plates are two-line and nearly square, so the pipeline passes a lower value for motorcycles.
+        """
+        min_aspect = self.min_aspect if min_aspect is None else min_aspect
         if image is None or image.size == 0:
             return None
         res = self.detector.predict(source=image, conf=self.plate_conf, imgsz=640, device=self.device,
@@ -124,7 +240,7 @@ class PlateReader:
         for b in res.boxes:
             x1, y1, x2, y2 = [float(v) for v in b.xyxy[0].tolist()]
             bw, bh = x2 - x1, y2 - y1
-            if bw / max(bh, 1e-6) < self.min_aspect or bw < 24:
+            if bw / max(bh, 1e-6) < min_aspect or bw < 24:
                 continue                                    # aspect gate: square-ish boxes are false positives
             conf = float(b.conf[0])
             if best is None or conf > best[4]:
@@ -136,6 +252,6 @@ class PlateReader:
         xi1, yi1 = max(0, int(x1 - pw)), max(0, int(y1 - ph))
         xi2, yi2 = min(W, int(x2 + pw)), min(H, int(y2 + ph))
         crop = image[yi1:yi2, xi1:xi2]
-        raw, ocr_conf = self._ocr(crop) if crop.size else ("", 0.0)
-        return PlateRead(text=normalise_registration(raw), raw=raw, ocr_conf=ocr_conf, det_conf=det_conf,
+        text, raw, ocr_conf = self.read_text(crop) if crop.size else ("", "", 0.0)
+        return PlateRead(text=text, raw=raw, ocr_conf=ocr_conf, det_conf=det_conf,
                          box=(x1, y1, x2, y2), crop=crop.copy() if crop.size else None)
