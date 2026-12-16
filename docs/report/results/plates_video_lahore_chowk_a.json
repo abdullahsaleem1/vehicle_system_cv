@@ -1,0 +1,18 @@
+{
+ "video": "lahore_chowk_a.mp4",
+ "frames": 1772,
+ "fps": 14.4,
+ "vehicles_reported": 217,
+ "with_plate": 8,
+ "distinct_plates": 8,
+ "plates": {
+  "AAB6628": 1,
+  "LRV4769": 1,
+  "LRV4762": 1,
+  "KAB6628": 1,
+  "LL7624": 1,
+  "LE2105": 1,
+  "LEM5581": 1,
+  "LEM811": 1
+ }
+}

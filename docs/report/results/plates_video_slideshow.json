@@ -1,0 +1,40 @@
+{
+ "video": "cars_slideshow.mp4",
+ "frames": 900,
+ "fps": 20.2,
+ "vehicles_reported": 42,
+ "with_plate": 18,
+ "distinct_plates": 17,
+ "plates": {
+  "LEA1856": 2,
+  "MNA3685": 1,
+  "LWK5856": 1,
+  "VR287": 1,
+  "KNA2206": 1,
+  "MNA2206": 1,
+  "MND464": 1,
+  "LET5280": 1,
+  "LEF2640": 1,
+  "BRA1408": 1,
+  "LEB1194": 1,
+  "MNE103": 1,
+  "LEC1487": 1,
+  "MN484": 1,
+  "LE9088": 1,
+  "MNA5007": 1,
+  "FSA5750": 1
+ },
+ "truth": 20,
+ "found": 15,
+ "missed": [
+  "BFM731",
+  "EW080",
+  "LEA8999",
+  "LWK5850",
+  "VX814"
+ ],
+ "not_in_truth": [
+  "KNA2206",
+  "LWK5856"
+ ]
+}

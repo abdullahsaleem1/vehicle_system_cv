@@ -1,0 +1,28 @@
+{
+ "video": "lahore_chowk_a.mp4",
+ "frames": 1772,
+ "fps": 16.7,
+ "vehicles_reported": 214,
+ "with_plate": 19,
+ "distinct_plates": 18,
+ "plates": {
+  "LEE128": 2,
+  "AAB6628": 1,
+  "LRV4762": 1,
+  "BEE128": 1,
+  "LEE1228": 1,
+  "ABQ1605": 1,
+  "AGQ1005": 1,
+  "AIT259": 1,
+  "LRQ1005": 1,
+  "LEW5507": 1,
+  "AW118": 1,
+  "LEE1746": 1,
+  "RIA198": 1,
+  "AE507": 1,
+  "LEE646": 1,
+  "AJJ436": 1,
+  "LEW2549": 1,
+  "LEN737": 1
+ }
+}

@@ -1,0 +1,22 @@
+{
+ "video": "lahore_chowk_b.mp4",
+ "frames": 1506,
+ "fps": 14.0,
+ "vehicles_reported": 168,
+ "with_plate": 12,
+ "distinct_plates": 12,
+ "plates": {
+  "LER1893": 1,
+  "LES5033": 1,
+  "LEA4060": 1,
+  "LZR771": 1,
+  "LEB3789": 1,
+  "LEA4660": 1,
+  "LZR7212": 1,
+  "EO3407": 1,
+  "NC516": 1,
+  "LEF926": 1,
+  "CW209": 1,
+  "HC7516": 1
+ }
+}
