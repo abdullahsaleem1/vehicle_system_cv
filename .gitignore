@@ -122,3 +122,5 @@ services/api/media_test/
 services/api/.coverage
 services/api/htmlcov/
 demo/videos/
+demo/voice_eval/
+docs/report/tools/__pycache__/

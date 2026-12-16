@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from .. import audit
 from ..common import polygon_center
 from ..config import REPO_ROOT
-from ..db import get_db
+from ..db import DB
 from ..deps import ensure_zone_access, require_admin, require_ingest_token, require_super, zone_scope
 from ..models import Camera, CameraHealth, User, Zone
 from ..realtime import hub
@@ -31,7 +31,7 @@ def _zone_out(db: Session, z: Zone) -> ZoneOut:
 
 # ------------------------------------------------------------------ zones
 @router.get("/zones", response_model=list[ZoneOut], summary="List zones visible to the caller")
-def list_zones(user: User = Depends(require_admin), db: Session = Depends(get_db)):
+def list_zones(user: User = Depends(require_admin), db: Session = DB):
     stmt = select(Zone).order_by(Zone.name)
     scope = zone_scope(user)
     if scope is not None:
@@ -40,7 +40,7 @@ def list_zones(user: User = Depends(require_admin), db: Session = Depends(get_db
 
 
 @router.post("/zones", response_model=ZoneOut, status_code=201, summary="Create a zone from a GeoJSON polygon")
-def create_zone(body: ZoneIn, request: Request, actor: User = Depends(require_super), db: Session = Depends(get_db)):
+def create_zone(body: ZoneIn, request: Request, actor: User = Depends(require_super), db: Session = DB):
     if db.scalar(select(Zone.id).where(func.lower(Zone.name) == body.name.lower())):
         raise HTTPException(status.HTTP_409_CONFLICT, "A zone with this name already exists")
     lat, lng = polygon_center(body.boundary)
@@ -56,7 +56,7 @@ def create_zone(body: ZoneIn, request: Request, actor: User = Depends(require_su
 
 
 @router.get("/zones/{zone_id}", response_model=ZoneOut)
-def get_zone(zone_id: uuid.UUID, user: User = Depends(require_admin), db: Session = Depends(get_db)):
+def get_zone(zone_id: uuid.UUID, user: User = Depends(require_admin), db: Session = DB):
     z = db.get(Zone, zone_id)
     if z is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Zone not found")
@@ -66,7 +66,7 @@ def get_zone(zone_id: uuid.UUID, user: User = Depends(require_admin), db: Sessio
 
 @router.patch("/zones/{zone_id}", response_model=ZoneOut, summary="Edit a zone, its boundary or alert thresholds")
 def update_zone(zone_id: uuid.UUID, body: ZoneUpdate, request: Request, actor: User = Depends(require_super),
-                db: Session = Depends(get_db)):
+                db: Session = DB):
     z = db.get(Zone, zone_id)
     if z is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Zone not found")
@@ -84,7 +84,7 @@ def update_zone(zone_id: uuid.UUID, body: ZoneUpdate, request: Request, actor: U
 
 @router.delete("/zones/{zone_id}", response_model=Message)
 def delete_zone(zone_id: uuid.UUID, request: Request, actor: User = Depends(require_super),
-                db: Session = Depends(get_db)):
+                db: Session = DB):
     z = db.get(Zone, zone_id)
     if z is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Zone not found")
@@ -100,7 +100,7 @@ def delete_zone(zone_id: uuid.UUID, request: Request, actor: User = Depends(requ
 # ------------------------------------------------------------------ cameras
 @router.get("/cameras", response_model=list[CameraOut], summary="List cameras (optionally per zone)")
 def list_cameras(zone_id: uuid.UUID | None = None, user: User = Depends(require_admin),
-                 db: Session = Depends(get_db)):
+                 db: Session = DB):
     stmt = select(Camera).order_by(Camera.name)
     scope = zone_scope(user)
     if scope is not None:
@@ -112,7 +112,7 @@ def list_cameras(zone_id: uuid.UUID | None = None, user: User = Depends(require_
 
 @router.post("/cameras", response_model=CameraOut, status_code=201, summary="Register a camera in a zone")
 def create_camera(body: CameraIn, request: Request, actor: User = Depends(require_super),
-                  db: Session = Depends(get_db)):
+                  db: Session = DB):
     if db.get(Zone, body.zone_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Zone not found")
     cam = Camera(**body.model_dump(), health_status=CameraHealth.OFFLINE)
@@ -127,7 +127,7 @@ def create_camera(body: CameraIn, request: Request, actor: User = Depends(requir
 
 
 @router.get("/cameras/{camera_id}", response_model=CameraOut)
-def get_camera(camera_id: uuid.UUID, user: User = Depends(require_admin), db: Session = Depends(get_db)):
+def get_camera(camera_id: uuid.UUID, user: User = Depends(require_admin), db: Session = DB):
     cam = db.get(Camera, camera_id)
     if cam is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Camera not found")
@@ -137,7 +137,7 @@ def get_camera(camera_id: uuid.UUID, user: User = Depends(require_admin), db: Se
 
 @router.patch("/cameras/{camera_id}", response_model=CameraOut)
 def update_camera(camera_id: uuid.UUID, body: CameraUpdate, request: Request, actor: User = Depends(require_super),
-                  db: Session = Depends(get_db)):
+                  db: Session = DB):
     cam = db.get(Camera, camera_id)
     if cam is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Camera not found")
@@ -154,7 +154,7 @@ def update_camera(camera_id: uuid.UUID, body: CameraUpdate, request: Request, ac
 
 @router.delete("/cameras/{camera_id}", response_model=Message)
 def delete_camera(camera_id: uuid.UUID, request: Request, actor: User = Depends(require_super),
-                  db: Session = Depends(get_db)):
+                  db: Session = DB):
     cam = db.get(Camera, camera_id)
     if cam is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Camera not found")
@@ -191,7 +191,7 @@ def _probe_stream(url: str) -> StreamCheck:
 
 @router.post("/cameras/{camera_id}/check", response_model=StreamCheck, summary="Verify stream connectivity")
 def check_camera(camera_id: uuid.UUID, request: Request, actor: User = Depends(require_super),
-                 db: Session = Depends(get_db)):
+                 db: Session = DB):
     cam = db.get(Camera, camera_id)
     if cam is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Camera not found")
@@ -210,7 +210,7 @@ def check_camera(camera_id: uuid.UUID, request: Request, actor: User = Depends(r
 
 @router.get("/ingest/cameras", response_model=list[CameraOut], dependencies=[Depends(require_ingest_token)],
             summary="Vision worker / edge agent: enabled cameras and their stream sources")
-def worker_cameras(edge: bool | None = None, db: Session = Depends(get_db)):
+def worker_cameras(edge: bool | None = None, db: Session = DB):
     stmt = select(Camera).where(Camera.enabled.is_(True)).order_by(Camera.name)
     if edge is not None:
         stmt = stmt.where(Camera.is_edge.is_(edge))
@@ -219,7 +219,7 @@ def worker_cameras(edge: bool | None = None, db: Session = Depends(get_db)):
 
 @router.post("/cameras/{camera_id}/heartbeat", response_model=Message, dependencies=[Depends(require_ingest_token)],
              summary="Device health heartbeat from the vision worker / edge agent")
-def heartbeat(camera_id: uuid.UUID, body: Heartbeat, db: Session = Depends(get_db)):
+def heartbeat(camera_id: uuid.UUID, body: Heartbeat, db: Session = DB):
     cam = db.get(Camera, camera_id)
     if cam is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Camera not found")

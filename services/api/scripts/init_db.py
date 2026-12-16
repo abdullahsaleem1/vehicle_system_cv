@@ -35,6 +35,9 @@ CREATE TRIGGER audit_logs_no_truncate BEFORE TRUNCATE ON audit_logs
 """
 
 EXTRA_INDEXES = """
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+-- plate search is "contains" (LIKE '%LEA18%'); a trigram index keeps it fast at millions of rows
+CREATE INDEX IF NOT EXISTS ix_detections_plate_trgm ON detections USING gin (plate gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS ix_detections_detected_at_desc ON detections (detected_at DESC);
 CREATE INDEX IF NOT EXISTS ix_alerts_open ON alerts (zone_id, created_at DESC) WHERE status <> 'closed';
 CREATE INDEX IF NOT EXISTS ix_reports_status ON reports (status, created_at DESC);

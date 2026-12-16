@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from .. import audit
 from ..common import display_plate, normalize_plate, paginate
-from ..db import get_db
+from ..db import DB
 from ..deps import ensure_zone_access, require_admin, require_manager, zone_scope
 from ..logic import notify
 from ..models import (
@@ -39,7 +39,7 @@ def _citizen_name(db: Session, uid: uuid.UUID) -> str | None:
 def list_reports(
     status_: ReportStatus | None = Query(None, alias="status"), report_type: ReportType | None = None,
     plate: str | None = None, page: int = 1, page_size: int = Query(25, le=200),
-    user: User = Depends(require_admin), db: Session = Depends(get_db),
+    user: User = Depends(require_admin), db: Session = DB,
 ):
     stmt = select(Report).order_by(Report.created_at.desc())
     scope = zone_scope(user)
@@ -56,7 +56,7 @@ def list_reports(
 
 
 @router.get("/reports/{report_id}", response_model=ReportOut)
-def get_report(report_id: uuid.UUID, user: User = Depends(require_admin), db: Session = Depends(get_db)):
+def get_report(report_id: uuid.UUID, user: User = Depends(require_admin), db: Session = DB):
     r = db.get(Report, report_id)
     if r is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Report not found")
@@ -66,7 +66,7 @@ def get_report(report_id: uuid.UUID, user: User = Depends(require_admin), db: Se
 
 @router.post("/reports/{report_id}", response_model=ReportOut, summary="Update report status / verify ownership")
 def review_report(report_id: uuid.UUID, body: ReportReview, request: Request, user: User = Depends(require_admin),
-                  db: Session = Depends(get_db)):
+                  db: Session = DB):
     r = db.get(Report, report_id)
     if r is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Report not found")
@@ -93,7 +93,7 @@ def review_report(report_id: uuid.UUID, body: ReportReview, request: Request, us
 def list_complaints(
     status_: ReportStatus | None = Query(None, alias="status"), category: ComplaintCategory | None = None,
     page: int = 1, page_size: int = Query(25, le=200), user: User = Depends(require_admin),
-    db: Session = Depends(get_db),
+    db: Session = DB,
 ):
     stmt = select(Complaint).order_by(Complaint.created_at.desc())
     scope = zone_scope(user)
@@ -110,7 +110,7 @@ def list_complaints(
 
 @router.post("/complaints/{complaint_id}", response_model=ComplaintOut, summary="Update complaint status")
 def review_complaint(complaint_id: uuid.UUID, body: ComplaintReview, request: Request,
-                     user: User = Depends(require_admin), db: Session = Depends(get_db)):
+                     user: User = Depends(require_admin), db: Session = DB):
     c = db.get(Complaint, complaint_id)
     if c is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Complaint not found")
@@ -128,7 +128,7 @@ def review_complaint(complaint_id: uuid.UUID, body: ComplaintReview, request: Re
 
 
 @router.get("/vehicles", response_model=list[CitizenVehicleOut], summary="Citizen vehicles awaiting verification")
-def pending_vehicles(user: User = Depends(require_manager), db: Session = Depends(get_db)):
+def pending_vehicles(user: User = Depends(require_manager), db: Session = DB):
     rows = db.scalars(select(CitizenVehicle).where(CitizenVehicle.verification == VehicleVerification.PENDING)
                       .order_by(CitizenVehicle.created_at)).all()
     return [CitizenVehicleOut.model_validate(v).model_copy(update={"plate_display": display_plate(v.plate)})
@@ -137,7 +137,7 @@ def pending_vehicles(user: User = Depends(require_manager), db: Session = Depend
 
 @router.post("/vehicles/{vehicle_id}", response_model=CitizenVehicleOut, summary="Verify or reject ownership")
 def verify_vehicle(vehicle_id: uuid.UUID, approve: bool, request: Request, user: User = Depends(require_manager),
-                   db: Session = Depends(get_db)):
+                   db: Session = DB):
     v = db.get(CitizenVehicle, vehicle_id)
     if v is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Vehicle not found")
@@ -153,13 +153,13 @@ def verify_vehicle(vehicle_id: uuid.UUID, approve: bool, request: Request, user:
 
 
 @router.get("/advisories", response_model=list[AdvisoryOut])
-def list_advisories(user: User = Depends(require_admin), db: Session = Depends(get_db)):
+def list_advisories(user: User = Depends(require_admin), db: Session = DB):
     return db.scalars(select(Advisory).order_by(Advisory.created_at.desc())).all()
 
 
 @router.post("/advisories", response_model=AdvisoryOut, status_code=201, summary="Publish a public advisory")
 def create_advisory(body: AdvisoryIn, request: Request, user: User = Depends(require_manager),
-                    db: Session = Depends(get_db)):
+                    db: Session = DB):
     a = Advisory(**body.model_dump(), created_by=user.id)
     db.add(a)
     db.flush()
@@ -170,7 +170,7 @@ def create_advisory(body: AdvisoryIn, request: Request, user: User = Depends(req
 
 @router.patch("/advisories/{advisory_id}", response_model=AdvisoryOut)
 def toggle_advisory(advisory_id: uuid.UUID, active: bool, request: Request, user: User = Depends(require_manager),
-                    db: Session = Depends(get_db)):
+                    db: Session = DB):
     a = db.get(Advisory, advisory_id)
     if a is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Advisory not found")

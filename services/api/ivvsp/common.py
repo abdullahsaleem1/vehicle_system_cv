@@ -95,11 +95,19 @@ class Page(BaseModel, Generic[T]):
     total: int
     page: int
     page_size: int
+    # True when `total` stopped at the count cap (show "10,000+"); counting every match
+    # in a table with millions of rows would cost more than the page itself.
+    total_capped: bool = False
 
 
-def paginate(db: Session, stmt, page: int, page_size: int, mapper) -> dict:
+def paginate(db: Session, stmt, page: int, page_size: int, mapper, count_cap: int | None = None) -> dict:
     page = max(page, 1)
     page_size = min(max(page_size, 1), 200)
-    total = db.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0
+    counted = stmt.order_by(None)
+    if count_cap:
+        counted = counted.limit(count_cap + 1)
+    total = db.scalar(select(func.count()).select_from(counted.subquery())) or 0
+    capped = bool(count_cap) and total > count_cap
     rows = db.scalars(stmt.offset((page - 1) * page_size).limit(page_size)).all()
-    return {"items": [mapper(r) for r in rows], "total": total, "page": page, "page_size": page_size}
+    return {"items": [mapper(r) for r in rows], "total": min(total, count_cap) if capped else total,
+            "page": page, "page_size": page_size, "total_capped": capped}

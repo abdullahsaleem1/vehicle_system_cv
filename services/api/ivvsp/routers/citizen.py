@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from .. import audit, voice
 from ..common import display_plate, make_reference, validate_plate, zone_for_point
-from ..db import get_db
+from ..db import DB
 from ..deps import require_citizen
 from ..logic import (
     ALLOWED_UPLOADS,
@@ -103,7 +103,7 @@ def _cross_reference(db: Session, plate: str | None) -> dict:
 @router.get("/vehicle-status/{plate}", response_model=VehicleStatusOut,
             summary="Public-safe registration status of a plate")
 def vehicle_status(plate: str, request: Request, user: User = Depends(require_citizen),
-                   db: Session = Depends(get_db)):
+                   db: Session = DB):
     p = validate_plate(plate)
     reg = db.scalar(select(RegistryVehicle).where(RegistryVehicle.plate == p))
     entry = active_watch_entry(db, p)
@@ -147,7 +147,7 @@ async def create_report(
     incident_date: date | None = Form(None),
     files: list[UploadFile] = File(default_factory=list),
     user: User = Depends(require_citizen),
-    db: Session = Depends(get_db),
+    db: Session = DB,
 ):
     files = [f for f in files if f.filename]
     if len(files) > MAX_FILES:
@@ -202,7 +202,7 @@ async def create_report(
 
 
 @router.get("/reports", response_model=list[ReportOut], summary="My reports and their status")
-def my_reports(user: User = Depends(require_citizen), db: Session = Depends(get_db)):
+def my_reports(user: User = Depends(require_citizen), db: Session = DB):
     rows = db.scalars(select(Report).where(Report.citizen_id == user.id).order_by(Report.created_at.desc())).all()
     out = []
     for r in rows:
@@ -214,7 +214,7 @@ def my_reports(user: User = Depends(require_citizen), db: Session = Depends(get_
 
 
 @router.get("/reports/{report_id}", response_model=ReportOut)
-def my_report(report_id: uuid.UUID, user: User = Depends(require_citizen), db: Session = Depends(get_db)):
+def my_report(report_id: uuid.UUID, user: User = Depends(require_citizen), db: Session = DB):
     r = db.get(Report, report_id)
     if r is None or r.citizen_id != user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Report not found")
@@ -258,7 +258,7 @@ async def create_complaint(
     audio: UploadFile | None = File(None),
     files: list[UploadFile] = File(default_factory=list),
     user: User = Depends(require_citizen),
-    db: Session = Depends(get_db),
+    db: Session = DB,
 ):
     files = [f for f in files if f.filename]
     if len(files) > MAX_FILES:
@@ -303,7 +303,7 @@ async def create_complaint(
 
 
 @router.get("/complaints", response_model=list[ComplaintOut], summary="My complaints and their status")
-def my_complaints(user: User = Depends(require_citizen), db: Session = Depends(get_db)):
+def my_complaints(user: User = Depends(require_citizen), db: Session = DB):
     rows = db.scalars(select(Complaint).where(Complaint.citizen_id == user.id).order_by(Complaint.created_at.desc()))
     out = []
     for c in rows:
@@ -315,7 +315,7 @@ def my_complaints(user: User = Depends(require_citizen), db: Session = Depends(g
 
 # ------------------------------------------------------------------ FR-14 my vehicles
 @router.get("/vehicles", response_model=list[CitizenVehicleOut], summary="My registered vehicles")
-def my_vehicles(user: User = Depends(require_citizen), db: Session = Depends(get_db)):
+def my_vehicles(user: User = Depends(require_citizen), db: Session = DB):
     rows = db.scalars(select(CitizenVehicle).where(CitizenVehicle.owner_id == user.id)
                       .order_by(CitizenVehicle.created_at)).all()
     return [CitizenVehicleOut.model_validate(v).model_copy(update={"plate_display": display_plate(v.plate)})
@@ -329,7 +329,7 @@ async def add_vehicle(
     plate: str = Form(...), make: str = Form(..., max_length=50), model: str = Form(..., max_length=50),
     color: str = Form(..., max_length=30), year: int = Form(..., ge=1950, le=2100),
     notify_pref: str = Form("push"), document: UploadFile = File(...),
-    user: User = Depends(require_citizen), db: Session = Depends(get_db),
+    user: User = Depends(require_citizen), db: Session = DB,
 ):
     p = validate_plate(plate)
     if db.scalar(select(CitizenVehicle.id).where(CitizenVehicle.owner_id == user.id, CitizenVehicle.plate == p)):
@@ -357,7 +357,7 @@ async def add_vehicle(
 
 @router.patch("/vehicles/{vehicle_id}", response_model=CitizenVehicleOut)
 def update_vehicle(vehicle_id: uuid.UUID, body: CitizenVehicleUpdate, user: User = Depends(require_citizen),
-                   db: Session = Depends(get_db)):
+                   db: Session = DB):
     v = db.get(CitizenVehicle, vehicle_id)
     if v is None or v.owner_id != user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Vehicle not found")
@@ -368,7 +368,7 @@ def update_vehicle(vehicle_id: uuid.UUID, body: CitizenVehicleUpdate, user: User
 
 
 @router.delete("/vehicles/{vehicle_id}", response_model=Message)
-def delete_vehicle(vehicle_id: uuid.UUID, user: User = Depends(require_citizen), db: Session = Depends(get_db)):
+def delete_vehicle(vehicle_id: uuid.UUID, user: User = Depends(require_citizen), db: Session = DB):
     v = db.get(CitizenVehicle, vehicle_id)
     if v is None or v.owner_id != user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Vehicle not found")
@@ -381,7 +381,7 @@ def delete_vehicle(vehicle_id: uuid.UUID, user: User = Depends(require_citizen),
 @router.get("/vehicles/{vehicle_id}/sightings", response_model=list[VehicleSighting],
             summary="Where my verified vehicle was detected")
 def vehicle_sightings(vehicle_id: uuid.UUID, days: int = Query(7, ge=1, le=90), user: User = Depends(require_citizen),
-                      db: Session = Depends(get_db)):
+                      db: Session = DB):
     v = db.get(CitizenVehicle, vehicle_id)
     if v is None or v.owner_id != user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Vehicle not found")
@@ -395,7 +395,7 @@ def vehicle_sightings(vehicle_id: uuid.UUID, days: int = Query(7, ge=1, le=90), 
 
 # ------------------------------------------------------------------ FR-11 safety information
 @router.get("/advisories", response_model=list[AdvisoryOut], summary="Active public traffic advisories")
-def advisories(zone_id: uuid.UUID | None = None, user: User = Depends(require_citizen), db: Session = Depends(get_db)):
+def advisories(zone_id: uuid.UUID | None = None, user: User = Depends(require_citizen), db: Session = DB):
     stmt = select(Advisory).where(Advisory.active.is_(True)).order_by(Advisory.created_at.desc())
     if zone_id:
         stmt = stmt.where((Advisory.zone_id == zone_id) | (Advisory.zone_id.is_(None)))
@@ -404,7 +404,7 @@ def advisories(zone_id: uuid.UUID | None = None, user: User = Depends(require_ci
 
 @router.get("/safety-summary", response_model=list[ZoneSafetySummary],
             summary="Anonymised incident counts per zone (no plates, no personal data)")
-def safety_summary(city: str | None = None, user: User = Depends(require_citizen), db: Session = Depends(get_db)):
+def safety_summary(city: str | None = None, user: User = Depends(require_citizen), db: Session = DB):
     now = datetime.now(timezone.utc)
     zones = db.scalars(select(Zone).where(Zone.city.ilike(city)) if city else select(Zone)).all()
     out = []
@@ -420,6 +420,6 @@ def safety_summary(city: str | None = None, user: User = Depends(require_citizen
 
 
 @router.get("/zones", summary="Zone names for filters (public fields only)")
-def public_zones(user: User = Depends(require_citizen), db: Session = Depends(get_db)):
+def public_zones(user: User = Depends(require_citizen), db: Session = DB):
     return [{"id": z.id, "name": z.name, "city": z.city, "center_lat": z.center_lat, "center_lng": z.center_lng}
             for z in db.scalars(select(Zone).order_by(Zone.name))]

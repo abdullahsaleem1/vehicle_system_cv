@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from .. import audit, crypto
 from ..config import get_settings
-from ..db import get_db
+from ..db import DB
 from ..deps import get_current_user, user_from_token
 from ..models import ConsentRecord, OtpCode, RevokedToken, Role, User
 from ..schemas import (
@@ -71,7 +71,7 @@ def _tokens(user: User) -> TokenPair:
 
 @router.post("/register", response_model=RegisterResponse, status_code=201,
              summary="Citizen self-registration (sends an OTP to the phone number)")
-def register(body: CitizenRegister, request: Request, db: Session = Depends(get_db)):
+def register(body: CitizenRegister, request: Request, db: Session = DB):
     if not body.consent:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "You must accept the privacy policy to register")
     email = body.email.lower()
@@ -100,7 +100,7 @@ def register(body: CitizenRegister, request: Request, db: Session = Depends(get_
 
 
 @router.post("/verify-otp", response_model=TokenPair, summary="Verify the phone OTP and sign in")
-def verify_otp(body: OtpVerify, request: Request, db: Session = Depends(get_db)):
+def verify_otp(body: OtpVerify, request: Request, db: Session = DB):
     user = db.get(User, body.user_id)
     if user is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
@@ -124,7 +124,7 @@ def verify_otp(body: OtpVerify, request: Request, db: Session = Depends(get_db))
 
 
 @router.post("/resend-otp", response_model=RegisterResponse, summary="Send a new OTP")
-def resend_otp(body: OtpResend, db: Session = Depends(get_db)):
+def resend_otp(body: OtpResend, db: Session = DB):
     user = db.get(User, body.user_id)
     if user is None or user.is_verified:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Nothing to verify for this account")
@@ -140,7 +140,7 @@ def resend_otp(body: OtpResend, db: Session = Depends(get_db)):
 
 
 @router.post("/login", response_model=TokenPair, summary="Email + password login (admins and citizens)")
-def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)):
+def login(body: LoginRequest, request: Request, db: Session = DB):
     user = db.scalar(select(User).where(User.email == body.email.lower()))
     if user is None or not verify_password(body.password, user.password_hash):
         audit.record(db, "auth.login_failed", details={"email": body.email.lower()}, request=request,
@@ -159,7 +159,7 @@ def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)):
 
 
 @router.post("/refresh", response_model=TokenPair, summary="Exchange a refresh token for a new token pair")
-def refresh(body: RefreshRequest, db: Session = Depends(get_db)):
+def refresh(body: RefreshRequest, db: Session = DB):
     user, payload = user_from_token(db, body.refresh_token, expected_type="refresh")
     # Rotate: the used refresh token is revoked so it cannot be replayed.
     db.add(RevokedToken(jti=payload["jti"], expires_at=datetime.fromtimestamp(payload["exp"], timezone.utc)))
@@ -169,7 +169,7 @@ def refresh(body: RefreshRequest, db: Session = Depends(get_db)):
 
 @router.post("/logout", response_model=Message, summary="Revoke the current access token (and refresh token)")
 def logout(body: LogoutRequest, request: Request, user: User = Depends(get_current_user),
-           db: Session = Depends(get_db)):
+           db: Session = DB):
     auth = request.headers.get("authorization", "")
     tokens = [auth.split(" ", 1)[1]] if " " in auth else []
     if body.refresh_token:
@@ -193,7 +193,7 @@ def me(user: User = Depends(get_current_user)):
 
 @router.post("/change-password", response_model=Message)
 def change_password(body: ChangePassword, request: Request, user: User = Depends(get_current_user),
-                    db: Session = Depends(get_db)):
+                    db: Session = DB):
     if not verify_password(body.current_password, user.password_hash):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Current password is incorrect")
     user.password_hash = hash_password(body.new_password)
@@ -203,7 +203,7 @@ def change_password(body: ChangePassword, request: Request, user: User = Depends
 
 
 @router.put("/push-token", response_model=Message, summary="Register the Expo push token of this device")
-def set_push_token(body: PushTokenIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def set_push_token(body: PushTokenIn, user: User = Depends(get_current_user), db: Session = DB):
     user.push_token = body.push_token
     db.commit()
     return Message(detail="Push token saved")

@@ -215,3 +215,31 @@ def test_vehicle_path(client, world, h_super):
     ingest(client, world["c2"], plate="LEP4444", when=t0 + timedelta(minutes=25))
     path = client.get("/api/v1/vehicles/LEP-4444/path", headers=h_super).json()
     assert [p["camera_name"] for p in path] == ["Cam A1", "Cam B1"]
+
+
+def test_events_from_another_process_reach_websocket(client, h_super):
+    """NFR-16: an event published by a different API process (via PostgreSQL NOTIFY)
+    reaches clients connected to this process."""
+    import json
+    import time
+
+    from sqlalchemy import text
+
+    from ivvsp.db import engine
+    from ivvsp.realtime import CHANNEL, hub
+
+    for _ in range(50):                       # listener thread connects at startup
+        if hub.bus_connected:
+            break
+        time.sleep(0.1)
+    assert hub.bus_connected
+    token = h_super["Authorization"].split()[1]
+    with client.websocket_connect(f"/ws?token={token}") as ws:
+        assert ws.receive_json()["event"] == "hello"
+        msg = json.dumps({"event": "alert.created", "zone_id": None, "data": {"title": "from worker 2"},
+                          "ts": "2026-12-16T00:00:00Z"})
+        with engine.begin() as conn:          # a separate connection = "another process"
+            conn.execute(text("SELECT pg_notify(:c, :p)"),
+                         {"c": CHANNEL, "p": json.dumps({"m": msg, "z": None, "u": None})})
+        got = ws.receive_json()
+        assert got["event"] == "alert.created" and got["data"]["title"] == "from worker 2"

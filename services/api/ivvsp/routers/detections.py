@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from .. import audit
 from ..common import normalize_plate, paginate
-from ..db import get_db
+from ..db import DB
 from ..deps import ensure_zone_access, require_admin, require_ingest_token, zone_scope
 from ..logic import _json, detection_dict, raise_alert, save_b64_jpeg
 from ..logic import run_detection_rules
@@ -28,6 +28,7 @@ ANOMALY_TITLES = {
     "sudden_decel": "Sudden hard braking",
     "collision_proxy": "Possible collision",
 }
+DETECTION_COUNT_CAP = 10_000      # list totals stop here ("10,000+"), see common.paginate
 
 
 def ingest_detection(db: Session, body: DetectionIngest, *, source: str = "live") -> tuple[Detection, bool]:
@@ -70,7 +71,7 @@ def ingest_detection(db: Session, body: DetectionIngest, *, source: str = "live"
 @router.post("/ingest/detections", response_model=DetectionOut, status_code=201,
              dependencies=[Depends(require_ingest_token)],
              summary="Vision worker -> API: publish one vehicle detection")
-def ingest(body: DetectionIngest, db: Session = Depends(get_db)):
+def ingest(body: DetectionIngest, db: Session = DB):
     try:
         det, hit = ingest_detection(db, body, source=body.source or "live")
         db.commit()
@@ -84,7 +85,7 @@ def ingest(body: DetectionIngest, db: Session = Depends(get_db)):
 
 @router.post("/ingest/anomalies", status_code=201, dependencies=[Depends(require_ingest_token)],
              summary="Behavior engine (Model 2) -> API: raise an anomaly alert")
-def ingest_anomaly(body: AnomalyIngest, db: Session = Depends(get_db)):
+def ingest_anomaly(body: AnomalyIngest, db: Session = DB):
     cam = db.get(Camera, body.camera_id)
     if cam is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Camera not found")
@@ -105,7 +106,7 @@ def list_detections(
     vehicle_type: str | None = None, color: str | None = None, has_plate: bool | None = None,
     since: datetime | None = None, until: datetime | None = None,
     page: int = 1, page_size: int = Query(25, le=200),
-    user: User = Depends(require_admin), db: Session = Depends(get_db),
+    user: User = Depends(require_admin), db: Session = DB,
 ):
     stmt = select(Detection).order_by(Detection.detected_at.desc())
     scope = zone_scope(user)
@@ -130,11 +131,11 @@ def list_detections(
         stmt = stmt.where(Detection.detected_at >= since)
     if until:
         stmt = stmt.where(Detection.detected_at <= until)
-    return paginate(db, stmt, page, page_size, detection_dict)
+    return paginate(db, stmt, page, page_size, detection_dict, count_cap=DETECTION_COUNT_CAP)
 
 
 @router.get("/detections/{detection_id}", response_model=DetectionOut)
-def get_detection(detection_id: uuid.UUID, user: User = Depends(require_admin), db: Session = Depends(get_db)):
+def get_detection(detection_id: uuid.UUID, user: User = Depends(require_admin), db: Session = DB):
     d = db.get(Detection, detection_id)
     if d is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Detection not found")
@@ -146,7 +147,7 @@ def get_detection(detection_id: uuid.UUID, user: User = Depends(require_admin), 
             summary="Re-ID: find the same physical vehicle on other cameras by appearance")
 def similar_detections(
     detection_id: uuid.UUID, hours: int = Query(24, ge=1, le=720), threshold: float = Query(0.75, ge=0, le=1),
-    limit: int = Query(10, ge=1, le=50), user: User = Depends(require_admin), db: Session = Depends(get_db),
+    limit: int = Query(10, ge=1, le=50), user: User = Depends(require_admin), db: Session = DB,
 ):
     d = db.get(Detection, detection_id)
     if d is None:
@@ -189,7 +190,7 @@ def similar_detections(
 
 @router.get("/vehicles/{plate}/path", summary="Cross-camera travel path of a plate (chronological sightings)")
 def vehicle_path(plate: str, hours: int = Query(24, ge=1, le=720), user: User = Depends(require_admin),
-                 db: Session = Depends(get_db)):
+                 db: Session = DB):
     p = normalize_plate(plate)
     since = datetime.now(timezone.utc) - timedelta(hours=hours)
     stmt = select(Detection).where(Detection.plate == p, Detection.detected_at >= since).order_by(Detection.detected_at)

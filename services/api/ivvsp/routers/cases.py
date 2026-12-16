@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from .. import audit
 from ..common import make_reference, paginate
-from ..db import get_db
+from ..db import DB
 from ..deps import ensure_zone_access, require_admin, zone_scope
 from ..logic import media_url, notify, store_upload
 from ..models import (
@@ -103,7 +103,7 @@ def _link(db: Session, user: User, case: Case, target_type: str, target_id: uuid
 def list_cases(
     status_: CaseStatus | None = Query(None, alias="status"), priority: str | None = None,
     assigned_to_me: bool = False, q: str | None = None, page: int = 1, page_size: int = Query(25, le=200),
-    user: User = Depends(require_admin), db: Session = Depends(get_db),
+    user: User = Depends(require_admin), db: Session = DB,
 ):
     stmt = select(Case).order_by(Case.created_at.desc())
     scope = zone_scope(user)
@@ -121,7 +121,7 @@ def list_cases(
 
 
 @router.post("", response_model=CaseOut, status_code=201, summary="Open a case (optionally from alerts/reports)")
-def create_case(body: CaseIn, request: Request, user: User = Depends(require_admin), db: Session = Depends(get_db)):
+def create_case(body: CaseIn, request: Request, user: User = Depends(require_admin), db: Session = DB):
     if user.role == Role.OFFICER:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Officers cannot open cases")
     zone_id = body.zone_id if user.role == Role.SUPER_ADMIN else user.zone_id
@@ -147,7 +147,7 @@ def create_case(body: CaseIn, request: Request, user: User = Depends(require_adm
 
 
 @router.get("/{case_id}", response_model=CaseDetail, summary="Case with links, timeline and evidence")
-def get_case(case_id: uuid.UUID, user: User = Depends(require_admin), db: Session = Depends(get_db)):
+def get_case(case_id: uuid.UUID, user: User = Depends(require_admin), db: Session = DB):
     c = _get_case(db, user, case_id)
     data = _case_out(db, c)
     data["links"] = [CaseLinkOut.model_validate(x) for x in
@@ -168,7 +168,7 @@ def get_case(case_id: uuid.UUID, user: User = Depends(require_admin), db: Sessio
 
 @router.patch("/{case_id}", response_model=CaseOut)
 def update_case(case_id: uuid.UUID, body: CaseUpdate, request: Request, user: User = Depends(require_admin),
-                db: Session = Depends(get_db)):
+                db: Session = DB):
     c = _get_case(db, user, case_id)
     if c.status == CaseStatus.CLOSED:
         raise HTTPException(status.HTTP_409_CONFLICT, "Re-open the case before editing it")
@@ -183,7 +183,7 @@ def update_case(case_id: uuid.UUID, body: CaseUpdate, request: Request, user: Us
 
 @router.post("/{case_id}/status", response_model=CaseOut, summary="Move a case to its next stage")
 def change_status(case_id: uuid.UUID, body: CaseStatusChange, request: Request, user: User = Depends(require_admin),
-                  db: Session = Depends(get_db)):
+                  db: Session = DB):
     c = _get_case(db, user, case_id)
     if body.status not in TRANSITIONS[c.status]:
         raise HTTPException(status.HTTP_409_CONFLICT,
@@ -243,7 +243,7 @@ def _assign(db: Session, actor: User, case: Case, officer_id: uuid.UUID, note: s
 
 @router.post("/{case_id}/assign", response_model=CaseOut, summary="Assign the case to an officer")
 def assign_case(case_id: uuid.UUID, body: CaseAssign, request: Request, user: User = Depends(require_admin),
-                db: Session = Depends(get_db)):
+                db: Session = DB):
     if user.role == Role.OFFICER:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Officers cannot assign cases")
     c = _get_case(db, user, case_id)
@@ -257,7 +257,7 @@ def assign_case(case_id: uuid.UUID, body: CaseAssign, request: Request, user: Us
 @router.post("/{case_id}/links", response_model=CaseLinkOut, status_code=201,
              summary="Link an alert, citizen report, complaint or detection to the case")
 def add_link(case_id: uuid.UUID, body: CaseLinkIn, request: Request, user: User = Depends(require_admin),
-             db: Session = Depends(get_db)):
+             db: Session = DB):
     c = _get_case(db, user, case_id)
     link = _link(db, user, c, body.target_type, body.target_id, body.note)
     audit.record(db, "case.linked", actor=user, resource_type="case", resource_id=c.id,
@@ -268,7 +268,7 @@ def add_link(case_id: uuid.UUID, body: CaseLinkIn, request: Request, user: User 
 
 @router.post("/{case_id}/notes", response_model=CaseNoteOut, status_code=201, summary="Add an investigation note")
 def add_note(case_id: uuid.UUID, body: CaseNoteIn, request: Request, user: User = Depends(require_admin),
-             db: Session = Depends(get_db)):
+             db: Session = DB):
     c = _get_case(db, user, case_id)
     n = CaseNote(case_id=c.id, author_id=user.id, kind="note", body=body.body)
     db.add(n)
@@ -284,7 +284,7 @@ def add_note(case_id: uuid.UUID, body: CaseNoteIn, request: Request, user: User 
              summary="Upload evidence (JPEG, PNG, MP4, MP3, PDF ...)")
 async def upload_evidence(case_id: uuid.UUID, request: Request, file: UploadFile = File(...),
                           description: str | None = Form(None), user: User = Depends(require_admin),
-                          db: Session = Depends(get_db)):
+                          db: Session = DB):
     c = _get_case(db, user, case_id)
     ev = await store_upload(db, file, uploaded_by=user, kind="evidence", case_id=c.id, description=description)
     db.flush()
@@ -296,6 +296,6 @@ async def upload_evidence(case_id: uuid.UUID, request: Request, file: UploadFile
 
 
 @router.get("/{case_id}/evidence", response_model=list[EvidenceOut])
-def list_evidence(case_id: uuid.UUID, user: User = Depends(require_admin), db: Session = Depends(get_db)):
+def list_evidence(case_id: uuid.UUID, user: User = Depends(require_admin), db: Session = DB):
     c = _get_case(db, user, case_id)
     return [evidence_out(e) for e in db.scalars(select(Evidence).where(Evidence.case_id == c.id))]

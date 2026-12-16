@@ -16,7 +16,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from .. import __version__, audit, crypto
-from ..db import get_db
+from ..db import DB
 from ..deps import require_admin, require_manager, require_super, zone_scope
 from ..jobs import get_privacy, run_purge
 from ..metrics import metrics
@@ -65,7 +65,7 @@ def _audit_stmt(actor_id, action, resource_type, since, until):
 def audit_logs(
     actor_id: uuid.UUID | None = None, action: str | None = None, resource_type: str | None = None,
     since: datetime | None = None, until: datetime | None = None, page: int = 1,
-    page_size: int = Query(50, le=200), user: User = Depends(require_manager), db: Session = Depends(get_db),
+    page_size: int = Query(50, le=200), user: User = Depends(require_manager), db: Session = DB,
 ):
     stmt = _audit_stmt(actor_id, action, resource_type, since, until)
     if user.role != Role.SUPER_ADMIN:
@@ -87,7 +87,7 @@ def audit_logs(
 def export_audit(
     request: Request, actor_id: uuid.UUID | None = None, action: str | None = None,
     resource_type: str | None = None, since: datetime | None = None, until: datetime | None = None,
-    user: User = Depends(require_super), db: Session = Depends(get_db),
+    user: User = Depends(require_super), db: Session = DB,
 ):
     rows = db.scalars(_audit_stmt(actor_id, action, resource_type, since, until).limit(100_000)).all()
     names = dict(db.execute(select(User.id, User.name)).all())
@@ -108,13 +108,13 @@ def export_audit(
 
 # ------------------------------------------------------------------ FR-07 privacy
 @router.get("/settings/privacy", response_model=PrivacySettings)
-def read_privacy(user: User = Depends(require_super), db: Session = Depends(get_db)):
+def read_privacy(user: User = Depends(require_super), db: Session = DB):
     return get_privacy(db)
 
 
 @router.put("/settings/privacy", response_model=PrivacySettings, summary="Update retention periods & anonymisation")
 def write_privacy(body: PrivacySettings, request: Request, user: User = Depends(require_super),
-                  db: Session = Depends(get_db)):
+                  db: Session = DB):
     row = db.get(SystemSetting, "privacy")
     before = row.value if row else None
     if row is None:
@@ -128,12 +128,12 @@ def write_privacy(body: PrivacySettings, request: Request, user: User = Depends(
 
 
 @router.post("/settings/privacy/purge", response_model=PurgeResult, summary="Run the retention purge now")
-def purge_now(user: User = Depends(require_super), db: Session = Depends(get_db)):
+def purge_now(user: User = Depends(require_super), db: Session = DB):
     return run_purge(db, actor=user)
 
 
 @router.get("/exports/citizens.csv", summary="Citizen export with field-level anonymisation")
-def export_citizens(request: Request, user: User = Depends(require_super), db: Session = Depends(get_db)):
+def export_citizens(request: Request, user: User = Depends(require_super), db: Session = DB):
     policy = get_privacy(db)
     buf = io.StringIO()
     w = csv.writer(buf)
@@ -155,7 +155,7 @@ def export_citizens(request: Request, user: User = Depends(require_super), db: S
 
 # ------------------------------------------------------------------ analytics
 @router.get("/stats/overview", response_model=StatsOverview, summary="Dashboard KPI tiles")
-def overview(user: User = Depends(require_admin), db: Session = Depends(get_db)):
+def overview(user: User = Depends(require_admin), db: Session = DB):
     scope = zone_scope(user)
     now = datetime.now(timezone.utc)
     day = now.replace(hour=0, minute=0, second=0, microsecond=0)
@@ -184,7 +184,7 @@ def overview(user: User = Depends(require_admin), db: Session = Depends(get_db))
 
 @router.get("/stats/detections-timeseries", response_model=list[TimeBucket])
 def detections_timeseries(hours: int = Query(24, ge=1, le=24 * 30), bucket: str = Query("hour", pattern="^(hour|day)$"),
-                          user: User = Depends(require_admin), db: Session = Depends(get_db)):
+                          user: User = Depends(require_admin), db: Session = DB):
     since = datetime.now(timezone.utc) - timedelta(hours=hours)
     b = func.date_trunc(bucket, Detection.detected_at).label("b")
     stmt = select(b, func.count()).where(Detection.detected_at >= since).group_by(b).order_by(b)
@@ -197,7 +197,7 @@ def detections_timeseries(hours: int = Query(24, ge=1, le=24 * 30), bucket: str 
 @router.get("/stats/breakdown", response_model=list[LabelCount],
             summary="Counts by vehicle_type, color, alert_type or zone")
 def breakdown(field: str = Query(..., pattern="^(vehicle_type|color|alert_type|zone)$"), days: int = Query(7, le=365),
-              user: User = Depends(require_admin), db: Session = Depends(get_db)):
+              user: User = Depends(require_admin), db: Session = DB):
     since = datetime.now(timezone.utc) - timedelta(days=days)
     scope = zone_scope(user)
     if field == "alert_type":
@@ -220,7 +220,7 @@ def breakdown(field: str = Query(..., pattern="^(vehicle_type|color|alert_type|z
 
 
 @router.get("/stats/hotspots", summary="Alert density per camera location (for a map heat layer)")
-def hotspots(days: int = Query(30, le=365), user: User = Depends(require_admin), db: Session = Depends(get_db)):
+def hotspots(days: int = Query(30, le=365), user: User = Depends(require_admin), db: Session = DB):
     since = datetime.now(timezone.utc) - timedelta(days=days)
     stmt = (select(Camera.id, Camera.name, Camera.lat, Camera.lng, func.count(Alert.id))
             .join(Detection, Detection.camera_id == Camera.id).join(Alert, Alert.detection_id == Detection.id)
@@ -256,7 +256,7 @@ def _gpu() -> dict | None:
 
 
 @router.get("/system/health", response_model=SystemHealth, summary="Infrastructure health (refresh every 30 s)")
-def system_health(user: User = Depends(require_super), db: Session = Depends(get_db)):
+def system_health(user: User = Depends(require_super), db: Session = DB):
     try:
         db.execute(text("SELECT 1"))
         db_state = "ok"

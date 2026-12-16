@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from .. import audit
 from ..common import display_plate, normalize_plate, paginate, validate_plate
-from ..db import get_db
+from ..db import DB
 from ..deps import require_admin, require_manager
 from ..models import Role, User, WatchlistEntry, WatchReason, WatchStatus
 from ..schemas import WatchlistIn, WatchlistOut, WatchlistUpdate
@@ -28,7 +28,7 @@ def _out(w: WatchlistEntry) -> dict:
 def list_watchlist(
     status_: WatchStatus | None = Query(None, alias="status"), reason: WatchReason | None = None,
     plate: str | None = None, page: int = 1, page_size: int = Query(25, le=200),
-    user: User = Depends(require_admin), db: Session = Depends(get_db),
+    user: User = Depends(require_admin), db: Session = DB,
 ):
     stmt = select(WatchlistEntry).order_by(WatchlistEntry.created_at.desc())
     if status_:
@@ -42,7 +42,7 @@ def list_watchlist(
 
 @router.post("", response_model=WatchlistOut, status_code=201, summary="Flag a plate")
 def add_watchlist(body: WatchlistIn, request: Request, user: User = Depends(require_manager),
-                  db: Session = Depends(get_db)):
+                  db: Session = DB):
     plate = validate_plate(body.plate)
     if body.expiry_date and body.expiry_date < date.today():
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Expiry date is in the past")
@@ -67,7 +67,7 @@ def add_watchlist(body: WatchlistIn, request: Request, user: User = Depends(requ
 
 @router.patch("/{entry_id}", response_model=WatchlistOut, summary="Edit, deactivate or remove an entry")
 def update_watchlist(entry_id: uuid.UUID, body: WatchlistUpdate, request: Request,
-                     user: User = Depends(require_manager), db: Session = Depends(get_db)):
+                     user: User = Depends(require_manager), db: Session = DB):
     w = db.get(WatchlistEntry, entry_id)
     if w is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Entry not found")
@@ -82,7 +82,7 @@ def update_watchlist(entry_id: uuid.UUID, body: WatchlistUpdate, request: Reques
 
 @router.delete("/{entry_id}", response_model=WatchlistOut, summary="Remove an entry (kept for history)")
 def remove_watchlist(entry_id: uuid.UUID, request: Request, user: User = Depends(require_manager),
-                     db: Session = Depends(get_db)):
+                     db: Session = DB):
     w = db.get(WatchlistEntry, entry_id)
     if w is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Entry not found")

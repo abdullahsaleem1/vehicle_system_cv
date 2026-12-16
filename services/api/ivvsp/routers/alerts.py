@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from .. import audit
 from ..common import normalize_plate, paginate
-from ..db import get_db
+from ..db import DB
 from ..deps import ensure_zone_access, require_admin, zone_scope
 from ..logic import _json, alert_dict, notify
 from ..models import (
@@ -42,7 +42,7 @@ def list_alerts(
     status_: AlertStatus | None = Query(None, alias="status"), alert_type: AlertType | None = None,
     severity: Severity | None = None, plate: str | None = None, zone_id: uuid.UUID | None = None,
     open_only: bool = False, page: int = 1, page_size: int = Query(25, le=200),
-    user: User = Depends(require_admin), db: Session = Depends(get_db),
+    user: User = Depends(require_admin), db: Session = DB,
 ):
     stmt = select(Alert).order_by(Alert.created_at.desc())
     scope = zone_scope(user)
@@ -64,7 +64,7 @@ def list_alerts(
 
 
 @router.get("/counts", summary="Open alert counts by severity (for the badge)")
-def alert_counts(user: User = Depends(require_admin), db: Session = Depends(get_db)):
+def alert_counts(user: User = Depends(require_admin), db: Session = DB):
     stmt = select(Alert.severity, func.count()).where(Alert.status != AlertStatus.CLOSED).group_by(Alert.severity)
     scope = zone_scope(user)
     if scope is not None:
@@ -77,7 +77,7 @@ def alert_counts(user: User = Depends(require_admin), db: Session = Depends(get_
 
 
 @router.get("/{alert_id}", response_model=AlertOut)
-def get_alert(alert_id: uuid.UUID, user: User = Depends(require_admin), db: Session = Depends(get_db)):
+def get_alert(alert_id: uuid.UUID, user: User = Depends(require_admin), db: Session = DB):
     a = db.get(Alert, alert_id)
     if a is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Alert not found")
@@ -87,7 +87,7 @@ def get_alert(alert_id: uuid.UUID, user: User = Depends(require_admin), db: Sess
 
 @router.post("/{alert_id}/actions", response_model=AlertOut, summary="Apply an action to an alert")
 def act_on_alert(alert_id: uuid.UUID, body: AlertAction, request: Request, user: User = Depends(require_admin),
-                 db: Session = Depends(get_db)):
+                 db: Session = DB):
     a = db.get(Alert, alert_id)
     if a is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Alert not found")

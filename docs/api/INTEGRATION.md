@@ -103,7 +103,8 @@ Other auth endpoints:
 
 Conventions:
 - Show `detail` to the user when it is a string. When it is a list, show `detail[0].msg`.
-- **Paged lists** take `?page=1&page_size=25` and return `{"items": [...], "total": 123, "page": 1, "page_size": 25}`. These are alerts, detections, watchlist, cases, audit logs and users.
+- **Paged lists** take `?page=1&page_size=25` and return `{"items": [...], "total": 123, "page": 1, "page_size": 25, "total_capped": false}`. These are alerts, detections, watchlist, cases, audit logs and users.
+  - `GET /detections` stops counting at 10,000. When `total_capped` is `true`, show the total as "10,000+". Paging past that still works. Counting millions of rows on every page would make the list slow.
 - Times are ISO-8601 **UTC**. Convert to Asia/Karachi (UTC+5) for display.
 - **Plates** are accepted in any form (`lea-1856`, `LEA 1856`) and stored as `LEA1856`. Responses carry `plate` (`LEA1856`) and `plate_display` (`LEA-1856`).
 - **Images and files** come as relative URLs such as `"/media/detections/2026/12/16/abc.jpg"`. They are protected:
@@ -210,9 +211,12 @@ CSV downloads need the bearer header. Fetch them as a blob, or append `?token=` 
 ## 7. Running the backend (backend laptop)
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File infra\db.ps1 start     # PostgreSQL on 127.0.0.1:5433
-yolo_env\Scripts\python.exe -m uvicorn ivvsp.main:app --app-dir services/api --host 0.0.0.0 --port 8080
+powershell -ExecutionPolicy Bypass -File infra\db.ps1 start          # PostgreSQL on 127.0.0.1:5433
+powershell -ExecutionPolicy Bypass -File infra\start_api.ps1         # API on 0.0.0.0:8080, 4 worker processes
 ```
+- `start_api.ps1 -Workers 1` runs a single process (easier to debug). Live events still reach every WebSocket client with 4 workers, because the processes share events through PostgreSQL.
+- The rate limit (100 requests/minute per IP) is split across the workers. One client that sends bursts from a single IP can get `429` a little earlier than 100. Retry after a second.
+- `/ws` needs the `websockets` package, which `services/api/requirements.txt` now installs. If `/ws` returns 404, run `pip install -r services/api/requirements.txt`.
 To feed a video into a camera (shows up live in the dashboard):
 ```powershell
 $env:PYTHONPATH="services\vision"

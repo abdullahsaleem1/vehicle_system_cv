@@ -10,7 +10,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from .config import get_settings
-from .db import get_db
+from .db import DB
 from .models import RevokedToken, Role, User
 from .security import constant_time_equals, decode_token
 
@@ -44,11 +44,16 @@ def user_from_token(db: Session, token: str, expected_type: str = "access") -> t
 
 
 def get_current_user(
-    creds: HTTPAuthorizationCredentials | None = Depends(bearer), db: Session = Depends(get_db)
+    creds: HTTPAuthorizationCredentials | None = Depends(bearer), db: Session = DB
 ) -> User:
     if creds is None or creds.scheme.lower() != "bearer":
         raise _unauthorized()
     user, _ = user_from_token(db, creds.credentials)
+    # End the read-only transaction now so the DB connection goes back to the pool. Without
+    # this, a request holds a connection while it queues for a worker thread to run the
+    # endpoint, and under load the pool runs dry (found by the load test). The user object
+    # stays loaded because sessions use expire_on_commit=False.
+    db.commit()
     return user
 
 

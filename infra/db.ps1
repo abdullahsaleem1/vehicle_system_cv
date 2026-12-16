@@ -49,7 +49,7 @@ switch ($Command) {
       Set-Content -Path $pw -Value $SuperPw -NoNewline -Encoding ascii
       Invoke-Pg 'initdb.exe' @('-D', $Data, '-U', 'postgres', '--pwfile', $pw.FullName, '-A', 'scram-sha-256', '-E', 'UTF8', '--locale=C')
     } finally { Remove-Item $pw -Force }
-    Add-Content (Join-Path $Data 'postgresql.conf') "`nport = $Port`nlisten_addresses = '127.0.0.1'`ntimezone = 'UTC'`nmax_connections = 100`nshared_buffers = 256MB`n"
+    Add-Content (Join-Path $Data 'postgresql.conf') "`nport = $Port`nlisten_addresses = '127.0.0.1'`ntimezone = 'UTC'`nmax_connections = 300`nshared_buffers = 512MB`n"
     Invoke-Pg 'pg_ctl.exe' @('-D', $Data, '-l', $Log, '-w', 'start')
     $env:PGPASSWORD = $SuperPw
     Invoke-Pg 'psql.exe' @('-h', '127.0.0.1', '-p', $Port, '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-c', "CREATE ROLE $AppUser LOGIN PASSWORD '$AppPw';")

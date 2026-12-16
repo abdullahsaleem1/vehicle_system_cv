@@ -14,17 +14,18 @@ import mimetypes
 import time
 from contextlib import asynccontextmanager
 
+import anyio
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from . import __version__
 from .config import get_settings
-from .db import SessionLocal, get_db
+from .db import DB, SessionLocal, engine
 from .deps import ADMIN_ROLES, user_from_token
-from .jobs import mark_stale_cameras, run_purge
+from .jobs import backup_due, mark_stale_cameras, run_backup, run_purge
 from .logic import media_root
 from .metrics import RateLimiter, metrics
 from .models import Evidence, Role
@@ -34,7 +35,14 @@ from .routers import alerts, auth, cases, citizen, detections, edge, governance,
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("ivvsp")
 settings = get_settings()
-limiter = RateLimiter(settings.rate_limit_per_minute)
+# With several API processes each one sees roughly 1/N of a client's requests, so each
+# enforces its share of the per-IP limit (NFR-09).
+limiter = RateLimiter(max(1, -(-settings.rate_limit_per_minute // max(1, settings.workers))))
+MAINTENANCE_LOCK = 734_221   # pg advisory lock: only one API process runs a maintenance cycle
+
+
+def _locked(db) -> bool:
+    return bool(db.scalar(text("SELECT pg_try_advisory_xact_lock(:k)"), {"k": MAINTENANCE_LOCK}))
 
 
 async def _maintenance_loop() -> None:
@@ -43,11 +51,17 @@ async def _maintenance_loop() -> None:
         await asyncio.sleep(15)
         try:
             with SessionLocal() as db:
-                await asyncio.to_thread(mark_stale_cameras, db)
+                if await asyncio.to_thread(_locked, db):
+                    await asyncio.to_thread(mark_stale_cameras, db)
             if time.time() - last_purge > 24 * 3600:
                 with SessionLocal() as db:
-                    await asyncio.to_thread(run_purge, db)
+                    if await asyncio.to_thread(_locked, db):
+                        await asyncio.to_thread(run_purge, db)
                 last_purge = time.time()
+            if settings.backup_interval_hours > 0 and backup_due(settings):
+                with SessionLocal() as db:
+                    if await asyncio.to_thread(_locked, db):
+                        await asyncio.to_thread(run_backup, settings)
         except Exception:  # keep the loop alive; errors are logged
             log.exception("maintenance loop error")
 
@@ -55,11 +69,15 @@ async def _maintenance_loop() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     hub.bind_loop(asyncio.get_running_loop())
+    anyio.to_thread.current_default_thread_limiter().total_tokens = settings.worker_threads
     media_root()
+    if settings.realtime_bus:
+        hub.start_bus(engine, engine.url.set(drivername="postgresql").render_as_string(hide_password=False))
     task = asyncio.create_task(_maintenance_loop())
     log.info("IVVSP API %s started (env=%s)", __version__, settings.environment)
     yield
     task.cancel()
+    hub.stop_bus()
 
 
 TAGS = [
@@ -124,7 +142,7 @@ def root():
 
 @app.get("/media/{path:path}", tags=["Notifications"], summary="Protected media (snapshots, evidence, audio)")
 def media(path: str, request: Request, token: str | None = Query(None, description="Access token (for <img src>)"),
-          db: Session = Depends(get_db)):
+          db: Session = DB):
     raw = token
     if raw is None:
         auth_header = request.headers.get("authorization", "")

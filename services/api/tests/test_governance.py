@@ -146,3 +146,19 @@ def test_openapi_documents_all_routes(client):
     spec = client.get("/openapi.json").json()
     assert spec["openapi"].startswith("3.")
     assert len(spec["paths"]) >= 60
+
+
+# ------------------------------------------------------------------ NFR-12 backups
+def test_backup_written_and_pruned(tmp_path):
+    from ivvsp.config import get_settings
+    from ivvsp.jobs import backup_due, run_backup
+
+    s = get_settings().model_copy(update={"backup_dir": tmp_path, "backup_keep": 2, "backup_interval_hours": 24})
+    assert backup_due(s)                                   # nothing yet
+    for i in range(3):
+        (tmp_path / f"ivvsp_2000010{i}_000000.dump").write_bytes(b"old")
+    info = run_backup(s)
+    files = sorted(p.name for p in tmp_path.glob("ivvsp_*.dump"))
+    assert info["file"] in files and len(files) == 2 and info["pruned"] == 2
+    assert (tmp_path / info["file"]).read_bytes()[:5] == b"PGDMP"     # pg_dump custom format
+    assert not backup_due(s)

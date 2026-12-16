@@ -39,11 +39,25 @@ class Settings(BaseSettings):
 
     # --- Abuse protection (NFR-09) ---
     rate_limit_per_minute: int = 100
+    # Worker threads for sync endpoints. The DB pool is always sized above this, because a
+    # pool smaller than the thread count deadlocks under load: threads waiting for a
+    # connection starve the threads that would release one.
+    worker_threads: int = 40
+    # Number of API processes (uvicorn --workers). Used to split the per-IP rate limit.
+    workers: int = 1
+    # Deliver WebSocket events through PostgreSQL LISTEN/NOTIFY so every API process (or
+    # server, behind a load balancer) reaches its own connected clients (NFR-16).
+    realtime_bus: bool = True
 
     # --- Machine-to-machine token for the vision worker and edge agents ---
     ingest_token: str = "change-me-ingest-token"
 
     media_dir: Path = API_DIR / "media"
+    # Automated database backups (NFR-12): pg_dump every N hours, newest `backup_keep` kept.
+    backup_dir: Path = REPO_ROOT / "infra" / "backups"
+    backup_interval_hours: float = 24
+    backup_keep: int = 7
+    pg_bin_dir: Path = REPO_ROOT / "infra" / "pg" / "pgsql" / "bin"
     cors_origins: str = "*"
 
     # --- Clone detection (G-02): fastest plausible average road speed in km/h ---

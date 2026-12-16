@@ -7,7 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import audit
-from ..db import get_db
+from ..db import DB
 from ..deps import require_admin, require_ingest_token
 from ..logic import _json, detection_dict
 from ..models import Camera, CameraHealth, Detection, EdgeSyncBatch, User
@@ -20,7 +20,7 @@ router = APIRouter(prefix="/api/v1/edge", tags=["Edge sync"])
 
 @router.post("/sync", response_model=EdgeSyncOut, dependencies=[Depends(require_ingest_token)],
              summary="Upload a batch of offline-cached detections (idempotent by client_event_id)")
-def sync(body: EdgeSyncIn, db: Session = Depends(get_db)):
+def sync(body: EdgeSyncIn, db: Session = DB):
     cam = db.get(Camera, body.camera_id)
     if cam is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Camera not found")
@@ -70,7 +70,7 @@ def sync(body: EdgeSyncIn, db: Session = Depends(get_db)):
 
 
 @router.get("/batches", summary="Edge sync history")
-def batches(user: User = Depends(require_admin), db: Session = Depends(get_db)):
+def batches(user: User = Depends(require_admin), db: Session = DB):
     rows = db.scalars(select(EdgeSyncBatch).order_by(EdgeSyncBatch.created_at.desc()).limit(100)).all()
     return [{"id": b.id, "camera_id": b.camera_id, "received": b.received, "inserted": b.inserted,
              "duplicates": b.duplicates, "errors": b.errors, "offline_from": b.offline_from,
