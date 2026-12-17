@@ -1,0 +1,32 @@
+node_modules/
+dist/
+build/
+
+# env
+.env
+.env.local
+.env.*.local
+
+# database
+prisma/*.db
+prisma/*.db-journal
+prisma/*.db-wal
+prisma/*.db-shm
+prisma/migrations/dev.db*
+
+# uploads (keep the folder, ignore the contents)
+uploads/*
+!uploads/.gitkeep
+
+# logs
+logs/
+*.log
+npm-debug.log*
+yarn-error.log*
+
+# editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp

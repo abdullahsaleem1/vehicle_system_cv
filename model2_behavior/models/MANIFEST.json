@@ -2,7 +2,7 @@
   "schema_version": 1,
   "component": "model2_behavior",
   "requirement": "FR-20 (pending supervisor sign-off)",
-  "generated_utc": "2026-10-20T11:21:35Z",
+  "generated_utc": "2026-12-14T20:31:19Z",
   "policy": {
     "source": "official Ultralytics release assets only",
     "location": "models/ (local disk)",
@@ -12,14 +12,14 @@
   "weights": {
     "yolo11m.pt": {
       "filename": "yolo11m.pt",
-      "path": "E:\\projects\\vehicle_system_cv\\model2_behavior\\models\\yolo11m.pt",
+      "path": "C:\\Users\\AL-MAKKAH\\Desktop\\fyp_project_vehicle\\vehicle_system_cv\\model2_behavior\\models\\yolo11m.pt",
       "sha256": "d5ffc1a674953a08e11a8d21e022781b1b23a19b730afc309290bd9fb5305b95",
       "size_bytes": 40684120,
       "source_url": "https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11m.pt",
-      "verified_utc": "2026-10-20T11:21:35Z",
+      "verified_utc": "2026-12-14T20:31:19Z",
       "expected_size_bytes": 40684120,
       "expected_sha256": null,
-      "notes": "size matches official v8.3.0 asset; container CRC verified; SHA256 not published by official release; loaded offline from local path",
+      "notes": "size matches official asset; zip CRC verified; SHA256 not published by official release",
       "class_map": {
         "2": "car",
         "3": "motorcycle",
