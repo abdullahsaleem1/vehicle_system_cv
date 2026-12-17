@@ -40,6 +40,9 @@ def user_from_token(db: Session, token: str, expected_type: str = "access") -> t
         raise _unauthorized("Invalid token subject")
     if user is None or not user.is_active:
         raise _unauthorized("Account inactive")
+    # Password changed/reset, two-factor reset or account re-enabled since this token was issued
+    if user.tokens_valid_after is not None and int(payload.get("iat", 0)) < int(user.tokens_valid_after.timestamp()):
+        raise _unauthorized("Session ended. Please sign in again.")
     return user, payload
 
 

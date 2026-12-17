@@ -11,6 +11,7 @@ import uuid
 from datetime import date, datetime, timezone
 
 from sqlalchemy import (
+    text,
     BigInteger,
     Boolean,
     Date,
@@ -208,6 +209,17 @@ class User(Base):
     push_token: Mapped[str | None] = mapped_column(String(255))
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # Two-factor sign-in (TOTP). The secret is AES-GCM encrypted like other secrets at rest; it is kept
+    # (with totp_enabled false) between setup and the first correct code.
+    totp_secret_enc: Mapped[str | None] = mapped_column(Text)
+    totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    totp_last_step: Mapped[int | None] = mapped_column(BigInteger)   # refuses a code being used twice
+    recovery_codes: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
+    # Lockout after repeated wrong passwords or codes
+    failed_logins: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Tokens issued before this moment are refused: set on password change/reset, 2FA reset, deactivation
+    tokens_valid_after: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     zone: Mapped[Zone | None] = relationship()
 

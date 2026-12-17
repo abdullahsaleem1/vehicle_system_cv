@@ -68,6 +68,13 @@ async def _maintenance_loop() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    problems = settings.production_problems()
+    if settings.is_production and problems:
+        for p in problems:
+            log.critical("unsafe production setting: %s", p)
+        raise RuntimeError("Refusing to start in production with unsafe settings (see the log above)")
+    for p in problems:
+        log.warning("not production-ready: %s", p)
     hub.bind_loop(asyncio.get_running_loop())
     anyio.to_thread.current_default_thread_limiter().total_tokens = settings.worker_threads
     media_root()
@@ -105,6 +112,9 @@ app = FastAPI(
     ),
     openapi_tags=TAGS,
     lifespan=lifespan,
+    docs_url="/docs" if settings.docs_enabled else None,
+    redoc_url="/redoc" if settings.docs_enabled else None,
+    openapi_url="/openapi.json" if settings.docs_enabled else None,
 )
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_list, allow_credentials=False,
                    allow_methods=["*"], allow_headers=["*"])
@@ -127,9 +137,18 @@ async def guard(request: Request, call_next):
     if path.startswith("/api/"):
         metrics.observe(elapsed)
     response.headers["X-Response-Time-ms"] = f"{elapsed:.1f}"
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["X-Frame-Options"] = "DENY"
-    response.headers["Referrer-Policy"] = "no-referrer"
+    h = response.headers
+    h["X-Content-Type-Options"] = "nosniff"
+    h["X-Frame-Options"] = "DENY"
+    h["Referrer-Policy"] = "no-referrer"
+    h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    if path.startswith(("/api/", "/media/")):
+        # JSON and files are never rendered as pages: nothing may run or embed them
+        h["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
+    if path.startswith("/api/") and "cache-control" not in h:
+        h["Cache-Control"] = "no-store"      # personal data must not sit in shared or disk caches
+    if request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https":
+        h["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     return response
 
 
@@ -139,19 +158,22 @@ for r in (auth, users, zones, detections, alerts, watchlist, cases, citizen, rev
 
 @app.get("/", include_in_schema=False)
 def root():
+    if not settings.docs_enabled:
+        return {"service": "IVVSP API", "version": __version__}
     return {"service": "IVVSP API", "version": __version__, "docs": "/docs", "openapi": "/openapi.json"}
 
 
 @app.get("/media/{path:path}", tags=["Notifications"], summary="Protected media (snapshots, evidence, audio)")
-def media(path: str, request: Request, token: str | None = Query(None, description="Access token (for <img src>)"),
+def media(path: str, request: Request,
+          token: str | None = Query(None, description="The media_token from sign-in/refresh (for <img src>)"),
           db: Session = DB):
-    raw = token
-    if raw is None:
+    if token is not None:
+        user, _ = user_from_token(db, token, expected_type="media")
+    else:
         auth_header = request.headers.get("authorization", "")
-        raw = auth_header.split(" ", 1)[1] if " " in auth_header else None
-    if not raw:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not authenticated")
-    user, _ = user_from_token(db, raw)
+        if not auth_header.lower().startswith("bearer "):
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not authenticated")
+        user, _ = user_from_token(db, auth_header.split(" ", 1)[1])
     root = media_root().resolve()
     target = (root / path).resolve()
     if root not in target.parents or not target.is_file():

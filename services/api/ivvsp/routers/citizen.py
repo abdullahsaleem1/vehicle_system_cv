@@ -59,7 +59,7 @@ from .cases import evidence_out
 
 router = APIRouter(prefix="/api/v1/citizen", tags=["Citizen"])
 
-MEDIA_TYPES = {"image/jpeg", "image/png", "image/webp", "video/mp4"}
+MEDIA_TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic", "video/mp4", "video/quicktime"}   # iPhones: HEIC, .mov
 AUDIO_TYPES = {m for m in ALLOWED_UPLOADS if m.startswith("audio/")}
 DOC_TYPES = {"image/jpeg", "image/png", "application/pdf"}
 MAX_FILES = 5
@@ -326,8 +326,8 @@ def my_vehicles(user: User = Depends(require_citizen), db: Session = DB):
              summary="Register my vehicle for monitoring (with registration document)")
 async def add_vehicle(
     request: Request,
-    plate: str = Form(...), make: str = Form(..., max_length=50), model: str = Form(..., max_length=50),
-    color: str = Form(..., max_length=30), year: int = Form(..., ge=1950, le=2100),
+    plate: str = Form(...), make: str | None = Form(None, max_length=50), model: str | None = Form(None, max_length=50),
+    color: str | None = Form(None, max_length=30), year: int = Form(..., ge=1950, le=2100),
     notify_pref: str = Form("push"), document: UploadFile = File(...),
     user: User = Depends(require_citizen), db: Session = DB,
 ):
@@ -343,7 +343,12 @@ async def add_vehicle(
     # Ownership check against the (simulated) registry: auto-verify when the citizen's CNIC matches.
     reg = db.scalar(select(RegistryVehicle).where(RegistryVehicle.plate == p))
     verified = reg is not None and user.cnic_index is not None and reg.owner_cnic_index == user.cnic_index
-    v = CitizenVehicle(owner_id=user.id, plate=p, make=make, model=model, color=color, year=year,
+    # Make, model and colour are optional for the citizen: fill gaps from the registry record when there is one.
+    def pick(given: str | None, known: str | None) -> str:
+        return (given or "").strip() or (known or "") or "Not given"
+    v = CitizenVehicle(owner_id=user.id, plate=p, make=pick(make, reg.make if reg else None),
+                       model=pick(model, reg.model if reg else None), color=pick(color, reg.color if reg else None),
+                       year=year,
                        notify_pref=notify_pref if notify_pref in ("push", "sms", "both") else "push",
                        document_path=ev.file_path,
                        verification=VehicleVerification.VERIFIED if verified else VehicleVerification.PENDING)

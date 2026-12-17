@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import io
 
-from conftest import INGEST, jpeg_file, register_citizen
+from conftest import INGEST, PASSWORD, jpeg_file, register_citizen
 from test_operations import ingest
 
 
@@ -168,6 +168,15 @@ def test_unverified_vehicle_needs_admin(client, world, h_super):
     assert r.json()["verification"] == "verified"
 
 
+def test_vehicle_details_optional(client, world):
+    """The mobile app asks only for plate, year and a photo; gaps are filled from the registry or marked."""
+    h, _ = register_citizen(client)
+    r = client.post("/api/v1/citizen/vehicles", headers=h, data={"plate": "LEB2001", "year": "2018"},
+                    files={"document": jpeg_file()})
+    assert r.status_code == 201, r.text
+    assert r.json()["make"] == "Not given"
+
+
 # ------------------------------------------------------------------ FR-15 complaints
 def test_text_complaint_and_review(client, world, h_super, h_citizen):
     assert client.post("/api/v1/citizen/complaints", headers=h_citizen,
@@ -209,8 +218,13 @@ def test_citizen_media_access_is_restricted(client, world, h_super, h_citizen):
     assert client.get(url, headers=h_super).status_code == 200
     assert client.get(url, headers=h_citizen).status_code == 404
     assert client.get(url).status_code == 401
-    token = h_super["Authorization"].split()[1]
-    assert client.get(f"{url}?token={token}").status_code == 200
+    access = h_super["Authorization"].split()[1]
+    assert client.get(f"{url}?token={access}").status_code == 401      # API tokens are refused in URLs
+    media_token = client.post("/api/v1/auth/login", json={"email": "super@test.example.com",
+                                                          "password": PASSWORD}).json()["media_token"]
+    assert client.get(f"{url}?token={media_token}").status_code == 200
+    # and a media token cannot call the API
+    assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {media_token}"}).status_code == 401
     assert client.get("/media/../.env", headers=h_super).status_code in (404, 400)
 
 

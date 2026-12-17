@@ -42,8 +42,8 @@ from .models import (
 from .realtime import hub
 
 ALLOWED_UPLOADS = {
-    "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp",
-    "video/mp4": ".mp4", "audio/mpeg": ".mp3", "audio/mp4": ".m4a", "audio/x-m4a": ".m4a",
+    "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/heic": ".heic",
+    "video/mp4": ".mp4", "video/quicktime": ".mov", "audio/mpeg": ".mp3", "audio/mp4": ".m4a", "audio/x-m4a": ".m4a",
     "audio/aac": ".aac", "audio/wav": ".wav", "audio/x-wav": ".wav", "audio/webm": ".webm",
     "audio/ogg": ".ogg", "audio/3gpp": ".3gp", "application/pdf": ".pdf",
 }

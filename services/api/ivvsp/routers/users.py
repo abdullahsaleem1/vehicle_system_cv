@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import or_, select
@@ -82,6 +83,9 @@ def update_user(user_id: uuid.UUID, body: UserUpdate, request: Request, actor: U
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Zone not found")
     for k, v in changes.items():
         setattr(u, k, v)
+    if changes.get("is_active") is False or ("role" in changes) or ("zone_id" in changes):
+        # sign the account out everywhere: a disabled account, or tokens carrying the old role/zone
+        u.tokens_valid_after = datetime.now(timezone.utc)
     audit.record(db, "user.updated", actor=actor, resource_type="user", resource_id=u.id, details=changes,
                  request=request)
     db.commit()
@@ -97,7 +101,43 @@ def reset_password(user_id: uuid.UUID, body: AdminPasswordReset, request: Reques
     if u.role == Role.CITIZEN:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Citizens reset their own password in the app")
     u.password_hash = hash_password(body.password)
+    u.tokens_valid_after = datetime.now(timezone.utc)
+    u.failed_logins = 0
+    u.locked_until = None
     # the password itself is never written to the audit trail
     audit.record(db, "user.password_reset", actor=actor, resource_type="user", resource_id=u.id, request=request)
     db.commit()
     return {"detail": "Password updated"}
+
+
+def _staff(db: Session, user_id: uuid.UUID) -> User:
+    u = db.get(User, user_id)
+    if u is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
+    if u.role == Role.CITIZEN:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Only staff accounts")
+    return u
+
+
+@router.post("/{user_id}/reset-mfa", response_model=UserOut,
+             summary="Remove a staff member's authenticator app (lost phone); they set it up again at next sign-in")
+def reset_mfa(user_id: uuid.UUID, request: Request, actor: User = Depends(require_super), db: Session = DB):
+    u = _staff(db, user_id)
+    u.totp_enabled = False
+    u.totp_secret_enc = None
+    u.totp_last_step = None
+    u.recovery_codes = []
+    u.tokens_valid_after = datetime.now(timezone.utc)
+    audit.record(db, "user.mfa_reset", actor=actor, resource_type="user", resource_id=u.id, request=request)
+    db.commit()
+    return user_out(u)
+
+
+@router.post("/{user_id}/unlock", response_model=UserOut, summary="Lift a lockout caused by failed sign-ins")
+def unlock(user_id: uuid.UUID, request: Request, actor: User = Depends(require_super), db: Session = DB):
+    u = _staff(db, user_id)
+    u.locked_until = None
+    u.failed_logins = 0
+    audit.record(db, "user.unlocked", actor=actor, resource_type="user", resource_id=u.id, request=request)
+    db.commit()
+    return user_out(u)

@@ -35,6 +35,10 @@ os.environ["IVVSP_RATE_LIMIT_PER_MINUTE"] = "100000"
 os.environ["IVVSP_INGEST_TOKEN"] = "test-ingest-token"
 os.environ["IVVSP_MEDIA_DIR"] = str(API_DIR / "media_test")
 os.environ["IVVSP_OTP_DEV_MODE"] = "true"
+os.environ["IVVSP_MFA_REQUIRED_ROLES"] = ""
+os.environ["IVVSP_CITIZEN_LOGIN_CODE"] = "false"       # citizen sign-in codes: test_security.py          # two-factor is tested on its own in test_security.py
+os.environ["IVVSP_SMTP_HOST"] = ""                   # never send real email from tests
+os.environ["IVVSP_ENVIRONMENT"] = "test"
 os.environ["IVVSP_BACKUP_INTERVAL_HOURS"] = "0"     # no background backups during tests
 
 from fastapi.testclient import TestClient  # noqa: E402

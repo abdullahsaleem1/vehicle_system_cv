@@ -31,8 +31,28 @@ class Settings(BaseSettings):
     refresh_token_days: int = 7
     bcrypt_rounds: int = 12
     otp_ttl_minutes: int = 10
-    # Dev mode: the OTP is returned in the API response / logged instead of sent by SMS.
+    # Dev mode: verification codes are also returned in the API response and logged. Never in production.
     otp_dev_mode: bool = True
+    # Two-factor sign-in (authenticator app). Roles listed here must set it up at their next sign-in;
+    # other staff may turn it on themselves. Citizens use email verification instead.
+    mfa_required_roles: str = "super_admin,zone_admin"
+    mfa_token_minutes: int = 5
+    # Citizens confirm every sign-in with a 6-digit code emailed to them (the mobile app's two-step sign-in).
+    # Unverified citizens always get a code: entering it verifies the account.
+    citizen_login_code: bool = True
+    # Account lockout: this many wrong passwords or codes in a row locks the account for a while.
+    login_max_failures: int = 5
+    login_lockout_minutes: int = 15
+
+    # --- Email (verification and password-reset codes); see mailer.py for a free Gmail setup ---
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    smtp_starttls: bool = True
+    smtp_ssl: bool = False          # true for port 465
+    smtp_timeout: float = 15
 
     # --- PII encryption at rest (NFR-24): base64 of 32 random bytes (AES-256) ---
     pii_key: str = ""
@@ -64,9 +84,41 @@ class Settings(BaseSettings):
     clone_max_speed_kmh: float = 120.0
     clone_window_minutes: int = 60
 
+    # Interactive API docs (/docs, /redoc, /openapi.json). Default: on except in production.
+    api_docs: bool | None = None
+
     @property
     def cors_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment.lower() in ("production", "prod")
+
+    @property
+    def docs_enabled(self) -> bool:
+        return self.api_docs if self.api_docs is not None else not self.is_production
+
+    @property
+    def mfa_roles(self) -> set[str]:
+        return {r.strip() for r in self.mfa_required_roles.split(",") if r.strip()}
+
+    def production_problems(self) -> list[str]:
+        """Settings that are unsafe for a real deployment. Production refuses to start while any remain."""
+        problems = []
+        if self.jwt_secret.startswith("change-me") or len(self.jwt_secret) < 32:
+            problems.append("IVVSP_JWT_SECRET must be a random value of at least 32 characters")
+        if self.ingest_token.startswith("change-me") or len(self.ingest_token) < 24:
+            problems.append("IVVSP_INGEST_TOKEN must be a random value of at least 24 characters")
+        if not self.pii_key:
+            problems.append("IVVSP_PII_KEY is not set")
+        if self.otp_dev_mode:
+            problems.append("IVVSP_OTP_DEV_MODE must be false (codes would be returned by the API)")
+        if not self.smtp_host:
+            problems.append("IVVSP_SMTP_HOST is not set (citizens could not receive verification codes)")
+        if "*" in self.cors_list or not self.cors_list:
+            problems.append("IVVSP_CORS_ORIGINS must list the dashboard's address, not *")
+        return problems
 
 
 @lru_cache

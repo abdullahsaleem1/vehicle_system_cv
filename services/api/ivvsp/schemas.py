@@ -56,8 +56,9 @@ class CitizenRegister(BaseModel):
 
 class RegisterResponse(BaseModel):
     user_id: uuid.UUID
-    otp_sent_to: str
-    dev_otp: str | None = Field(None, description="Only present in development mode (no SMS gateway)")
+    otp_sent_to: str = Field(description="Masked address the code was sent to, e.g. a***@gmail.com")
+    channel: str = Field("email", description="How the code was delivered")
+    dev_otp: str | None = Field(None, description="Only present in development mode")
 
 
 class OtpVerify(BaseModel):
@@ -89,15 +90,101 @@ class TokenPair(BaseModel):
     access_expires_at: datetime
     refresh_expires_at: datetime
     user: UserOut
+    media_token: str | None = Field(None, description="Put in /media/...?token= for images and audio; opens media only")
+
+
+def _strong(v: str) -> str:
+    if not any(c.isdigit() for c in v) or not any(c.isalpha() for c in v):
+        raise ValueError("Password must contain letters and digits")
+    return v
 
 
 class ChangePassword(BaseModel):
     current_password: str
     new_password: str = Field(min_length=8, max_length=128)
 
+    @field_validator("new_password")
+    @classmethod
+    def _strong_password(cls, v: str) -> str:
+        return _strong(v)
+
 
 class AdminPasswordReset(BaseModel):
     password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("password")
+    @classmethod
+    def _strong_password(cls, v: str) -> str:
+        return _strong(v)
+
+
+class PasswordChanged(BaseModel):
+    detail: str
+    session: TokenPair | None = Field(None, description="Fresh tokens for this device; other devices are signed out")
+
+
+class ForgotPassword(BaseModel):
+    email: EmailStr
+
+
+class ForgotPasswordOut(BaseModel):
+    detail: str
+    dev_otp: str | None = Field(None, description="Only present in development mode")
+
+
+class ResetPasswordWithCode(BaseModel):
+    email: EmailStr
+    code: str = Field(pattern=r"^\d{6}$")
+    new_password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("new_password")
+    @classmethod
+    def _strong_password(cls, v: str) -> str:
+        return _strong(v)
+
+
+# ------------------------------------------------------------------ two-factor sign-in (staff)
+class MfaChallenge(BaseModel):
+    """Returned by /auth/login instead of tokens when a second step is needed."""
+    mfa_required: bool = True
+    mfa_setup: bool = Field(description="True: the account must first add an authenticator app (/auth/mfa/setup)")
+    mfa_token: str = Field(description="Short-lived token for /auth/mfa/setup, /auth/mfa/enable or /auth/mfa/verify")
+    expires_at: datetime
+    name: str
+    method: str = Field("totp", description="totp: authenticator app (staff); email: a code was emailed (citizens)")
+    sent_to: str | None = Field(None, description="Masked email the code went to (method email)")
+    dev_otp: str | None = Field(None, description="Only present in development mode (method email)")
+
+
+class MfaResendOut(BaseModel):
+    sent_to: str
+    dev_otp: str | None = Field(None, description="Only present in development mode")
+
+
+class MfaTokenIn(BaseModel):
+    mfa_token: str | None = Field(None, description="From /auth/login; omit when signed in (Authorization header)")
+
+
+class MfaSetupOut(BaseModel):
+    secret: str = Field(description="For typing into the app by hand")
+    otpauth_uri: str = Field(description="Show as a QR code")
+    account: str
+    issuer: str
+
+
+class MfaCodeIn(BaseModel):
+    mfa_token: str | None = None
+    code: str = Field(min_length=6, max_length=12, description="6-digit app code, or a recovery code (XXXXX-XXXXX)")
+
+
+class MfaEnabledOut(BaseModel):
+    recovery_codes: list[str] = Field(description="Shown once. Each works one time if the phone is lost")
+    session: TokenPair | None = Field(None, description="Present when this finished a sign-in")
+
+
+class MfaDisableIn(BaseModel):
+    password: str
+    code: str = Field(min_length=6, max_length=12)
 
 
 class PushTokenIn(BaseModel):
@@ -117,6 +204,9 @@ class UserOut(ORM):
     cnic: str | None = None
     created_at: datetime
     last_login_at: datetime | None = None
+    mfa_enabled: bool = False
+    mfa_required: bool = False
+    locked_until: datetime | None = None
 
 
 class AdminCreate(BaseModel):
@@ -125,6 +215,11 @@ class AdminCreate(BaseModel):
     password: str = Field(min_length=8, max_length=128)
     role: Role
     phone: str | None = Field(None, pattern=PHONE_PATTERN)
+
+    @field_validator("password")
+    @classmethod
+    def _strong_password(cls, v: str) -> str:
+        return _strong(v)
     zone_id: uuid.UUID | None = None
 
 

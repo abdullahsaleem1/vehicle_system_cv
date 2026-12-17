@@ -31,10 +31,15 @@ def test_register_otp_flow_and_login(client, world):
     r = client.post("/api/v1/auth/register", json=body)
     assert r.status_code == 201
     data = r.json()
-    assert data["otp_sent_to"].startswith("0300") and "*" in data["otp_sent_to"]
-    # Unverified citizens cannot log in yet
+    assert data["otp_sent_to"].endswith("@test.example.com") and "*" in data["otp_sent_to"]
+    assert data["channel"] == "email"
+    # Unverified citizens get an emailed code instead of tokens
     r = client.post("/api/v1/auth/login", json={"email": "ali@test.example.com", "password": "Secret123"})
-    assert r.status_code == 403
+    assert r.status_code == 200 and r.json()["method"] == "email" and "access_token" not in r.json()
+    # that sent a new code, which replaces the one from registration
+    stale, data["dev_otp"] = data["dev_otp"], r.json()["dev_otp"]
+    if stale != data["dev_otp"]:
+        assert client.post("/api/v1/auth/verify-otp", json={"user_id": data["user_id"], "code": stale}).status_code == 400
     # Wrong OTP is rejected
     wrong = "000000" if data["dev_otp"] != "000000" else "111111"
     assert client.post("/api/v1/auth/verify-otp", json={"user_id": data["user_id"], "code": wrong}).status_code == 400

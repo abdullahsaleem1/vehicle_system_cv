@@ -71,3 +71,18 @@ def hash_otp(code: str) -> str:
 
 def constant_time_equals(a: str, b: str) -> bool:
     return hmac.compare_digest(a, b)
+
+
+def create_mfa_token(user_id: uuid.UUID, role: str, stage: str) -> tuple[str, datetime]:
+    """Short-lived token proving the password step passed; only accepted by the /auth/mfa endpoints.
+    stage is "setup" (must add an authenticator app first) or "verify" (enter the app's code)."""
+    token, _, exp = _encode(str(user_id), role, "mfa", timedelta(minutes=get_settings().mfa_token_minutes),
+                            {"stage": stage})
+    return token, exp
+
+
+def create_media_token(user_id: uuid.UUID, role: str) -> str:
+    """Token for <img src="/media/...?token=">: it opens media files only, so a URL copied from a
+    log or browser history cannot call the API. Same lifetime as the access token it accompanies."""
+    token, _, _ = _encode(str(user_id), role, "media", timedelta(minutes=get_settings().access_token_minutes))
+    return token
