@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { HelperText, Menu, Text, TextInput } from 'react-native-paper';
 import { palette, radius, spacing } from '../../constants/colors';
 
@@ -76,13 +77,12 @@ export default function SelectField({
               outlineStyle={styles.outline}
               style={styles.input}
               contentStyle={styles.inputContent}
-              right={
-                <TextInput.Icon
-                  icon="chevron-down"
-                  color={disabled ? palette.slate300 : palette.slate500}
-                />
-              }
             />
+            {/* A plain icon, not TextInput.Icon: that renders a button, and a button inside this Pressable
+                (itself a button) is invalid on the web build. */}
+            <View pointerEvents="none" style={styles.chevron}>
+              <MaterialCommunityIcons name="chevron-down" size={24} color={disabled ? palette.slate300 : palette.slate500} />
+            </View>
           </Pressable>
         }
       >
@@ -140,7 +140,8 @@ const styles = StyleSheet.create({
   },
   required: { color: palette.red600 },
   input: { backgroundColor: palette.white, fontSize: 15 },
-  inputContent: { fontSize: 15, paddingHorizontal: spacing.md },
+  chevron: { position: 'absolute', right: 12, top: 0, bottom: 0, justifyContent: 'center' },
+  inputContent: { fontSize: 15, paddingHorizontal: spacing.md, paddingRight: 44 },
   outline: { borderRadius: radius.md },
   helper: { marginTop: spacing.xs, marginLeft: spacing.xs },
 });

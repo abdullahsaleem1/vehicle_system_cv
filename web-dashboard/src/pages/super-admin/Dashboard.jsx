@@ -15,7 +15,7 @@ const Meter = ({ label, value, unit = '%', warn = 75 }) => (
   <div>
     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 4 }}>
       <span style={{ color: 'var(--text-2)' }}>{label}</span>
-      <b className="num" style={{ color: value > warn ? 'var(--warning)' : 'var(--text)' }}>{value}{unit}</b>
+      <b className="num" style={{ color: value > warn ? 'var(--warning)' : 'var(--text)' }}>{value == null ? '–' : `${value}${unit}`}</b>
     </div>
     <Progress percent={unit === '%' ? value : Math.min(100, value / 5)} showInfo={false} size="small" strokeColor={value > warn ? COLORS.dotWarning : COLORS.primary} />
   </div>
@@ -57,7 +57,7 @@ const SuperAdminDashboard = () => {
         <Col xs={24} xl={15}><AlertsOverview alerts={alerts} onViewAll={() => nav('alerts')} /></Col>
         <Col xs={24} xl={9}>
           <Card>
-            <CardHead icon={<HeartOutlined />} title="System Health" sub={`Refreshes every ${HEALTH_REFRESH_SEC}s · updated ${Math.max(0, Math.round((now - health.at) / 1000))}s ago`} />
+            <CardHead icon={<HeartOutlined />} title="System Health" sub={`Refreshes every ${HEALTH_REFRESH_SEC}s · ${health.at ? `updated ${Math.max(0, Math.round((now - health.at) / 1000))}s ago` : 'loading…'}`} />
             <div style={{ display: 'grid', gap: 14 }}>
               <Meter label="Server CPU" value={health.cpu} />
               <Meter label="Memory" value={health.mem} />
