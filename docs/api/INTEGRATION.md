@@ -36,7 +36,7 @@ Demo accounts are created by the seed script. Their passwords are in `services/a
 
 ## 2. Authentication
 
-All endpoints except register, verify-otp, resend-otp, login, refresh and ping need the header
+All endpoints except register, verify-otp, resend-otp, login, the `mfa/*` sign-in steps, forgot-password, reset-password, refresh and ping need the header
 
 ```
 Authorization: Bearer <access_token>
@@ -54,12 +54,32 @@ Response (`TokenPair`):
   "access_expires_at": "2026-12-16T10:00:00Z", "refresh_expires_at": "2026-12-23T09:00:00Z",
   "user": {"id": "uuid", "name": "Demo Citizen", "email": "...", "role": "citizen",
            "zone_id": null, "is_active": true, "is_verified": true,
-           "phone": "0311*****11", "cnic": "35202-*****11-1"}
+           "phone": "0311*****11", "cnic": "35202-*****11-1",
+           "mfa_enabled": false, "mfa_required": false, "locked_until": null},
+  "media_token": "eyJ..."
 }
 ```
+- **Images and audio:** put `media_token` (not the access token) in `/media/...?token=<media_token>`. It opens media files only; an access token in a URL is refused (401). A refresh returns a new `media_token`. Alternatively send the normal `Authorization` header (for example Expo Image `source={{ uri, headers }}`).
 - The access token lasts **60 minutes** and the refresh token **7 days**.
 - Route by `user.role`. The dashboard should refuse `citizen`, and the mobile app should accept only `citizen`.
 - The phone and CNIC are always masked in responses.
+- **Lockout:** 5 wrong passwords (or two-factor codes) in a row lock the account for 15 minutes. The answer is **429** with `Retry-After` (seconds) and a message to show as-is; even the right password waits. A super admin can unlock staff (`POST /users/{id}/unlock`).
+- **Citizens confirm every sign-in with an emailed code.** For a citizen, `POST /auth/login` answers **200** with an `MfaChallenge` whose `method` is `"email"`:
+  ```json
+  {"mfa_required": true, "mfa_setup": false, "mfa_token": "eyJ...", "expires_at": "...", "name": "...",
+   "method": "email", "sent_to": "a***@example.com", "dev_otp": "123456"}
+  ```
+  Show a code screen ("sent to `sent_to`"), then `POST /auth/mfa/verify` with `{"mfa_token", "code"}`; it returns a `TokenPair`. `POST /auth/mfa/resend` with `{"mfa_token"}` emails a new code (at most one every 30 seconds) and returns `{"sent_to", "dev_otp"}`; the earlier code stops working. **503** means the email could not be sent. An unverified citizen gets the same challenge, and entering the code also verifies the account. Setting: `IVVSP_CITIZEN_LOGIN_CODE` (default on).
+
+### Two-factor sign-in (staff, dashboard only)
+Super admins and zone admins must use an authenticator app; officers may turn it on. For these accounts `POST /auth/login` answers **200** with an `MfaChallenge` instead of tokens:
+```json
+{"mfa_required": true, "mfa_setup": false, "mfa_token": "eyJ...", "expires_at": "...", "name": "..."}
+```
+- `mfa_setup: false`: `POST /auth/mfa/verify` with `{"mfa_token", "code"}`; `code` is the app's 6 digits or a recovery code `XXXXX-XXXXX`. Returns a `TokenPair`.
+- `mfa_setup: true` (first sign-in): `POST /auth/mfa/setup` with `{"mfa_token"}` returns `{"secret", "otpauth_uri"}` (show the URI as a QR code), then `POST /auth/mfa/enable` with `{"mfa_token", "code"}` returns `{"recovery_codes": [8 codes, shown once], "session": TokenPair}`.
+- The `mfa_token` lasts 5 minutes and works once. A code cannot be used twice.
+- Signed in: `/auth/mfa/setup` + `/auth/mfa/enable` with the bearer header (no `mfa_token`) turn it on; `POST /auth/mfa/recovery-codes` `{"code"}` replaces the codes; `POST /auth/mfa/disable` `{"password", "code"}` turns it off where the role allows. A super admin clears a lost phone with `POST /users/{id}/reset-mfa`.
 
 ### Refresh
 When any call returns **401**, call `POST /api/v1/auth/refresh` with `{"refresh_token": "..."}`. Store the new pair and retry once. Each refresh token works only once (rotation). If refresh also returns 401, send the user back to login.
@@ -75,15 +95,19 @@ POST /api/v1/auth/register
 ```
 - `consent` must be `true` (privacy notice, FR-01).
 - CNIC format is `#####-#######-#`; the phone is `03XXXXXXXXX`.
-- Response is **201**: `{"user_id": "...", "otp_sent_to": "0300*****67", "dev_otp": "123456"}`.
-  - **`dev_otp` is only present in development mode** (no SMS gateway). Show it in a debug banner or auto-fill it during the demo.
+- The 6-digit code is **emailed** to the address given (it expires in 10 minutes).
+- Response is **201**: `{"user_id": "...", "otp_sent_to": "a***@example.com", "channel": "email", "dev_otp": "123456"}`.
+  - **`dev_otp` is only present in development mode.** Show it in a debug banner during development; production never returns it.
+  - **503** means the email could not be sent; nothing was created, so the user can simply try again.
 - Then call `POST /api/v1/auth/verify-otp` with `{"user_id": "...", "code": "123456"}`. It returns a `TokenPair`, so the user is logged in.
 - `POST /api/v1/auth/resend-otp` with `{"user_id": "..."}`.
 - **409** means the email, phone or CNIC is already registered.
 
 Other auth endpoints:
 - `GET /auth/me`
-- `POST /auth/change-password` with `{"current_password", "new_password"}`
+- `POST /auth/change-password` with `{"current_password", "new_password"}` returns `{"detail", "session": TokenPair}`: replace the stored tokens with `session`, because every earlier token (on every device) stops working.
+- Forgot password: `POST /auth/forgot-password` `{"email"}` always answers the same message (it does not reveal whether the account exists) and emails a code; then `POST /auth/reset-password` `{"email", "code", "new_password"}`. All existing sessions end.
+- Passwords: at least 8 characters with letters and digits (registration, change, reset, staff accounts).
 - `PUT /auth/push-token` with `{"push_token": "ExponentPushToken[...]"}`
 
 ---
@@ -158,7 +182,7 @@ Every one of these needs a citizen token. Admin tokens get 403.
 | Voice to text (FR-15) | `POST /citizen/transcribe` (multipart `audio`: m4a/mp3/wav/webm) returns `{text, language, duration_s, suggested_category}`. Runs locally on the server's CPU and takes about 5–10 s for a short clip (the first call after a server start adds about 10 s to load the model), so show a spinner and use a 60 s timeout. A 503 means speech recognition isn't installed on that server; if so, submit the audio with the complaint anyway. |
 | Complaint (FR-15) | `POST /citizen/complaints` (multipart): `category` (reckless_driving, illegal_parking, signal_violation, road_hazard, other), `description?`, `audio?`, `plate?`, `lat`/`lng` or `address`, `files?`. Needs a description or audio. |
 | My complaints | `GET /citizen/complaints` |
-| My vehicles (FR-14) | `GET /citizen/vehicles`; `POST /citizen/vehicles` (multipart: `plate, make, model, color, year, notify_pref?` (push, sms, both), `document` file); `PATCH /citizen/vehicles/{id}` (JSON: `monitoring_enabled`, `notify_pref`); `DELETE`. If the registry owner's CNIC matches the citizen's, `verification` is `verified` straight away; otherwise it is `pending` until an admin approves it. |
+| My vehicles (FR-14) | `GET /citizen/vehicles`; `POST /citizen/vehicles` (multipart: `plate, year, document` file, and optionally `make, model, color, notify_pref` (push, sms, both); missing make, model or colour are taken from the registry record, or stored as "Not given"); `PATCH /citizen/vehicles/{id}` (JSON: `monitoring_enabled`, `notify_pref`); `DELETE`. If the registry owner's CNIC matches the citizen's, `verification` is `verified` straight away; otherwise it is `pending` until an admin approves it. |
 | Where was my car seen | `GET /citizen/vehicles/{id}/sightings` returns `[{detected_at, zone_name, camera_name}]`. Verified vehicles only. |
 | Safety info (FR-11) | `GET /citizen/advisories`; `GET /citizen/safety-summary` returns `[{zone_id, zone_name, incidents_last_7_days, level: low\|moderate\|high}]`; `GET /citizen/zones` |
 | Notifications | `GET /notifications`; `GET /notifications/unread-count` returns `{"unread": n}`; `POST /notifications/{id}/read`; `POST /notifications/read-all` |
