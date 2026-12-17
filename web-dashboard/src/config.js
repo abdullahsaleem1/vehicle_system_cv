@@ -37,6 +37,9 @@ export const ENDPOINTS = {
   auth: {
     login: '/auth/login', refresh: '/auth/refresh', logout: '/auth/logout', me: '/auth/me',
     verifyOtp: '/auth/verify-otp', resendOtp: '/auth/resend-otp',
+    mfaSetup: '/auth/mfa/setup', mfaEnable: '/auth/mfa/enable', mfaVerify: '/auth/mfa/verify',
+    mfaDisable: '/auth/mfa/disable', mfaRecovery: '/auth/mfa/recovery-codes', changePassword: '/auth/change-password',
+    forgotPassword: '/auth/forgot-password', resetPassword: '/auth/reset-password',
   },
   zones: '/zones', zone: '/zones/:id',
   cameras: '/cameras', camera: '/cameras/:id', cameraCheck: '/cameras/:id/check', cameraCheckUrl: '/cameras/check-url',
@@ -47,7 +50,7 @@ export const ENDPOINTS = {
   reports: '/review/reports', reportReview: '/review/reports/:id',
   complaints: '/review/complaints', complaintReview: '/review/complaints/:id',
   watchlist: '/watchlist', watchItem: '/watchlist/:id',
-  users: '/users', officers: '/users/officers', user: '/users/:id', userPassword: '/users/:id/reset-password',
+  users: '/users', officers: '/users/officers', user: '/users/:id', userPassword: '/users/:id/reset-password', userResetMfa: '/users/:id/reset-mfa', userUnlock: '/users/:id/unlock',
   privacy: '/settings/privacy', purgePreview: '/settings/privacy/purge/preview', purge: '/settings/privacy/purge',
   consents: '/consents',
   auditLogs: '/audit-logs', auditExport: '/audit-logs/export', auditVerify: '/audit-logs/verify',

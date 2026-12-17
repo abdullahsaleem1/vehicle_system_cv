@@ -74,14 +74,51 @@ const demoAuth = {
 };
 
 // ------------------------------------------------------------------ backend implementation (IVVSP API)
-// POST /auth/login returns { access_token, refresh_token, access_expires_at, user } for staff accounts.
-// Staff have no OTP step (the API's OTP is for citizen registration). Citizens cannot use the dashboard.
+// POST /auth/login returns tokens, or for staff with two-factor an MfaChallenge { mfa_required, mfa_setup, mfa_token }.
+// mfa_setup: the account must add an authenticator app first (/auth/mfa/setup + /auth/mfa/enable), otherwise the
+// app's 6-digit code (or a recovery code) goes to /auth/mfa/verify. The challenge token lives only in this module.
+let challenge = null;   // { token, setup, name }
+const signedIn = (body) => ({ user: normalizeUser(toDashUser(body.user)), session: sessionFromTokens(body) });
+const needChallenge = () => {
+  if (!challenge) throw new ApiError('Your sign-in session expired. Please start again.', { code: 'EXPIRED' });
+  return challenge.token;
+};
+const expiredToRestart = (err) => {
+  if (err?.status === 401) { challenge = null; return new ApiError('This sign-in step timed out. Please sign in again.', { code: 'EXPIRED' }); }
+  return err;
+};
+
 const realAuth = {
   login: async ({ email, password }) => {
     const body = await http.post(ENDPOINTS.auth.login, { email, password });
-    return { user: normalizeUser(toDashUser(body.user)), session: sessionFromTokens(body) };
+    if (body.mfa_required) {
+      challenge = { token: body.mfa_token, setup: !!body.mfa_setup, name: body.name };
+      return { otpRequired: !body.mfa_setup, mfaSetup: !!body.mfa_setup, name: body.name };
+    }
+    challenge = null;
+    return signedIn(body);
   },
-  verifyOtp: async () => { throw new ApiError('Your sign-in session expired. Please start again.', { code: 'EXPIRED' }); },
+  // First sign-in of an account that needs two-factor: the secret and otpauth link for the QR code
+  mfaSetup: async () => {
+    try {
+      const r = await http.post(ENDPOINTS.auth.mfaSetup, { mfa_token: needChallenge() });
+      return { secret: r.secret, uri: r.otpauth_uri, account: r.account };
+    } catch (err) { throw expiredToRestart(err); }
+  },
+  mfaEnable: async ({ code }) => {
+    try {
+      const r = await http.post(ENDPOINTS.auth.mfaEnable, { mfa_token: needChallenge(), code });
+      challenge = null;
+      return { recoveryCodes: r.recovery_codes, ...signedIn(r.session) };
+    } catch (err) { throw expiredToRestart(err); }
+  },
+  verifyOtp: async ({ otp }) => {
+    try {
+      const body = await http.post(ENDPOINTS.auth.mfaVerify, { mfa_token: needChallenge(), code: otp });
+      challenge = null;
+      return signedIn(body);
+    } catch (err) { throw expiredToRestart(err); }
+  },
   resendOtp: async () => {},
   logout: async () => {
     const { refreshToken } = useAuthStore.getState();
@@ -121,3 +158,23 @@ setSessionExpiredHandler(() => {
   signOutNow({ callServer: false });
   if (!window.location.pathname.startsWith('/login')) window.location.assign('/login?expired=1');
 });
+
+// ------------------------------------------------------------------ own account security (API mode)
+export const accountService = {
+  forgotPassword: (email) => http.post(ENDPOINTS.auth.forgotPassword, { email }),
+  resetPassword: ({ email, code, password }) => http.post(ENDPOINTS.auth.resetPassword, { email, code, new_password: password }),
+  // other devices are signed out; this tab continues with the fresh tokens the API returns
+  changePassword: async ({ current, next }) => {
+    const r = await http.post(ENDPOINTS.auth.changePassword, { current_password: current, new_password: next });
+    if (r.session) useAuthStore.getState().setTokens(sessionFromTokens(r.session));
+    return r;
+  },
+  startMfa: async () => {
+    const r = await http.post(ENDPOINTS.auth.mfaSetup, {});
+    return { secret: r.secret, uri: r.otpauth_uri, account: r.account };
+  },
+  enableMfa: async (code) => (await http.post(ENDPOINTS.auth.mfaEnable, { code })).recovery_codes,
+  disableMfa: ({ password, code }) => http.post(ENDPOINTS.auth.mfaDisable, { password, code }),
+  newRecoveryCodes: async (code) => (await http.post(ENDPOINTS.auth.mfaRecovery, { code })).recovery_codes,
+  me: () => http.get(ENDPOINTS.auth.me),
+};

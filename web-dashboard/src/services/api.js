@@ -50,9 +50,10 @@ export const normalizeError = (err) => {
   // IVVSP API errors: {"detail": "text"} or, for validation, {"detail": [{"loc": [...], "msg": "..."}]}
   const detailMsg = typeof detail === 'string' ? detail
     : Array.isArray(detail) && detail[0]?.msg ? `${detail[0].loc?.slice(-1)[0] ? `${detail[0].loc.slice(-1)[0]}: ` : ''}${detail[0].msg}` : null;
+  const retryAfter = status === 429 ? Number(err.response.headers?.['retry-after']) || undefined : undefined;
   return new ApiError(message || detailMsg || (typeof error === 'string' ? error : null) || fallback, {
-    code: code || (status === 401 ? 'UNAUTHENTICATED' : status === 403 ? 'FORBIDDEN' : `HTTP_${status}`),
-    status, details: rest,
+    code: code || (status === 401 ? 'UNAUTHENTICATED' : status === 403 ? 'FORBIDDEN' : status === 429 ? 'LOCKED' : `HTTP_${status}`),
+    status, details: retryAfter ? { ...rest, retryAfter } : rest,
   });
 };
 

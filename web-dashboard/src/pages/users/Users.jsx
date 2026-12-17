@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Table, Button, Modal, Form, Input, Select, Space, Popconfirm, Tooltip } from 'antd';
-import { PlusOutlined, EditOutlined, KeyOutlined, StopOutlined, CheckCircleOutlined, SearchOutlined } from '@ant-design/icons';
+import { PlusOutlined, EditOutlined, KeyOutlined, StopOutlined, CheckCircleOutlined, SearchOutlined, SafetyCertificateOutlined, UnlockOutlined } from '@ant-design/icons';
 import { Card, PageTop, Pill, StatusStrip } from '../../components/ui/Card';
 import useDataStore from '../../store/dataStore';
 import useAuthStore from '../../store/authStore';
 import { useLookups, useAction } from '../../hooks/useData';
 import { userService } from '../../services/dataService';
 import { ROLE_LABEL } from '../../data/constants';
-import { fmtDate } from '../../utils/format';
+import { fmtDate, fmtTime } from '../../utils/format';
+import { USE_MOCK_DATA } from '../../config';
 
 const ROLE_TONE = { super_admin: 'purple', zone_admin: 'primary', officer: 'success' };
 
@@ -44,13 +45,25 @@ const Users = () => {
     { title: 'User', dataIndex: 'name', render: (v, u) => <div><b style={{ color: 'var(--text)' }}>{v}</b>{u.id === me.id && <span className="card-sub"> (you)</span>}<div className="card-sub" style={{ fontSize: 11.5 }}>{u.email}</div></div> },
     { title: 'Role', dataIndex: 'role', width: 130, render: (v) => <Pill tone={ROLE_TONE[v]}>{ROLE_LABEL[v]}</Pill> },
     { title: 'Zone', dataIndex: 'zoneId', width: 100, render: (v) => (v ? zoneName(v) : <span className="card-sub">All zones</span>) },
-    { title: 'Phone (OTP)', dataIndex: 'phone', width: 130 },
+    { title: 'Phone', dataIndex: 'phone', width: 130 },
+    ...(USE_MOCK_DATA ? [] : [{ title: 'Sign-in', width: 150, render: (_, u) => (
+      u.lockedUntil && u.lockedUntil > Date.now() ? <Pill tone="danger" dot>Locked until {fmtTime(u.lockedUntil).slice(0, 5)}</Pill>
+        : u.mfaEnabled ? <Pill tone="success">Two-factor on</Pill>
+          : u.mfaRequired ? <Tooltip title="Sets up an authenticator app at the next sign-in"><Pill tone="warning">Two-factor pending</Pill></Tooltip>
+            : <span className="card-sub">Password only</span>) }]),
     { title: 'Created', dataIndex: 'createdAt', width: 110, render: (v) => <span className="card-sub">{fmtDate(v)}</span> },
     { title: 'Status', dataIndex: 'active', width: 100, render: (v) => <Pill tone={v ? 'success' : 'danger'} dot>{v ? 'Active' : 'Deactivated'}</Pill> },
-    { title: '', width: 150, render: (_, u) => (
+    { title: '', width: 190, render: (_, u) => (
       <Space size={4}>
         <Tooltip title="Edit"><Button size="small" icon={<EditOutlined />} onClick={() => open(u)} aria-label={`Edit ${u.name}`} /></Tooltip>
         <Tooltip title="Reset password"><Button size="small" icon={<KeyOutlined />} onClick={() => { setReset(u); setNewPass(''); }} aria-label={`Reset password for ${u.name}`} /></Tooltip>
+        {!USE_MOCK_DATA && u.mfaEnabled && u.id !== me.id && (
+          <Popconfirm title={`Reset two-factor for ${u.name}?`} description="Use this when they lost their phone. They are signed out and set up the app again at their next sign-in."
+            onConfirm={() => run(() => userService.resetMfa(u.id), { success: 'Two-factor reset' })}>
+            <Tooltip title="Reset two-factor"><Button size="small" icon={<SafetyCertificateOutlined />} aria-label={`Reset two-factor for ${u.name}`} /></Tooltip>
+          </Popconfirm>)}
+        {!USE_MOCK_DATA && u.lockedUntil && u.lockedUntil > Date.now() && (
+          <Tooltip title="Unlock account"><Button size="small" icon={<UnlockOutlined />} onClick={() => run(() => userService.unlock(u.id), { success: `${u.name} can sign in again` })} aria-label={`Unlock ${u.name}`} /></Tooltip>)}
         {u.id !== me.id && (
           <Popconfirm title={`${u.active ? 'Deactivate' : 'Reactivate'} ${u.name}?`} description={u.active ? 'They will no longer be able to sign in.' : undefined} onConfirm={() => run(() => userService.toggleActive(u.id), { success: u.active ? 'Account deactivated' : 'Account reactivated' })}>
             <Tooltip title={u.active ? 'Deactivate' : 'Reactivate'}><Button size="small" danger={u.active} icon={u.active ? <StopOutlined /> : <CheckCircleOutlined />} aria-label={`${u.active ? 'Deactivate' : 'Reactivate'} ${u.name}`} /></Tooltip>
@@ -60,7 +73,7 @@ const Users = () => {
 
   return (
     <div>
-      <PageTop title="User Management" sub="Provision zone administrators and officers, assign their zone, and deactivate access instantly. New users sign in with a temporary password and verify with an OTP."
+      <PageTop title="User Management" sub="Provision zone administrators and officers, assign their zone, and deactivate access instantly. New users sign in with a temporary password; administrators also set up an authenticator app."
         right={<Button type="primary" icon={<PlusOutlined />} onClick={() => open('new')}>Add user</Button>} />
       <StatusStrip active={role} onSelect={(r) => setRole(role === r ? 'all' : r)}
         items={Object.entries(ROLE_LABEL).map(([key, label]) => ({ key, label, color: `var(--${ROLE_TONE[key]})`, value: users.filter((u) => u.role === key).length }))} />
@@ -86,14 +99,14 @@ const Users = () => {
               )}
             </Form.Item>
           </div>
-          <Form.Item name="phone" label="Mobile number (receives the OTP)" rules={[{ required: true, message: 'Phone is required' }, { pattern: /^03\d{2}-?\d{7}$/, message: 'Use a Pakistani mobile number, e.g. 0300-1234567' }]}><Input placeholder="0300-1234567" /></Form.Item>
-          {edit === 'new' && <Form.Item name="password" label="Temporary password" rules={[{ required: true, message: 'Set a temporary password' }, { min: 6, message: 'At least 6 characters' }]}><Input.Password autoComplete="new-password" /></Form.Item>}
+          <Form.Item name="phone" label="Mobile number" rules={[{ required: true, message: 'Phone is required' }, { pattern: /^03\d{2}-?\d{7}$/, message: 'Use a Pakistani mobile number, e.g. 0300-1234567' }]}><Input placeholder="0300-1234567" /></Form.Item>
+          {edit === 'new' && <Form.Item name="password" label="Temporary password" rules={[{ required: true, message: 'Set a temporary password' }, { min: 8, message: 'At least 8 characters' }, { pattern: /(?=.*\d)(?=.*[A-Za-z])/, message: 'Use letters and digits' }]}><Input.Password autoComplete="new-password" /></Form.Item>}
         </Form>
       </Modal>
 
-      <Modal open={!!reset} onCancel={() => setReset(null)} title={`Reset password for ${reset?.name}`} okText="Reset password" okButtonProps={{ disabled: newPass.length < 6 }} confirmLoading={busy === 'reset'} destroyOnHidden
+      <Modal open={!!reset} onCancel={() => setReset(null)} title={`Reset password for ${reset?.name}`} okText="Reset password" okButtonProps={{ disabled: newPass.length < 8 || !/\d/.test(newPass) || !/[A-Za-z]/.test(newPass) }} confirmLoading={busy === 'reset'} destroyOnHidden
         onOk={async () => { const r = await run(() => userService.resetPassword(reset.id, newPass), { success: 'Password reset', key: 'reset' }); if (r.ok) setReset(null); }}>
-        <Input.Password style={{ marginTop: 12 }} placeholder="New temporary password (6+ characters)" value={newPass} onChange={(e) => setNewPass(e.target.value)} autoComplete="new-password" />
+        <Input.Password style={{ marginTop: 12 }} placeholder="New temporary password (8+ characters, letters and digits)" value={newPass} onChange={(e) => setNewPass(e.target.value)} autoComplete="new-password" />
       </Modal>
     </div>
   );

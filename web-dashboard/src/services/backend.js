@@ -38,7 +38,8 @@ const alertCode = (uuid) => remember(uuid, `ALT-${String(uuid).replace(/-/g, '')
 // ---------------------------------------------------------------- media (protected: token in the query string)
 export const mediaUrl = (path) => {
   if (!path) return null;
-  const token = useAuthStore.getState().accessToken;
+  // the media-only token: an image URL copied from history or a log cannot call the API
+  const token = useAuthStore.getState().mediaToken;
   const url = path.startsWith('http') ? path : `${API_ORIGIN}${path}`;
   return token ? `${url}${url.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}` : url;
 };
@@ -55,6 +56,7 @@ export const toDashUser = (u) => {
   return {
     id: String(u.id), name: u.name, email: u.email, phone: u.phone || '', role: u.role, zoneId: u.zone_id ?? null,
     active: u.is_active !== false, createdAt: ts(u.created_at), lastLoginAt: ts(u.last_login_at),
+    mfaEnabled: !!u.mfa_enabled, mfaRequired: !!u.mfa_required, lockedUntil: u.locked_until ? ts(u.locked_until) : null,
     permissions: { ...(DEFAULT_PERMISSIONS[u.role] || {}) },
   };
 };
@@ -343,5 +345,6 @@ export const toDashConsent = (c) => ({
 export const sessionFromTokens = (body) => ({
   accessToken: body.access_token ?? null,
   refreshToken: body.refresh_token ?? null,
+  mediaToken: body.media_token ?? null,
   expiresIn: body.access_expires_at ? Math.max(60, Math.round((ts(body.access_expires_at) - Date.now()) / 1000)) : undefined,
 });

@@ -223,6 +223,9 @@ export const userService = {
     return upsert('users', B.toDashUser(await http.patch(path(E.user, { id }), { is_active: !(u?.active) })));
   }),
   resetPassword: (id, password) => pick(() => store().resetPassword(id, password), () => http.post(path(E.userPassword, { id }), { password })),
+  // API mode only: the demo has no two-factor or lockout state
+  resetMfa: async (id) => upsert('users', B.toDashUser(await http.post(path(E.userResetMfa, { id })))),
+  unlock: async (id) => upsert('users', B.toDashUser(await http.post(path(E.userUnlock, { id })))),
 };
 
 // ------------------------------------------------------------------ privacy & compliance (FR-07, NFR-25)

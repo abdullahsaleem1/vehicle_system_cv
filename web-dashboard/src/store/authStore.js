@@ -26,20 +26,22 @@ const useAuthStore = create(
       isAuthenticated: false,
       expiresAt: null,
       accessToken: null,
+      mediaToken: null,
       refreshToken: storedRefresh(),
       verified: USE_MOCK_AUTH, // real mode: becomes true once the backend has confirmed the session in this tab
 
-      setAuth: (user, { accessToken = null, refreshToken = null, expiresIn } = {}) => {
+      setAuth: (user, { accessToken = null, refreshToken = null, mediaToken = null, expiresIn } = {}) => {
         keepRefresh(refreshToken);
         set({
-          user, accessToken, refreshToken, isAuthenticated: true, verified: true,
+          user, accessToken, refreshToken, mediaToken, isAuthenticated: true, verified: true,
           expiresAt: Date.now() + (expiresIn ? expiresIn * 1000 : SESSION_MINUTES * 60000),
         });
       },
-      setTokens: ({ accessToken, refreshToken, expiresIn }) => {
+      setTokens: ({ accessToken, refreshToken, mediaToken, expiresIn }) => {
         if (refreshToken) keepRefresh(refreshToken);
         set((s) => ({
           accessToken: accessToken ?? s.accessToken,
+          mediaToken: mediaToken ?? s.mediaToken,
           refreshToken: refreshToken ?? s.refreshToken,
           expiresAt: expiresIn ? Date.now() + expiresIn * 1000 : s.expiresAt,
           verified: true,
@@ -47,7 +49,7 @@ const useAuthStore = create(
       },
       clearAuth: () => {
         keepRefresh(null);
-        set({ user: null, accessToken: null, refreshToken: null, isAuthenticated: false, expiresAt: null, verified: USE_MOCK_AUTH });
+        set({ user: null, accessToken: null, mediaToken: null, refreshToken: null, isAuthenticated: false, expiresAt: null, verified: USE_MOCK_AUTH });
       },
     }),
     {

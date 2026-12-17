@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Layout, Dropdown, Badge, Popover, Tooltip, Button, Grid, Breadcrumb } from 'antd';
-import { LogoutOutlined, DownOutlined, BellOutlined, MenuOutlined, EnvironmentOutlined, UserOutlined } from '@ant-design/icons';
+import { LogoutOutlined, DownOutlined, BellOutlined, MenuOutlined, EnvironmentOutlined, UserOutlined, SafetyCertificateOutlined } from '@ant-design/icons';
 import { useNavigate, useLocation } from 'react-router-dom';
 import useAuthStore from '../../store/authStore';
 import useUiStore from '../../store/uiStore';
@@ -12,6 +12,8 @@ import { getMenu, matchMenu, ROLE_LABEL } from './menuConfig';
 import { ROLE_BASE } from '../../data/constants';
 import { timeAgo } from '../../utils/format';
 import { TONES } from '../../theme';
+import AccountSecurity from '../common/AccountSecurity';
+import { USE_MOCK_AUTH } from '../../config';
 
 const { Header } = Layout;
 const TYPE_TONE = { alert: 'danger', case: 'primary', report: 'warning', device: 'warning' };
@@ -56,6 +58,7 @@ const AppHeader = () => {
   const { zoneName } = useLookups();
   const [now, setNow] = useState(new Date());
   const [open, setOpen] = useState(false);
+  const [security, setSecurity] = useState(false);
   const screens = Grid.useBreakpoint();
   const mobile = screens.lg === false;
   const setNavOpen = useUiStore((st) => st.setNavOpen);
@@ -109,6 +112,7 @@ const AppHeader = () => {
             { key: 'role', disabled: true, icon: <UserOutlined />, label: ROLE_LABEL[user.role] },
             ...(user.zoneId ? [{ key: 'zone', disabled: true, icon: <EnvironmentOutlined />, label: zoneName(user.zoneId) }] : []),
             { type: 'divider' },
+            ...(USE_MOCK_AUTH ? [] : [{ key: 'security', label: 'Account security', icon: <SafetyCertificateOutlined />, onClick: () => setSecurity(true) }]),
             { key: 'logout', label: 'Sign out', icon: <LogoutOutlined />, onClick: signOut, danger: true },
           ],
         }}>
@@ -123,6 +127,7 @@ const AppHeader = () => {
             <DownOutlined className="hide-sm" style={{ fontSize: 10, color: 'var(--muted)' }} />
           </button>
         </Dropdown>
+        {security && <AccountSecurity open onClose={() => setSecurity(false)} />}
       </div>
     </Header>
   );
