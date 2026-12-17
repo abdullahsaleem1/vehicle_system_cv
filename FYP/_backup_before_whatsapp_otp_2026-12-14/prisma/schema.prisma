@@ -1,0 +1,410 @@
+// ---------------------------------------------------------------------------
+// IVVSP — Prisma schema
+//
+// THE MOBILE APP IS THE CONTRACT.
+//
+// Every column below exists because `IVVSP/services/api.js` and the screens in
+// `IVVSP/app/` read or write it by that exact name. Before adding, renaming or
+// dropping anything here, check what the app actually sends and expects — an
+// earlier draft of this schema was written from first principles and disagreed
+// with the app on ~12 fields, which would have failed silently at runtime.
+//
+// Field-naming rules that fall out of that:
+//   * Registry/lookup keys are stored NORMALISED (`ABC1234`); the hyphenated
+//     form (`ABC-1234`) is carried alongside as `displayPlate` for the UI.
+//   * Anything the app renders as a percentage is an Int 0-100, never a 0..1
+//     float. `Detection.confidence` is the case in point.
+//   * Optional-in-the-app means nullable here. The citizen can always submit a
+//     report without GPS (location is enrichment, never a prerequisite), so no
+//     lat/lng column on a citizen-submitted record is NOT NULL.
+//
+// Provider is `sqlite` so the project runs with zero external services. See
+// "SWITCHING TO POSTGRES" at the bottom.
+// ---------------------------------------------------------------------------
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Auth & identity
+// ---------------------------------------------------------------------------
+
+model User {
+  id           String   @id @default(cuid())
+  fullName     String
+  email        String   @unique
+  passwordHash String
+  cnic         String   @unique
+  phone        String
+  city         String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  otpChallenges OtpChallenge[]
+  refreshTokens RefreshToken[]
+  watchlistItems PlateWatchlist[]
+  reports        Report[]
+  complaints     Complaint[]
+  vehicles       Vehicle[]
+
+  @@index([cnic])
+  @@map("users")
+}
+
+/// A single-use 6-digit OTP issued at login. Only the HASH is persisted, never
+/// the plaintext — a database leak must not yield live sign-in codes.
+model OtpChallenge {
+  id          String    @id @default(cuid())
+  userId      String
+  destination String // masked form shown to the client, e.g. c***@e.com
+  codeHash    String
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(5)
+  consumedAt  DateTime?
+  expiresAt   DateTime
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("otp_challenges")
+}
+
+/// Persisted (hashed) refresh tokens so a session can be revoked on logout.
+/// `rotatedFrom` records the parent when a token is exchanged, which makes
+/// replay of an already-rotated token detectable rather than merely invalid.
+model RefreshToken {
+  id          String    @id @default(cuid())
+  userId      String
+  tokenHash   String    @unique
+  rotatedFrom String?
+  userAgent   String?
+  ipAddress   String?
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+// ---------------------------------------------------------------------------
+// FR-10 — national vehicle registry
+// ---------------------------------------------------------------------------
+
+/// The authoritative registration record for a plate. This is what
+/// `GET /vehicles/status` reads, and it is deliberately separate from
+/// `Vehicle` (a plate a citizen chose to MONITOR). Conflating the two would let
+/// a citizen edit the registry by adding a vehicle to their account.
+model VehicleRegistry {
+  id                String    @id @default(cuid())
+  plate             String    @unique // normalised lookup key
+  displayPlate      String
+  ownerName         String?
+  make              String?
+  model             String?
+  color             String?
+  year              Int?
+  registrationExpiry DateTime?
+  policeStation     String?
+  isRegistered      Boolean   @default(true)
+  lastSeenLocation  String?
+  lastSeenAt        DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([displayPlate])
+  @@map("vehicle_registry")
+}
+
+// ---------------------------------------------------------------------------
+// FR-13 — lost / stolen plate watchlist
+// ---------------------------------------------------------------------------
+
+/// Flagging a plate here is what makes FR-10 status lookups return `STOLEN`.
+model PlateWatchlist {
+  id           String    @id @default(cuid())
+  plate        String // normalised lookup key
+  displayPlate String
+  userId       String
+  reportId     String?
+  reason       String?
+  incident     String? // FR-13: PLATE_REMOVED | VEHICLE_STOLEN | ...
+  policeStation String?
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  report Report? @relation(fields: [reportId], references: [id], onDelete: SetNull)
+
+  @@unique([plate, userId])
+  @@index([plate, isActive])
+  @@map("plate_watchlist")
+}
+
+// ---------------------------------------------------------------------------
+// FR-11 — advisories & aggregated incident stats
+// ---------------------------------------------------------------------------
+
+model Advisory {
+  id         String    @id @default(cuid())
+  title      String
+  body       String
+  category   String? // e.g. ACCIDENT | WEATHER | ROADWORK | SECURITY
+  city       String
+  zone       String?
+  area       String? // broader area label shown when there is no single zone
+  severity   String    @default("LOW") // LOW | MEDIUM | HIGH | CRITICAL
+  publishedAt DateTime  @default(now())
+  expiresAt  DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([city])
+  @@index([zone])
+  @@index([severity])
+  @@map("advisories")
+}
+
+/// Pre-aggregated, anonymous per-zone incident statistics. Contains NO citizen
+/// identifiers and NO exact GPS coordinates.
+model IncidentSummary {
+  id            String   @id @default(cuid())
+  city          String
+  zone          String
+  incidentCount Int      @default(0)
+  level         String   @default("LOW") // LOW | MEDIUM | HIGH | CRITICAL
+  periodLabel   String   @default("Last 30 days")
+  breakdownJson String   @default("{}") // { "RECKLESS_DRIVING": 12, ... }
+  trend         String   @default("STABLE") // RISING | STABLE | FALLING
+  snapshotDate  DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([city, zone])
+  @@index([city])
+  @@map("incident_summaries")
+}
+
+// ---------------------------------------------------------------------------
+// FR-12 / FR-13 — citizen reports, discriminated by `type`
+// ---------------------------------------------------------------------------
+
+///   SUSPICIOUS_ACTIVITY -> FR-12  (plate, reason, observation, city/zone, media)
+///   LOST_STOLEN_PLATE   -> FR-13  (incident, last-seen, ownership document)
+///
+/// Both flows share one table because they share one lifecycle (SUBMITTED ->
+/// UNDER_REVIEW -> RESOLVED/REJECTED) and the app renders them in a single
+/// `GET /reports/mine` list. Flow-specific columns are nullable.
+model Report {
+  id               String    @id @default(cuid())
+  reportId         String    @unique // IVVSP-RPT-<YYYYMMDD>-<6 alphanumerics>
+  type             String // SUSPICIOUS_ACTIVITY | LOST_STOLEN_PLATE
+  userId           String
+  status           String    @default("SUBMITTED") // SUBMITTED | UNDER_REVIEW | RESOLVED | REJECTED
+  plate            String? // normalised lookup key
+  displayPlate     String?
+  description      String?
+  city             String?
+  zone             String?
+  landmark         String?
+  latitude         Float?
+  longitude        Float?
+  accuracy         Float?
+  incidentDate     DateTime?
+
+  // FR-12
+  reason           String?
+  observation      String?
+
+  // FR-13
+  incident         String?
+  lastSeenCity     String?
+  lastSeenZone     String?
+  lastSeenLatitude Float?
+  lastSeenLongitude Float?
+  policeStation    String?
+  contactUrgent    Boolean   @default(false)
+  documentUrl      String? // registration document (ownership proof)
+
+  reviewerNote     String?
+  resolvedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  watchlists PlateWatchlist[]
+  media      ReportMedia[]
+
+  @@index([userId])
+  @@index([type])
+  @@index([status])
+  @@index([plate])
+  @@map("reports")
+}
+
+/// Evidence attached to a report. A join table rather than a JSON string column
+/// so the API can return a stable `{ id, url, type }` shape for the app's
+/// evidence strip without parsing JSON per row.
+model ReportMedia {
+  id        String   @id @default(cuid())
+  reportId  String
+  type      String // PHOTO | VIDEO | DOCUMENT | VOICE
+  url       String
+  mimeType  String?
+  byteSize  Int?
+  createdAt DateTime @default(now())
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
+  @@map("report_media")
+}
+
+// ---------------------------------------------------------------------------
+// FR-15 — public traffic complaints
+// ---------------------------------------------------------------------------
+
+model Complaint {
+  id             String    @id @default(cuid())
+  complaintId    String    @unique // IVVSP-CMP-<YYYYMMDD>-<6 alphanumerics>
+  userId         String
+  category       String // RECKLESS_DRIVING | ILLEGAL_PARKING | SIGNAL_VIOLATION | ROAD_HAZARD
+  status         String    @default("SUBMITTED") // SUBMITTED | UNDER_REVIEW | RESOLVED | REJECTED
+  description    String?
+  city           String?
+  zone           String?
+  landmark       String?
+  plate          String?
+  displayPlate   String?
+  vehicleDetails String?
+  // Nullable: the app treats location as enrichment, never a submission
+  // prerequisite, so a citizen without GPS permission must still be able to file.
+  latitude       Float?
+  longitude      Float?
+  accuracy       Float?
+  reviewerNote   String?
+  resolvedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  user  User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  media ComplaintMedia[]
+
+  @@index([userId])
+  @@index([category])
+  @@index([status])
+  @@map("complaints")
+}
+
+model ComplaintMedia {
+  id          String   @id @default(cuid())
+  complaintId String
+  type        String // PHOTO | VIDEO | VOICE
+  url         String
+  mimeType    String?
+  byteSize    Int?
+  createdAt   DateTime @default(now())
+
+  complaint Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+
+  @@index([complaintId])
+  @@map("complaint_media")
+}
+
+// ---------------------------------------------------------------------------
+// FR-14 — personally monitored vehicles
+// ---------------------------------------------------------------------------
+
+model Vehicle {
+  id               String   @id @default(cuid())
+  userId           String
+  plate            String // normalised lookup key
+  displayPlate     String
+  make             String?
+  model            String?
+  color            String?
+  year             Int? // exposed to the app as `yearOfManufacture`
+  chassisNumber    String?
+  nickname         String?
+  isPrimary        Boolean  @default(false)
+  isActive         Boolean  @default(true)
+  monitoringStatus String   @default("ACTIVE") // ACTIVE | PAUSED
+  photoUrl         String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, plate])
+  @@index([plate])
+  @@map("vehicles")
+}
+
+// ---------------------------------------------------------------------------
+// ANPR detections
+// ---------------------------------------------------------------------------
+
+model Detection {
+  id           String   @id @default(cuid())
+  plate        String // normalised lookup key
+  displayPlate String
+  cameraId     String
+  cameraName   String
+  zone         String?
+  city         String?
+  latitude     Float?
+  longitude    Float?
+  address      String?
+  speed        Float?
+  /// 0-100 as a whole number. The app renders `Math.round(confidence)}%`, so a
+  /// 0..1 float here would display as "1%". Do not "fix" this to a float.
+  confidence   Int
+  isAlert      Boolean  @default(false)
+  alertType    String?
+  imageUrl     String? // surfaced to the app as `snapshotUrl`
+  reference    String?
+  capturedAt   DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([plate])
+  @@index([cameraId])
+  @@index([capturedAt])
+  @@map("detections")
+}
+
+// ===========================================================================
+// SWITCHING TO POSTGRES
+// ---------------------------------------------------------------------------
+// 1. `datasource db { provider = "postgresql" ... }` above.
+// 2. `.env`: DATABASE_URL="postgresql://user:pass@host:5432/ivvsp?schema=public"
+// 3. Replace the String status columns with native enums. The value sets the
+//    application already guarantees are listed in src/lib/enums.ts:
+//
+//    enum ReportType        { SUSPICIOUS_ACTIVITY LOST_STOLEN_PLATE }
+//    enum ReportStatus      { SUBMITTED UNDER_REVIEW RESOLVED REJECTED }
+//    enum ComplaintCategory { RECKLESS_DRIVING ILLEGAL_PARKING SIGNAL_VIOLATION ROAD_HAZARD }
+//    enum VehicleStatus     { REGISTERED UNREGISTERED STOLEN }
+//    enum Severity          { LOW MEDIUM HIGH CRITICAL }
+//    enum DetectionVerdict  { MATCHED NON_MATCHED REVIEW }
+//    enum IncidentTrend     { RISING STABLE FALLING }
+//    enum MediaType         { PHOTO VIDEO DOCUMENT VOICE }
+//
+//    SQLite (and MySQL) do not support native enums, which is why the fields
+//    above are typed as String here. Postgres does, and adopting the native
+//    enums gives DB-level validation and index efficiency for free.
+// ===========================================================================
