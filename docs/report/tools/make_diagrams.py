@@ -10,6 +10,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import matplotlib.pyplot as plt  # noqa: E402
 from diagram_kit import (EDGE, FILL, INK, LINE, MUTED, arrow, box, canvas, center, cylinder, group, save,
                          side)
 
@@ -28,7 +29,7 @@ def architecture():
     # API
     group(ax, 0.3, 3.55, 14.4, 4.15, "Application tier: IVVSP API (FastAPI, Python 3.12) · 4 worker processes")
     rows = [
-        ("Auth & RBAC\nJWT 60 min / 7 day refresh\nbcrypt-12, OTP, deny-list", "api"),
+        ("Auth & RBAC\nJWT 60 min / 7 day refresh\nbcrypt-12, two-factor, lockout", "api"),
         ("Zones & cameras\nGeoJSON zones, stream check\nheartbeats, health", "api"),
         ("Detections & Re-ID\ningest, search, travel path\ncosine similarity", "api"),
         ("Rule engine\nwatchlist hit, clone plate\n(speed > 120 km/h), sightings", "api"),
@@ -440,12 +441,98 @@ def erd():
             drawn.add((a, b))
             pa, pb = center(pos[a]), center(pos[b])
             arrow(ax, pa, pb, None, color="#7b8794", lw=0.8, rad=0.08)
-    ax.text(0.3, 0.35, "Arrows point from the table holding the foreign key to the referenced table (many → one).",
+            for bx_, q, tag in ((pos[a], pb, "N"), (pos[b], pa, "1")):     # cardinality at each end
+                tx, ty = edge_point(bx_, q)
+                ax.text(tx, ty, tag, fontsize=7.5, color="#c0392b", fontweight="bold", ha="center", va="center",
+                        zorder=5, bbox=dict(boxstyle="circle,pad=0.1", fc="white", ec="none"))
+    ax.text(0.3, 0.35, "Each line is a foreign key: N on the table that holds it (many), 1 on the referenced table (one).",
             fontsize=9, color=MUTED, style="italic")
     save(fig, "erd")
 
 
+def edge_point(b, toward, out=0.22):
+    """Where the line from the centre of box b toward a point leaves the box, pushed `out` further along."""
+    x, y, w, h = b
+    cx, cy = x + w / 2, y + h / 2
+    dx, dy = toward[0] - cx, toward[1] - cy
+    if dx == 0 and dy == 0:
+        return cx, cy
+    t = min((w / 2) / abs(dx) if dx else 1e9, (h / 2) / abs(dy) if dy else 1e9)
+    L = (dx * dx + dy * dy) ** 0.5
+    return cx + dx * t + dx / L * out, cy + dy * t + dy / L * out
+
+
+# ============================================================================ class diagram
+CLASS_OPS = {
+    "User": ["login()", "verify_second_factor()", "change_password()"],
+    "Zone": ["contains(point)", "update_thresholds()"],
+    "Camera": ["check_stream()", "heartbeat()"],
+    "Detection": ["run_rules()", "similar(k)", "travel_path()"],
+    "Alert": ["acknowledge()", "escalate()", "resolve()", "dismiss()"],
+    "Case": ["assign(officer)", "move_to(status)", "link(item)", "add_note()"],
+    "WatchlistEntry": ["matches(plate)", "deactivate()"],
+    "Report": ["cross_reference()", "review(status)"],
+    "Complaint": ["transcribe()", "review(status)"],
+    "CitizenVehicle": ["verify_ownership()", "sightings()"],
+    "Evidence": ["store(file)", "sha256()"],
+    "AuditLog": ["record()", "verify_chain()"],
+}
+
+
+def class_diagram():
+    sys.path.insert(0, str(REPO / "services" / "api"))
+    from ivvsp import models
+    from ivvsp.db import Base
+
+    by_table = {m.class_.__tablename__: m.class_ for m in Base.registry.mappers}
+    names = list(CLASS_OPS)
+    classes = {n: getattr(models, n) for n in names}
+    layout = {"Zone": (0, 0), "Camera": (1, 0), "Detection": (2, 0), "WatchlistEntry": (3, 0),
+              "User": (0, 1), "Alert": (1, 1), "Case": (2, 1), "Evidence": (3, 1),
+              "CitizenVehicle": (0, 2), "Report": (1, 2), "Complaint": (2, 2), "AuditLog": (3, 2)}
+    colw, rowh = 4.6, 4.2
+    W, H = colw * 4 + 0.4, rowh * 3 + 1.0
+    fig, ax = canvas(W, H, "Class diagram (main domain classes, attributes from models.py)")
+    pos = {}
+    for n, cl in classes.items():
+        c, r = layout[n]
+        cols = [col for col in cl.__table__.columns if not col.name.endswith(("_enc", "_index", "_hash"))][:7]
+        attrs = [f"- {col.name}: {type(col.type).__name__.replace('String', 'str').replace('Uuid', 'UUID')}" for col in cols]
+        ops = [f"+ {o}" for o in CLASS_OPS[n]]
+        x, top = 0.3 + c * colw, H - 1.0 - r * rowh
+        w = colw - 0.5
+        hh = 0.42
+        ha = 0.24 * len(attrs) + 0.1
+        ho = 0.24 * len(ops) + 0.1
+        y = top - hh - ha - ho
+        ax.add_patch(plt.Rectangle((x, y), w, hh + ha + ho, fc="white", ec=EDGE["api"], lw=1.3, zorder=2))
+        ax.add_patch(plt.Rectangle((x, top - hh), w, hh, fc=FILL["api"], ec=EDGE["api"], lw=1.3, zorder=2))
+        ax.text(x + w / 2, top - hh / 2, n, ha="center", va="center", fontsize=9.5, fontweight="bold", color=INK, zorder=3)
+        ax.plot([x, x + w], [top - hh - ha] * 2, color=EDGE["api"], lw=1.0, zorder=3)
+        for i, a in enumerate(attrs):
+            ax.text(x + 0.1, top - hh - 0.17 - i * 0.24, a, fontsize=7.4, color=INK, va="center", zorder=3)
+        for i, o in enumerate(ops):
+            ax.text(x + 0.1, top - hh - ha - 0.17 - i * 0.24, o, fontsize=7.4, color=INK, va="center", zorder=3)
+        pos[n] = (x, y, w, hh + ha + ho)
+    drawn = set()
+    for n, cl in classes.items():
+        for fk in cl.__table__.foreign_keys:
+            target = by_table.get(fk.column.table.name)
+            t = target.__name__ if target is not None else None
+            if t not in pos or t == n or (n, t) in drawn or (t, n) in drawn:
+                continue
+            drawn.add((n, t))
+            pa, pb = center(pos[n]), center(pos[t])
+            arrow(ax, pa, pb, None, color="#7b8794", lw=0.9, style="-", rad=0.05)
+            for bx_, q, tag in ((pos[n], pb, "*"), (pos[t], pa, "1")):
+                tx, ty = edge_point(bx_, q)
+                ax.text(tx, ty, tag, fontsize=8.5, color="#c0392b",
+                        fontweight="bold", ha="center", va="center", zorder=5,
+                        bbox=dict(boxstyle="circle,pad=0.08", fc="white", ec="none"))
+    save(fig, "class_diagram")
+
+
 if __name__ == "__main__":
     for f in (architecture, deployment, dfd0, dfd1, seq_detection, seq_report, seq_edge, state_case, state_alert,
-              activity_vision, components, erd):
+              activity_vision, components, erd, class_diagram):
         f()

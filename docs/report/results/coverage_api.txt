@@ -1,0 +1,35 @@
+Name                             Stmts   Miss Branch BrPart  Cover
+------------------------------------------------------------------
+ivvsp\__init__.py                    1      0      0      0   100%
+ivvsp\audit.py                      27      2     12      2    90%
+ivvsp\common.py                     78      7     18      1    90%
+ivvsp\config.py                     76      0     12      0   100%
+ivvsp\crypto.py                     51      4     16      4    88%
+ivvsp\db.py                         17      0      0      0   100%
+ivvsp\deps.py                       71     11     22      2    84%
+ivvsp\jobs.py                       90      5     18      3    93%
+ivvsp\logic.py                     116      5     30      4    94%
+ivvsp\mailer.py                     53     25     12      2    46%
+ivvsp\main.py                      147     12     46      9    86%
+ivvsp\metrics.py                    41      3      8      3    88%
+ivvsp\mfa.py                        58      0     16      0   100%
+ivvsp\models.py                    395      0      0      0   100%
+ivvsp\realtime.py                  112     19     26      8    79%
+ivvsp\routers\__init__.py            0      0      0      0   100%
+ivvsp\routers\alerts.py             92     26     42     10    63%
+ivvsp\routers\auth.py              389     63    108     23    81%
+ivvsp\routers\cases.py             211     32     66      9    80%
+ivvsp\routers\citizen.py           245     52     72     13    75%
+ivvsp\routers\detections.py        143     25     50     20    76%
+ivvsp\routers\edge.py               61     11     10      2    82%
+ivvsp\routers\governance.py        204     26     48     15    82%
+ivvsp\routers\notifications.py      33     12      4      1    59%
+ivvsp\routers\review.py            113     34     32      8    60%
+ivvsp\routers\users.py             108     18     36     14    76%
+ivvsp\routers\watchlist.py          65     15     20      5    69%
+ivvsp\routers\zones.py             193     52     62     15    67%
+ivvsp\schemas.py                   584      0      4      0   100%
+ivvsp\security.py                   53      3      6      1    93%
+ivvsp\voice.py                      48      2     10      1    95%
+------------------------------------------------------------------
+TOTAL                             3875    464    806    175    84%

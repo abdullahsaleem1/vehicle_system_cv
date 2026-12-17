@@ -1,0 +1,13 @@
+Name                            Stmts   Miss Branch BrPart  Cover
+-----------------------------------------------------------------
+ivvsp_vision\__init__.py            0      0      0      0   100%
+ivvsp_vision\anpr.py              186     99     88      4    47%
+ivvsp_vision\attributes.py         43      3      8      3    88%
+ivvsp_vision\client.py             63     43     16      0    25%
+ivvsp_vision\edge.py              158    113     36      1    24%
+ivvsp_vision\model2_bridge.py      81     46     24      5    40%
+ivvsp_vision\pipeline.py          250    176     76      0    23%
+ivvsp_vision\plate_ocr.py          63     12      4      0    79%
+ivvsp_vision\worker.py            150    133     40      1     9%
+-----------------------------------------------------------------
+TOTAL                             994    625    292     14    33%
