@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 
 from .. import audit
 from ..db import DB
-from ..deps import IngestDevice, require_admin, require_ingest_token, zone_scope
+from ..deps import IngestDevice, require, require_ingest_token, zone_scope
+from ..gates import publish_event
 from ..logic import _json, detection_dict
 from ..models import Camera, CameraHealth, Detection, EdgeSyncBatch, User
 from ..realtime import hub
@@ -66,16 +67,18 @@ def sync(body: EdgeSyncIn, device: IngestDevice = Depends(require_ingest_token),
     hub.publish("camera.health", {"camera_id": str(cam.id), "name": cam.name, "status": "online"}, zone_id=cam.zone_id)
     for det in created[-20:]:
         hub.publish("detection.created", _json(detection_dict(det)), zone_id=det.zone_id)
+        if det.gate_event is not None:
+            publish_event(det.gate_event)
     return EdgeSyncOut(batch_id=batch.id, received=len(body.events), inserted=inserted, duplicates=dupes,
                        errors=errors, error_details=details[:50])
 
 
 @router.get("/batches", summary="Edge sync history")
-def batches(user: User = Depends(require_admin), db: Session = DB):
+def batches(user: User = Depends(require("live.view")), db: Session = DB):
     stmt = select(EdgeSyncBatch).order_by(EdgeSyncBatch.created_at.desc()).limit(100)
     scope = zone_scope(user)
     if scope is not None:
-        stmt = stmt.join(Camera, Camera.id == EdgeSyncBatch.camera_id).where(Camera.zone_id == scope)
+        stmt = stmt.join(Camera, Camera.id == EdgeSyncBatch.camera_id).where(Camera.zone_id.in_(scope))
     rows = db.scalars(stmt).all()
     return [{"id": b.id, "camera_id": b.camera_id, "received": b.received, "inserted": b.inserted,
              "duplicates": b.duplicates, "errors": b.errors, "offline_from": b.offline_from,

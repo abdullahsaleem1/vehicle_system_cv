@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from . import audit
 from .common import display_plate, haversine_km
 from .config import get_settings
-from .deps import zone_scope
+from .deps import can, zone_scope
 from .models import (
     Alert,
     AlertStatus,
@@ -35,10 +35,13 @@ from .models import (
     Complaint,
     Detection,
     Evidence,
+    Gate,
+    GateEvent,
     Notification,
     Report,
     Role,
     Severity,
+    StaffZone,
     User,
     VehicleVerification,
     WatchlistEntry,
@@ -76,39 +79,48 @@ def media_url(rel_path: str | None) -> str | None:
 
 def staff_may_open(db: Session, user: User, rel_path: str) -> bool:
     """Whether a staff account may open a stored file: it must belong to a record the account can already see."""
-    scope = zone_scope(user)
-    if scope is None:
+    if user.role == Role.SUPER_ADMIN:
         return True
-    cases = select(Case.id).where(Case.zone_id == scope)
-    if user.role == Role.OFFICER:                          # officers see only the cases assigned to them
+    scope = zone_scope(user) or frozenset()
+    cases = select(Case.id).where(Case.zone_id.in_(scope))
+    if not can(user, "cases.manage"):                      # officers see only the cases assigned to them
         cases = cases.where(Case.assigned_to == user.id)
+    sees_cases, sees_alerts = can(user, "cases.view"), can(user, "alerts.view")
 
     def linked(kind: str, target_id: uuid.UUID) -> bool:
-        return db.scalar(select(CaseLink.id).where(CaseLink.target_type == kind, CaseLink.target_id == target_id,
-                                                   CaseLink.case_id.in_(cases))) is not None
+        return sees_cases and db.scalar(select(CaseLink.id).where(
+            CaseLink.target_type == kind, CaseLink.target_id == target_id, CaseLink.case_id.in_(cases))) is not None
 
     for det_id, zone_id in db.execute(select(Detection.id, Detection.zone_id).where(
             or_(Detection.snapshot_path == rel_path, Detection.plate_crop_path == rel_path))).all():
+        if (zone_id in scope and can(user, "live.view")) or linked("detection", det_id):
+            return True
         # a clone alert in this zone also shows the sighting in the other zone
-        if zone_id == scope or linked("detection", det_id) or db.scalar(select(Alert.id).where(
-                Alert.zone_id == scope,
+        if sees_alerts and db.scalar(select(Alert.id).where(
+                Alert.zone_id.in_(scope),
                 or_(Alert.detection_id == det_id, Alert.related_detection_id == det_id)).limit(1)) is not None:
             return True
+        if can(user, "gatelog.view"):
+            at_gate = select(GateEvent.id).join(Gate).where(GateEvent.detection_id == det_id, Gate.zone_id.in_(scope))
+            if user.gate_ids is not None:
+                at_gate = at_gate.where(Gate.id.in_(user.gate_ids))
+            if db.scalar(at_gate.limit(1)) is not None:
+                return True
     for alert_id, zone_id in db.execute(select(Alert.id, Alert.zone_id).where(
             Alert.details.has_key("snapshot_path"), Alert.details["snapshot_path"].astext == rel_path)).all():
-        if zone_id == scope or linked("alert", alert_id):
+        if (zone_id in scope and sees_alerts) or linked("alert", alert_id):
             return True
     for ev in db.scalars(select(Evidence).where(Evidence.file_path == rel_path)).all():
         if ev.uploaded_by == user.id:
             return True
-        if ev.case_id is not None and db.scalar(cases.where(Case.id == ev.case_id)) is not None:
+        if sees_cases and ev.case_id is not None and db.scalar(cases.where(Case.id == ev.case_id)) is not None:
             return True
         for kind, model, ref in (("report", Report, ev.report_id), ("complaint", Complaint, ev.complaint_id)):
-            if ref is not None and (db.scalar(select(model.zone_id).where(model.id == ref)) == scope
-                                    or linked(kind, ref)):
+            if ref is not None and (linked(kind, ref) or (
+                    can(user, "reports.view") and db.scalar(select(model.zone_id).where(model.id == ref)) in scope)):
                 return True
-    # Ownership documents of citizens' vehicles belong to no zone; managers of any zone verify them
-    return user.role == Role.ZONE_ADMIN and db.scalar(
+    # Ownership documents of citizens' vehicles belong to no zone; whoever verifies residents may open them
+    return can(user, "residents.manage") and db.scalar(
         select(CitizenVehicle.id).where(CitizenVehicle.document_path == rel_path)) is not None
 
 
@@ -166,10 +178,14 @@ def notify(db: Session, user_ids: set[uuid.UUID], *, kind: str, title: str, body
 
 
 def zone_managers(db: Session, zone_id: uuid.UUID | None) -> set[uuid.UUID]:
-    """Zone admins of a zone plus all super-admins."""
+    """Staff to tell about something in a zone: its supervisors and operators, the society's admins and the owner."""
     conds = [User.role == Role.SUPER_ADMIN]
     if zone_id is not None:
-        conds.append(and_(User.role == Role.ZONE_ADMIN, User.zone_id == zone_id))
+        extra = select(StaffZone.user_id).where(StaffZone.zone_id == zone_id)
+        conds.append(and_(User.role.in_((Role.ZONE_ADMIN, Role.OPERATOR)),
+                          or_(User.zone_id == zone_id, User.id.in_(extra))))
+        society = select(Zone.society_id).where(Zone.id == zone_id).scalar_subquery()
+        conds.append(and_(User.role == Role.SOCIETY_ADMIN, User.society_id == society))
     return set(db.scalars(select(User.id).where(User.is_active.is_(True), or_(*conds))).all())
 
 
@@ -303,12 +319,17 @@ def _threshold(zone: Zone, key: str, default: float) -> float:
     return float(value) if value is not None else float(default)
 
 
+def trusted_plate_of(det: Detection, zone: Zone) -> str | None:
+    """The plate, if it was read well enough for this zone's rules."""
+    min_conf = _threshold(zone, "min_plate_confidence", 0.0)
+    return det.plate if det.plate and (det.plate_confidence or 0) >= min_conf else None
+
+
 def run_detection_rules(db: Session, det: Detection, camera: Camera, zone: Zone) -> bool:
     """Apply all rules to a freshly inserted detection. Returns True on a watchlist hit."""
     settings = get_settings()
     hit = False
-    min_conf = _threshold(zone, "min_plate_confidence", 0.0)
-    trusted_plate = det.plate if det.plate and (det.plate_confidence or 0) >= min_conf else None
+    trusted_plate = trusted_plate_of(det, zone)
     if not trusted_plate:
         return False
 

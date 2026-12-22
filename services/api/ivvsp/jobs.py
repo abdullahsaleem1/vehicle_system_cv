@@ -9,7 +9,7 @@ import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from . import audit
@@ -23,6 +23,9 @@ from .models import (
     Notification,
     RevokedToken,
     SystemSetting,
+    Visit,
+    VisitorPass,
+    VisitStatus,
     WatchlistEntry,
     WatchStatus,
 )
@@ -51,7 +54,6 @@ def _purgeable_detections(policy: PrivacySettings):
 
 def purge_preview(db: Session) -> int:
     """How many detections the next purge would delete (shown before an admin runs it)."""
-    from sqlalchemy import func
     return db.scalar(select(func.count()).select_from(Detection).where(*_purgeable_detections(get_privacy(db)))) or 0
 
 
@@ -75,18 +77,31 @@ def run_purge(db: Session, actor=None) -> dict:
 
     n_cut = now - timedelta(days=policy.retention_days.get("notifications", 90))
     notif = db.execute(delete(Notification).where(Notification.created_at < n_cut)).rowcount or 0
+    # Gate log: finished visits (their entries and exits go with them), then passes nobody uses any more
+    g_cut = now - timedelta(days=policy.retention_days.get("gate_log", 90))
+    visits = db.execute(delete(Visit).where(
+        Visit.status != VisitStatus.INSIDE, func.coalesce(Visit.exit_at, Visit.entry_at) < g_cut)).rowcount or 0
+    db.execute(delete(VisitorPass).where(VisitorPass.valid_until < g_cut, VisitorPass.id.not_in(
+        select(Visit.pass_id).where(Visit.pass_id.is_not(None)))))
     expired = db.execute(update(WatchlistEntry).where(
         WatchlistEntry.status == WatchStatus.ACTIVE, WatchlistEntry.expiry_date < date.today())
         .values(status=WatchStatus.EXPIRED)).rowcount or 0
     db.execute(delete(RevokedToken).where(RevokedToken.expires_at < now))
 
     result = {"detections_deleted": len(ids), "snapshots_deleted": files_deleted,
-              "notifications_deleted": notif, "watchlist_expired": expired, "ran_at": now}
+              "notifications_deleted": notif, "visits_deleted": visits, "watchlist_expired": expired, "ran_at": now}
     audit.record(db, "privacy.purge_run", actor=actor, actor_role=None if actor else "system",
                  resource_type="system", details=result)
     db.commit()
     log.info("Retention purge: %s", result)
     return result
+
+
+def close_overdue_visits(db: Session) -> None:
+    from .gates import close_overdue
+    late, gone = close_overdue(db)
+    if late or gone:
+        log.info("gate log: %s overstays, %s exits not seen", late, gone)
 
 
 def mark_stale_cameras(db: Session) -> int:

@@ -75,6 +75,15 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_codes jsonb NOT NULL DEFAULT
 ALTER TABLE users ADD COLUMN IF NOT EXISTS failed_logins integer NOT NULL DEFAULT 0;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS locked_until timestamptz;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS tokens_valid_after timestamptz;
+ALTER TABLE zones ADD COLUMN IF NOT EXISTS society_id uuid REFERENCES societies(id);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS society_id uuid REFERENCES societies(id);
+ALTER TABLE cameras ADD COLUMN IF NOT EXISTS gate_id uuid REFERENCES gates(id);
+ALTER TABLE cameras ADD COLUMN IF NOT EXISTS gate_direction varchar(32);
+CREATE INDEX IF NOT EXISTS ix_zones_society_id ON zones (society_id);
+CREATE INDEX IF NOT EXISTS ix_users_society_id ON users (society_id);
+CREATE INDEX IF NOT EXISTS ix_cameras_gate_id ON cameras (gate_id);
+-- only one open visit per plate and society
+CREATE UNIQUE INDEX IF NOT EXISTS uq_visits_inside ON visits (society_id, plate) WHERE status = 'inside';
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 -- plate search is "contains" (LIKE '%LEA18%'); a trigram index keeps it fast at millions of rows
 CREATE INDEX IF NOT EXISTS ix_detections_plate_trgm ON detections USING gin (plate gin_trgm_ops);

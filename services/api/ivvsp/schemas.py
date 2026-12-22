@@ -14,13 +14,18 @@ from .models import (
     CaseStatus,
     CaseType,
     ComplaintCategory,
+    GateDirection,
+    MembershipStatus,
     NotifyPref,
+    PassStatus,
     Priority,
     ReportStatus,
     ReportType,
     Role,
     Severity,
     VehicleVerification,
+    VisitorKind,
+    VisitStatus,
     WatchReason,
     WatchStatus,
 )
@@ -198,6 +203,10 @@ class UserOut(ORM):
     email: str
     role: Role
     zone_id: uuid.UUID | None
+    society_id: uuid.UUID | None = None
+    zone_ids: list[uuid.UUID] | None = Field(None, description="Zones a staff account works in; null: every zone")
+    gate_ids: list[uuid.UUID] | None = Field(None, description="Guards only: the gates they work at")
+    permissions: list[str] = Field(default_factory=list, description="What the role may do, for showing menus")
     is_active: bool
     is_verified: bool
     phone: str | None = None
@@ -220,19 +229,26 @@ class AdminCreate(BaseModel):
     @classmethod
     def _strong_password(cls, v: str) -> str:
         return _strong(v)
-    zone_id: uuid.UUID | None = None
+    zone_id: uuid.UUID | None = Field(None, description="Main zone (zone supervisor, operator, officer)")
+    zone_ids: list[uuid.UUID] = Field(default_factory=list, max_length=100, description="Further zones")
+    gate_ids: list[uuid.UUID] = Field(default_factory=list, max_length=100, description="Gate guards: their gates")
+    society_id: uuid.UUID | None = Field(None, description="Society admins and auditors")
 
 
 class UserUpdate(BaseModel):
     name: str | None = Field(None, min_length=2, max_length=100)
     role: Role | None = None
     zone_id: uuid.UUID | None = None
+    zone_ids: list[uuid.UUID] | None = Field(None, max_length=100)
+    gate_ids: list[uuid.UUID] | None = Field(None, max_length=100)
+    society_id: uuid.UUID | None = None
     is_active: bool | None = None
 
 
 # ------------------------------------------------------------------ zones / cameras
 class ZoneIn(BaseModel):
     name: str = Field(min_length=2, max_length=100)
+    society_id: uuid.UUID | None = None
     description: str | None = None
     city: str | None = None
     boundary: dict = Field(description="GeoJSON Polygon, coordinates as [lng, lat]")
@@ -241,6 +257,7 @@ class ZoneIn(BaseModel):
 
 class ZoneUpdate(BaseModel):
     name: str | None = None
+    society_id: uuid.UUID | None = None
     description: str | None = None
     city: str | None = None
     boundary: dict | None = None
@@ -250,6 +267,7 @@ class ZoneUpdate(BaseModel):
 class ZoneOut(ORM):
     id: uuid.UUID
     name: str
+    society_id: uuid.UUID | None
     description: str | None
     city: str | None
     boundary: dict
@@ -263,6 +281,8 @@ class ZoneOut(ORM):
 class CameraIn(BaseModel):
     name: str = Field(min_length=2, max_length=100)
     zone_id: uuid.UUID
+    gate_id: uuid.UUID | None = Field(None, description="The gate this camera watches, if any")
+    gate_direction: GateDirection | None = Field(None, description="What a gate camera records")
     ip_address: str | None = None
     stream_url: str = Field(description="rtsp://..., http(s)://... or a local video file path for demos")
     lat: float = Field(ge=-90, le=90)
@@ -274,6 +294,8 @@ class CameraIn(BaseModel):
 class CameraUpdate(BaseModel):
     name: str | None = None
     zone_id: uuid.UUID | None = None
+    gate_id: uuid.UUID | None = None
+    gate_direction: GateDirection | None = None
     ip_address: str | None = None
     stream_url: str | None = None
     lat: float | None = None
@@ -286,6 +308,8 @@ class CameraOut(ORM):
     id: uuid.UUID
     name: str
     zone_id: uuid.UUID
+    gate_id: uuid.UUID | None
+    gate_direction: GateDirection | None
     ip_address: str | None
     stream_url: str
     lat: float
@@ -736,7 +760,8 @@ class AuditOut(ORM):
 class PrivacySettings(BaseModel):
     retention_days: dict[str, int] = Field(
         default_factory=lambda: {"detections_unlinked": 90, "case_linked_after_close": 180,
-                                 "reports": 365, "audit_logs": 1825, "notifications": 90})
+                                 "reports": 365, "audit_logs": 1825, "notifications": 90,
+                                 "gate_log": 90})
     anonymize: dict[str, bool] = Field(
         default_factory=lambda: {"cnic_in_exports": True, "phone_in_exports": True,
                                  "plates_in_public_stats": True})
@@ -746,6 +771,7 @@ class PurgeResult(BaseModel):
     detections_deleted: int
     snapshots_deleted: int
     notifications_deleted: int
+    visits_deleted: int = 0
     watchlist_expired: int
     ran_at: datetime
 
@@ -809,6 +835,154 @@ class SystemHealth(BaseModel):
     cameras: dict[str, int]
     uptime_s: float
     checked_at: datetime
+
+
+# ------------------------------------------------------------------ societies, gates, visits and passes
+class SocietyIn(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    city: str | None = Field(None, max_length=80)
+    visitor_timeout_hours: int = Field(24, ge=1, le=24 * 14)
+    resident_timeout_days: int = Field(30, ge=1, le=365)
+    night_from_hour: int = Field(23, ge=0, le=23)
+    night_to_hour: int = Field(5, ge=0, le=23)
+
+
+class SocietyUpdate(BaseModel):
+    name: str | None = Field(None, min_length=2, max_length=100)
+    city: str | None = Field(None, max_length=80)
+    visitor_timeout_hours: int | None = Field(None, ge=1, le=24 * 14)
+    resident_timeout_days: int | None = Field(None, ge=1, le=365)
+    night_from_hour: int | None = Field(None, ge=0, le=23)
+    night_to_hour: int | None = Field(None, ge=0, le=23)
+
+
+class SocietyOut(ORM):
+    id: uuid.UUID
+    name: str
+    city: str | None
+    visitor_timeout_hours: int
+    resident_timeout_days: int
+    night_from_hour: int
+    night_to_hour: int
+
+
+class GateIn(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    zone_id: uuid.UUID
+
+
+class GateUpdate(BaseModel):
+    name: str | None = Field(None, min_length=2, max_length=100)
+    active: bool | None = None
+
+
+class GateOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    zone_id: uuid.UUID
+    zone_name: str
+    society_id: uuid.UUID | None
+    active: bool
+    cameras: int = 0
+
+
+class PassageIn(BaseModel):
+    plate: str = Field(max_length=20)
+    direction: GateDirection
+    note: str | None = Field(None, max_length=300)
+    occurred_at: datetime | None = Field(None, description="Default: now")
+
+    @field_validator("direction")
+    @classmethod
+    def _one_way(cls, v: GateDirection) -> GateDirection:
+        if v == GateDirection.BOTH:
+            raise ValueError("Choose entry or exit")
+        return v
+
+
+class GateEventOut(BaseModel):
+    id: uuid.UUID
+    gate_id: uuid.UUID
+    gate_name: str
+    zone_id: uuid.UUID
+    visit_id: uuid.UUID
+    plate: str
+    plate_display: str | None
+    direction: GateDirection
+    occurred_at: datetime
+    manual: bool
+    note: str | None
+    kind: VisitorKind
+    pass_problem: str | None
+    visitor_name: str | None
+    unit: str | None
+    vehicle_type: str | None
+    color: str | None
+    snapshot_url: str | None
+
+
+class VisitOut(BaseModel):
+    id: uuid.UUID
+    society_id: uuid.UUID
+    plate: str
+    plate_display: str | None
+    kind: VisitorKind
+    status: VisitStatus
+    entry_gate: str | None
+    entry_at: datetime | None
+    exit_gate: str | None
+    exit_at: datetime | None
+    visitor_name: str | None
+    unit: str | None
+    pass_until: datetime | None
+
+
+class PassIn(BaseModel):
+    society_id: uuid.UUID
+    plate: str = Field(max_length=20)
+    visitor_name: str = Field(min_length=2, max_length=100)
+    unit: str | None = Field(None, min_length=1, max_length=100, description="House being visited (residents: own house)")
+    gate_ids: list[uuid.UUID] = Field(default_factory=list, max_length=100, description="Empty: every gate")
+    valid_from: datetime
+    valid_until: datetime
+
+
+class PassOut(BaseModel):
+    id: uuid.UUID
+    reference: str
+    society_id: uuid.UUID
+    plate: str
+    plate_display: str | None
+    visitor_name: str
+    unit: str
+    gate_ids: list[uuid.UUID]
+    gate_names: list[str]
+    valid_from: datetime
+    valid_until: datetime
+    status: PassStatus
+    by_resident: bool
+    created_at: datetime
+
+
+class MembershipIn(BaseModel):
+    society_id: uuid.UUID
+    unit: str = Field(min_length=1, max_length=100)
+
+
+class MembershipOut(BaseModel):
+    id: uuid.UUID
+    user_id: uuid.UUID
+    citizen_name: str
+    society_id: uuid.UUID
+    society_name: str
+    unit: str
+    status: MembershipStatus
+    created_at: datetime
+
+
+class RolePermissionsIn(BaseModel):
+    role: Role
+    permissions: list[str]
 
 
 TokenPair.model_rebuild()
