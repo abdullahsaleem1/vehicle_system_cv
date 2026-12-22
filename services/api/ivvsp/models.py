@@ -60,6 +60,7 @@ class AlertType(str, enum.Enum):
     WATCHLIST_HIT = "watchlist_hit"
     CLONE = "clone"
     ANOMALY = "anomaly"
+    SPEED = "speed"
     SUSPICIOUS_REPORT = "suspicious_report"
 
 
@@ -185,9 +186,24 @@ class Camera(Base):
     fps: Mapped[float | None] = mapped_column(Float)
     # port of the vision worker's annotated MJPEG preview (http://<worker-host>:<port>/stream.mjpg), from heartbeats
     preview_port: Mapped[int | None] = mapped_column(Integer)
+    # secret of the running worker's preview: the API signs short-lived viewing links with it, never returns it
+    preview_key: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     zone: Mapped[Zone] = relationship(back_populates="cameras")
+
+
+class DeviceKey(Base):
+    """A camera's own ingest key, so one stolen device cannot report for another camera. Only the hash is stored."""
+    __tablename__ = "device_keys"
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    camera_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cameras.id", ondelete="CASCADE"), index=True)
+    label: Mapped[str] = mapped_column(String(100))
+    key_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 # --------------------------------------------------------------------------- identity

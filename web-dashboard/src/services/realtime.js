@@ -147,8 +147,8 @@ const onEvent = ({ event, data }) => {
       // status, so a missing field must keep the camera's current value rather than reset it
       const patch = { status, health: data.status, lastSeen: Date.now(), edgeCache: data.status === 'offline_caching' ? 1 : 0 };
       if (data.fps != null) patch.fps = Math.round(data.fps);
-      if (status === 'offline') patch.previewUrl = null;
-      else if (data.preview_port != null) patch.previewUrl = B.previewUrl(data.preview_port);
+      if (status === 'offline') patch.previewPort = null;
+      else if (data.preview_port != null) patch.previewPort = data.preview_port;
       store.receiveCameraStatus(code, patch);
       break;
     }

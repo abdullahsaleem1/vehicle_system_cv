@@ -43,6 +43,7 @@ export const ENDPOINTS = {
   },
   zones: '/zones', zone: '/zones/:id',
   cameras: '/cameras', camera: '/cameras/:id', cameraCheck: '/cameras/:id/check', cameraCheckUrl: '/cameras/check-url',
+  cameraPreview: '/cameras/:id/preview', deviceKeys: '/cameras/:id/device-keys', deviceKey: '/cameras/:id/device-keys/:keyId',
   detections: '/detections', similar: '/detections/:id/similar', vehiclePath: '/vehicles/:plate/path',
   alerts: '/alerts', alertAction: '/alerts/:id/actions',
   cases: '/cases', case: '/cases/:id', caseStatus: '/cases/:id/status', caseAssign: '/cases/:id/assign',

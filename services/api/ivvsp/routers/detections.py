@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from .. import audit
 from ..common import normalize_plate, paginate
 from ..db import DB
-from ..deps import ensure_zone_access, require_admin, require_ingest_token, zone_scope
+from ..deps import IngestDevice, ensure_zone_access, require_admin, require_ingest_token, zone_scope
 from ..logic import _json, detection_dict, raise_alert, save_b64_jpeg
 from ..logic import run_detection_rules
 from ..models import AlertType, Camera, CameraHealth, Detection, User, Zone
@@ -29,6 +29,13 @@ ANOMALY_TITLES = {
     "collision_proxy": "Possible collision",
 }
 DETECTION_COUNT_CAP = 10_000      # list totals stop here ("10,000+"), see common.paginate
+
+
+def _ensure_enabled(db: Session, camera_id: uuid.UUID) -> None:
+    """A disabled camera is not monitored. (Edge sync still accepts what was recorded before it was disabled.)"""
+    cam = db.get(Camera, camera_id)
+    if cam is not None and not cam.enabled:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This camera is disabled")
 
 
 def ingest_detection(db: Session, body: DetectionIngest, *, source: str = "live") -> tuple[Detection, bool]:
@@ -69,9 +76,10 @@ def ingest_detection(db: Session, body: DetectionIngest, *, source: str = "live"
 
 
 @router.post("/ingest/detections", response_model=DetectionOut, status_code=201,
-             dependencies=[Depends(require_ingest_token)],
              summary="Vision worker -> API: publish one vehicle detection")
-def ingest(body: DetectionIngest, db: Session = DB):
+def ingest(body: DetectionIngest, device: IngestDevice = Depends(require_ingest_token), db: Session = DB):
+    device.ensure_camera(body.camera_id)
+    _ensure_enabled(db, body.camera_id)
     try:
         det, hit = ingest_detection(db, body, source=body.source or "live")
         db.commit()
@@ -83,9 +91,11 @@ def ingest(body: DetectionIngest, db: Session = DB):
     return data
 
 
-@router.post("/ingest/anomalies", status_code=201, dependencies=[Depends(require_ingest_token)],
+@router.post("/ingest/anomalies", status_code=201,
              summary="Behavior engine (Model 2) -> API: raise an anomaly alert")
-def ingest_anomaly(body: AnomalyIngest, db: Session = DB):
+def ingest_anomaly(body: AnomalyIngest, device: IngestDevice = Depends(require_ingest_token), db: Session = DB):
+    device.ensure_camera(body.camera_id)
+    _ensure_enabled(db, body.camera_id)
     cam = db.get(Camera, body.camera_id)
     if cam is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Camera not found")

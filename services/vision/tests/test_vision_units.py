@@ -159,3 +159,28 @@ def test_readers_agree_within_one_character(a, b, same):
     from ivvsp_vision.anpr import _close
 
     assert _close(a, b) is same and _close(b, a) is same
+
+
+# ------------------------------------------------------------------ live view
+def test_preview_refuses_unsigned_requests():
+    import time
+    import urllib.error
+    import urllib.request
+
+    from ivvsp_vision.worker import Preview, preview_signature
+
+    p = Preview(0)
+    try:
+        p.push(np.zeros((48, 64, 3), np.uint8))
+        base = f"http://127.0.0.1:{p.server.server_address[1]}/snapshot.jpg"
+        soon, past = int(time.time()) + 60, int(time.time()) - 1
+        good = urllib.request.urlopen(f"{base}?expires={soon}&sig={preview_signature(p.key, soon)}")
+        assert good.status == 200 and good.read().startswith(b"\xff\xd8")
+        for query in ("", f"?expires={soon}", f"?expires={soon}&sig=bad", "?expires=x&sig=y",
+                      f"?expires={past}&sig={preview_signature(p.key, past)}",
+                      f"?expires={soon + 1}&sig={preview_signature(p.key, soon)}"):
+            with pytest.raises(urllib.error.HTTPError) as err:
+                urllib.request.urlopen(base + query)
+            assert err.value.code == 403
+    finally:
+        p.server.shutdown()

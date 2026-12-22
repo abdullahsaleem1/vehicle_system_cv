@@ -41,7 +41,7 @@ const FLOWS = [
     icon: 'card-text',
     tone: 'amber',
     title: 'Lost or stolen number plate',
-    body: 'Your plate has been removed or the whole vehicle taken. We place it on the national watchlist immediately.',
+    body: 'Your plate has been removed or the whole vehicle taken. We add it to the IVVSP watchlist once staff confirm your document.',
     cta: 'Report a lost plate',
     requirement: 'Plate and proof of ownership',
   },

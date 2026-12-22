@@ -26,7 +26,7 @@ from .config import get_settings
 from .db import DB, SessionLocal, engine
 from .deps import ADMIN_ROLES, user_from_token
 from .jobs import backup_due, mark_stale_cameras, run_backup, run_purge
-from .logic import media_root
+from .logic import media_root, staff_may_open
 from .metrics import RateLimiter, metrics
 from .models import Evidence, Role
 from .realtime import Client, hub
@@ -182,6 +182,8 @@ def media(path: str, request: Request,
         owned = db.scalar(select(Evidence.id).where(Evidence.file_path == path, Evidence.uploaded_by == user.id))
         if owned is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "File not found")
+    elif not staff_may_open(db, user, target.relative_to(root).as_posix()):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "File not found")
     media_type = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
     return FileResponse(target, media_type=media_type, headers={"Cache-Control": "private, max-age=3600"})
 
