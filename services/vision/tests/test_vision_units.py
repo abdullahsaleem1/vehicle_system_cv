@@ -161,6 +161,83 @@ def test_readers_agree_within_one_character(a, b, same):
     assert _close(a, b) is same and _close(b, a) is same
 
 
+def test_readers_vote():
+    from ivvsp_vision.anpr import count_votes
+
+    text, sure = count_votes([("LEA1856", 0.9), ("LEA1856", 0.8), ("LEA1356", 0.5)])
+    assert text == "LEA1856" and sure > 0.95                                  # two readers agree
+    text, unsure = count_votes([("LEA1856", 0.7), ("LEB1856", 0.6)])
+    assert text == "LEA1856" and unsure < 0.6                                 # they do not: a weak answer
+    assert count_votes([("LEA1856", 0.2), ("", 0.9)])[0] == ""                # nobody is sure
+    assert count_votes([("09MNA30822", 0.99), ("MNA3082", 0.5)])[0] == "MNA3082"    # not a registration: no vote
+    assert count_votes([]) == ("", 0.0)
+
+
+def test_global_reader_decodes_and_loads():
+    from ivvsp_vision.anpr import GLOBAL_OCR_WEIGHTS
+    from ivvsp_vision.global_ocr import ALPHABET, GlobalPlateRecognizer, decode
+
+    probs = np.full((10, 37), 0.001)
+    for i, c in enumerate("LEA1856___"):
+        probs[i, ALPHABET.index(c)] = 0.6 if c == "8" else 0.9
+    assert decode(probs) == ("LEA1856", 0.6)
+    text, conf = GlobalPlateRecognizer(GLOBAL_OCR_WEIGHTS).read(np.full((40, 120, 3), 255, np.uint8))
+    assert isinstance(text, str) and 0.0 <= conf <= 1.0
+
+
+def _pipeline(monkeypatch, boxes, read):
+    """A pipeline whose vehicle detector returns one tracked box per frame and whose plate reader is ``read``."""
+    from types import SimpleNamespace
+
+    import torch
+    from ivvsp_vision import pipeline as P
+
+    todo = iter(boxes)
+
+    class Boxes:
+        def __init__(self, b):
+            self.xyxy, self.id = torch.tensor([b], dtype=torch.float), torch.tensor([1.0])
+            self.cls, self.conf = torch.tensor([2.0]), torch.tensor([0.9])
+
+    monkeypatch.setattr("ultralytics.YOLO", lambda _: SimpleNamespace(
+        track=lambda *a, **k: [SimpleNamespace(boxes=Boxes(next(todo)))], embed=lambda *a, **k: [torch.ones(4)]))
+    monkeypatch.setattr(P, "PlateReader", lambda device: SimpleNamespace(read=read))
+    sent = []
+    return P.VehiclePipeline("cam", sent.append, device="cpu"), sent
+
+
+def test_plate_is_read_on_a_car_driving_away_from_a_slow_camera(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    from ivvsp_vision.anpr import PlateRead
+
+    # The box shrinks all the time. The plate comes into view only in the fourth frame, at 5 frames a second.
+    boxes = [(0, 0, 600 - 60 * i, 600 - 60 * i) for i in range(8)]
+    looks = []
+
+    def read(crop, min_aspect=None):
+        looks.append(crop.shape[1])
+        return PlateRead("LEA1856", "", 0.8, 0.9, (0, 0, 90, 30), crop[:30, :90]) if len(looks) >= 4 else None
+
+    pipe, sent = _pipeline(monkeypatch, boxes, read)
+    t0 = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    for i in range(len(boxes)):
+        pipe.process(np.zeros((720, 720, 3), np.uint8), t0 + timedelta(seconds=i / 5))
+    assert [p["plate"] for p in sent] == ["LEA1856"]
+    assert len(looks) == 5                                    # two agreeing reads, then it stops looking
+
+
+def test_a_parked_car_without_a_plate_in_view_is_checked_less_often(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    looks = []
+    pipe, _ = _pipeline(monkeypatch, [(0, 0, 300, 300)] * 200, lambda crop, min_aspect=None: looks.append(1))
+    t0 = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    for i in range(200):
+        pipe.process(np.zeros((320, 320, 3), np.uint8), t0 + timedelta(seconds=i / 5))
+    assert 24 < len(looks) < 70                               # 200 frames over 40 s: every frame at first, then one a second
+
+
 # ------------------------------------------------------------------ live view
 def test_preview_refuses_unsigned_requests():
     import time

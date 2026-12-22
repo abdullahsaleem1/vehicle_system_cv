@@ -1,8 +1,8 @@
 """Per-camera video pipeline.
 
 For every frame: YOLO11 vehicle detection + ByteTrack. For every track:
-  * plate reads are attempted on the vehicle crop every ``plate_every`` frames while the vehicle is in view and
-    not shrinking (a vehicle is usually closest, and its plate largest, late in its track). Every valid read is a
+  * plate reads are attempted on the vehicle crop every ``plate_interval`` seconds while the vehicle is in view
+    and large enough, whether it drives toward the camera or away from it. Every valid read is a
     vote; the track's plate is the consensus (best-supported text, then a per-character vote among reads of
     the same length), so one bad frame (KAB6678 for KAB6628) does not decide the plate;
   * the sharpest, largest view of the vehicle is kept as the snapshot;
@@ -63,7 +63,9 @@ class TrackInfo:
     plate_votes: dict = field(default_factory=dict)      # text -> summed OCR confidence
     plate_reads: list = field(default_factory=list)      # (text, conf)
     best_plate_conf: float = 0.0                         # crop of the single best read is kept as evidence
-    last_attempt_area: int = 0
+    last_attempt: datetime | None = None
+    looks: int = 0                  # attempts, whether or not a plate was found
+    read_area: float = 0.0          # largest size at which the plate was read
     frames_since_check: int = 0
     last_seen_frame: int = 0
     frames: int = 0
@@ -74,7 +76,9 @@ class TrackInfo:
 class PipelineConfig:
     vehicle_conf: float = 0.35
     imgsz: int = 640
-    plate_every: int = 3            # attempt OCR every N frames per track
+    plate_interval: float = 0.12    # seconds between two attempts to read a track's plate (every 3rd frame at 25 fps)
+    slow_interval: float = 1.0      # ... once max_plate_attempts looks have found no plate (e.g. a parked car, side on)
+    min_reread_area: float = 0.3    # stop when the vehicle's box shrinks below this share of its size at the best read
     max_plate_attempts: int = 24
     confident_votes: float = 1.4    # report immediately once the leading plate has this much summed confidence
     confident_single: float = 0.9   # ... or one read this confident
@@ -277,16 +281,22 @@ class VehiclePipeline:
                     t.best_frame = frame
                     t.best_box = (float(x1), float(y1), float(x2), float(y2))
                 area = (x2 - x1) * (y2 - y1)
-                # read while the vehicle is not moving away (its plate is no smaller than at the last attempt)
-                if (big_enough and not t.reported and t.plate_attempts < self.cfg.max_plate_attempts
-                        and t.frames % self.cfg.plate_every == 1 and area >= 0.8 * t.last_attempt_area):
-                    t.plate_attempts += 1
-                    t.last_attempt_area = max(t.last_attempt_area, area)
+                # At an exit gate vehicles drive away from the camera, and the plate often comes into view only after
+                # the vehicle has started to look smaller. So keep trying until the plate has been read, and stop when
+                # the vehicle is far smaller than it was then. Timed in seconds: slow cameras get enough attempts too.
+                wait = self.cfg.plate_interval if t.looks < self.cfg.max_plate_attempts else self.cfg.slow_interval
+                due = t.last_attempt is None or (when - t.last_attempt).total_seconds() >= wait
+                if (big_enough and not t.reported and t.plate_attempts < self.cfg.max_plate_attempts and due
+                        and area >= self.cfg.min_reread_area * t.read_area):
+                    t.last_attempt, t.looks = when, t.looks + 1
                     read = self.plates.read(frame[y1:y2, x1:x2], min_aspect=self._plate_aspect(cls))
+                    if read:
+                        t.plate_attempts += 1        # looks that found no plate do not use up the attempts
                     if read and not read.text and t.plate_crop is None and read.crop is not None:
                         # a plate is in view but could not be read: keep its crop, so the report says so
                         t.plate_crop, t.plate_box = read.crop, read.box
                     if read and read.text:
+                        t.read_area = max(t.read_area, area)
                         self._add_read(t, read)
                         if self._plate_confident(t) and t.frames >= self.cfg.min_track_frames:
                             self._report(t, when)

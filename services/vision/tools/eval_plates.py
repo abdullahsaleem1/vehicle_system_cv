@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 
 import cv2
+import torch
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "services" / "vision"))
@@ -39,10 +40,10 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--gt", default=str(REPO / "ocr_integration" / "ground_truth.csv"))
     ap.add_argument("--out")
-    ap.add_argument("--engine", choices=["auto", "ensemble", "model", "easyocr"], default="auto", help="plate reader to test")
+    ap.add_argument("--engine", choices=["auto", "vote", "ensemble", "model", "easyocr"], default="auto", help="plate reader to test")
     args = ap.parse_args()
     rows = [r for r in csv.DictReader(open(args.gt, encoding="utf-8")) if r["plate_text"]]
-    reader = PlateReader(device=0, engine=args.engine)
+    reader = PlateReader(device=0 if torch.cuda.is_available() else "cpu", engine=args.engine)
     results, t0 = [], time.perf_counter()
     for r in rows:
         img = cv2.imread(str(REPO / r["image"]))
