@@ -8,7 +8,7 @@ import { useSignOut } from '../../services/authService';
 import { notificationService } from '../../services/dataService';
 import { useRealtime } from '../../services/realtime';
 import { useNotifications, useNow, useLookups } from '../../hooks/useData';
-import { getMenu, matchMenu, ROLE_LABEL } from './menuConfig';
+import { getMenu, homePath, matchMenu, ROLE_LABEL } from './menuConfig';
 import { ROLE_BASE } from '../../data/constants';
 import { timeAgo } from '../../utils/format';
 import { TONES } from '../../theme';
@@ -74,7 +74,7 @@ const AppHeader = () => {
   const page = matchMenu(getMenu(user), location.pathname);
   const sub = location.pathname.split('/')[3];
   const crumbs = [
-    { title: <a onClick={() => navigate(`${base}/dashboard`)}>{ROLE_LABEL[user.role]}</a> },
+    { title: <a onClick={() => navigate(homePath(user))}>{ROLE_LABEL[user.role]}</a> },
     { title: page ? <a onClick={() => navigate(page.key)}>{page.label}</a> : 'Dashboard' },
     ...(sub ? [{ title: sub }] : []),
   ];

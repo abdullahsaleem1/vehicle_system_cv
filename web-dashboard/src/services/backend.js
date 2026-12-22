@@ -7,7 +7,7 @@
 // Zones, users, watchlist entries, detections and notifications keep their UUIDs (pages show names or plates).
 import { API_URL } from '../config';
 import useAuthStore from '../store/authStore';
-import { DEFAULT_PERMISSIONS } from '../data/constants';
+import { modulesFor } from '../data/constants';
 
 export const API_ORIGIN = new URL(API_URL, window.location.href).origin;   // e.g. http://192.168.1.20:8080
 const API_HOST = new URL(API_URL, window.location.href).hostname;
@@ -57,18 +57,23 @@ export const toDashUser = (u) => {
     id: String(u.id), name: u.name, email: u.email, phone: u.phone || '', role: u.role, zoneId: u.zone_id ?? null,
     active: u.is_active !== false, createdAt: ts(u.created_at), lastLoginAt: ts(u.last_login_at),
     mfaEnabled: !!u.mfa_enabled, mfaRequired: !!u.mfa_required, lockedUntil: u.locked_until ? ts(u.locked_until) : null,
-    permissions: { ...(DEFAULT_PERMISSIONS[u.role] || {}) },
+    zoneIds: u.zone_ids?.map(String) ?? null, gateIds: u.gate_ids?.map(String) ?? null, societyId: u.society_id ?? null,
+    can: u.permissions || [], permissions: modulesFor(u.role, u.permissions || []),
   };
 };
+// where a staff account works: zones, gates or a whole society, depending on the role
+const placeOf = (v) => ({
+  zone_id: v.zoneIds?.[0] || null, zone_ids: v.zoneIds?.slice(1) || [], gate_ids: v.gateIds || [], society_id: v.societyId || null,
+});
 export const toApiUserCreate = (v) => ({
   name: v.name, email: v.email, password: v.password, role: v.role, phone: v.phone || null,
-  zone_id: v.role === 'super_admin' ? null : v.zoneId || null,
+  ...placeOf(v),
 });
 export const toApiUserUpdate = (p) => {
   const out = {};
   if ('name' in p) out.name = p.name;
   if ('role' in p) out.role = p.role;
-  if ('zoneId' in p) out.zone_id = p.zoneId;
+  if ('zoneIds' in p) Object.assign(out, placeOf(p));
   if ('active' in p) out.is_active = p.active;
   return out;
 };
@@ -83,7 +88,7 @@ export const toDashZone = (z, i = 0) => {   // i: position in the list, picks a 
   return {
     id: String(z.id), name: z.name, area: z.description || z.city || '', city: z.city || '',
     color: t.map_color || ZONE_COLORS[i % ZONE_COLORS.length], boundary: pts,
-    center: [z.center_lat, z.center_lng], cameraCount: z.camera_count ?? 0, createdAt: ts(z.created_at),
+    societyId: z.society_id ?? null, center: [z.center_lat, z.center_lng], cameraCount: z.camera_count ?? 0, createdAt: ts(z.created_at),
     thresholds: {
       speedLimit: t.speed_limit_kmh ?? 70,
       minConfidence: Math.round((t.min_plate_confidence ?? 0.4) * 100),
@@ -95,6 +100,7 @@ export const toApiZone = (d) => {
   const out = {};
   if (d.name !== undefined) out.name = d.name;
   if (d.area !== undefined) out.description = d.area;
+  if (d.societyId) out.society_id = d.societyId;
   if (d.boundary) {
     const ring = d.boundary.map(([lat, lng]) => [lng, lat]);
     out.boundary = { type: 'Polygon', coordinates: [[...ring, ring[0]]] };
@@ -123,7 +129,7 @@ export const toDashCamera = (c) => {
     id: cameraCode(c.id), uuid: String(c.id),
     name: c.name, zoneId: String(c.zone_id), lat: c.lat, lng: c.lng, ip: c.ip_address || '', streamUrl: c.stream_url,
     status, health: c.health_status, enabled: c.enabled !== false, isEdge: !!c.is_edge, fps: c.fps ? Math.round(c.fps) : 0,
-    lastSeen: ts(c.last_seen_at), installedAt: ts(c.created_at),
+    gateId: c.gate_id ?? null, gateDirection: c.gate_direction ?? null, lastSeen: ts(c.last_seen_at), installedAt: ts(c.created_at),
     edgeCache: c.health_status === 'offline_caching' ? 1 : 0, // the API reports "caching", not a count
     previewPort: status !== 'offline' ? c.preview_port || null : null,
   };
@@ -139,6 +145,7 @@ export const toApiCamera = (d) => {
   if (d.streamUrl !== undefined) out.stream_url = d.streamUrl;
   if (d.lat !== undefined) out.lat = d.lat;
   if (d.lng !== undefined) out.lng = d.lng;
+  if (d.gateId !== undefined) { out.gate_id = d.gateId || null; out.gate_direction = d.gateId ? d.gateDirection : null; }
   return out;
 };
 
@@ -320,7 +327,7 @@ export const toDashSettings = (p) => ({
   retention: {
     detections: p.retention_days?.detections_unlinked ?? 90, caseExtraDays: p.retention_days?.case_linked_after_close ?? 180,
     reports: p.retention_days?.reports ?? 365, auditLogs: p.retention_days?.audit_logs ?? 1825,
-    notifications: p.retention_days?.notifications ?? 90,
+    notifications: p.retention_days?.notifications ?? 90, gateLog: p.retention_days?.gate_log ?? 90,
   },
   anonymization: {
     cnic: p.anonymize?.cnic_in_exports ?? true, phone: p.anonymize?.phone_in_exports ?? true,
@@ -331,6 +338,7 @@ export const toApiSettings = (s) => ({
   retention_days: {
     detections_unlinked: s.retention.detections, case_linked_after_close: s.retention.caseExtraDays,
     reports: s.retention.reports, audit_logs: s.retention.auditLogs, notifications: s.retention.notifications ?? 90,
+    gate_log: s.retention.gateLog ?? 90,
   },
   anonymize: {
     cnic_in_exports: s.anonymization.cnic, phone_in_exports: s.anonymization.phone, citizen_name: s.anonymization.citizenName,

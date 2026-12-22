@@ -63,7 +63,7 @@ const CameraTile = ({ cam, last, now, onClick }) => {
 };
 
 const LiveMonitor = () => {
-  const { cameras, detections: liveDetections, zones, user } = useScoped();
+  const { cameras, detections: liveDetections, zones } = useScoped();
   const { connected, reconnectIn, discarded, mode } = useRealtime();
   const [frozen, setFrozen] = useState(null); // pause = freeze what is on screen while recording continues
   const paused = frozen !== null;
@@ -135,7 +135,7 @@ const LiveMonitor = () => {
             <CardHead icon={<ThunderboltOutlined />} title="Detection Stream" right={<Pill tone="neutral">{feed.length} shown</Pill>} />
             <div className="toolbar" style={{ marginBottom: 14 }}>
               <Input allowClear prefix={<SearchOutlined />} placeholder="Plate, colour or type" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 190 }} />
-              {user.role === 'super_admin' && <Select value={zoneFilter} onChange={(v) => { setZoneFilter(v); setCamFilter('all'); }} style={{ width: 130 }} options={[{ value: 'all', label: 'All zones' }, ...zones.map((z) => ({ value: z.id, label: z.name }))]} />}
+              {zones.length > 1 && <Select value={zoneFilter} onChange={(v) => { setZoneFilter(v); setCamFilter('all'); }} style={{ width: 130 }} options={[{ value: 'all', label: 'All zones' }, ...zones.map((z) => ({ value: z.id, label: z.name }))]} />}
               <Select value={camFilter} onChange={setCamFilter} style={{ width: 130 }} options={[{ value: 'all', label: 'All cameras' }, ...visibleCams.map((c) => ({ value: c.id, label: c.id }))]} />
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--text-2)' }}><Switch size="small" checked={flaggedOnly} onChange={setFlaggedOnly} /> Flagged only</span>
             </div>

@@ -1,6 +1,7 @@
-﻿"""Seed demo data: Lahore zones and cameras, one account per role, a simulated vehicle
-registry (in place of NADRA), watchlist entries, advisories and a week of synthetic
-detection history for the analytics charts.
+"""Seed demo data: Lahore zones and cameras, one account per role, a simulated vehicle
+registry (in place of NADRA), watchlist entries, advisories, a week of synthetic
+detection history for the analytics charts, and one invented gated town (Ravi Gardens)
+with two sectors, four gates, residents, visitor passes and three days of gate log.
 
     .\\yolo_env\\Scripts\\python.exe services/api/scripts/seed.py [--registry 5000] [--history 1500]
 
@@ -23,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sqlalchemy import func, select  # noqa: E402
 
 from ivvsp import crypto  # noqa: E402
+from ivvsp.gates import record_passage  # noqa: E402
 from ivvsp.db import SessionLocal  # noqa: E402
 from ivvsp.models import (  # noqa: E402
     Advisory,
@@ -30,12 +32,20 @@ from ivvsp.models import (  # noqa: E402
     CitizenVehicle,
     CameraHealth,
     Detection,
+    Gate,
+    GateDirection,
+    MembershipStatus,
     RegistrationStatus,
     RegistryVehicle,
     Role,
+    Society,
+    SocietyMembership,
+    StaffGate,
+    StaffZone,
     SystemSetting,
     User,
     VehicleVerification,
+    VisitorPass,
     WatchlistEntry,
     WatchReason,
     Zone,
@@ -89,6 +99,17 @@ PROVINCES = [("Punjab", ["LEA", "LEB", "LEC", "LED", "LEE", "LEF", "LEH", "LZ", 
              ("Islamabad", ["ICT", "IDA", "IDB"]),
              ("Sindh", ["BKH", "BMK", "AJR", "KHI"]),
              ("Khyber Pakhtunkhwa", ["PRA", "PRB", "MRD"])]
+# One invented gated town. Real societies are not named, because none of this is their data.
+SECTORS = [
+    ("Ravi Gardens Sector A", "Main Boulevard, commercial area and Gates 1 and 2", box(31.360, 74.170, 31.375, 74.190)),
+    ("Ravi Gardens Sector B", "Houses, school and Gates 3 and 4", box(31.375, 74.170, 31.390, 74.190)),
+]
+GATES = [  # name, sector index, lat, lng, one camera for both directions?
+    ("Gate 1 Main Boulevard", 0, 31.3602, 74.1800, False),
+    ("Gate 2 Commercial", 0, 31.3680, 74.1898, False),
+    ("Gate 3 School Road", 1, 31.3790, 74.1702, False),
+    ("Gate 4 Canal Side", 1, 31.3898, 74.1800, True),
+]
 # Plates seen in the repository's sample images; included so live demos find registry records.
 KNOWN_PLATES = ["JGL2195", "LEA1856", "LEF3503", "LE4787", "LEB5521", "LEH8899"]
 
@@ -158,7 +179,7 @@ def main() -> int:
         add_user("Officer Model Town", "officer.modeltown@ivvsp.example.com", Role.OFFICER, zones[2], "03000000006")
         citizen_cnic = "35202-1111111-1"
         demo_citizen = add_user("Demo Citizen", "citizen@ivvsp.example.com", Role.CITIZEN, phone="03111111111", cnic=citizen_cnic)
-        add_user("Second Citizen", "citizen2@ivvsp.example.com", Role.CITIZEN, phone="03222222222", cnic="35202-2222222-2")
+        second_citizen = add_user("Second Citizen", "citizen2@ivvsp.example.com", Role.CITIZEN, phone="03222222222", cnic="35202-2222222-2")
         db.flush()
 
         # ---- simulated vehicle registry (no NADRA access) ----
@@ -201,8 +222,111 @@ def main() -> int:
                         "Use fog lights and keep distance.", created_by=admin.id))
         db.add(SystemSetting(key="privacy", value=PrivacySettings().model_dump(), updated_by=admin.id))
 
-        # ---- synthetic history for charts (clearly marked source='seed') ----
+        # ---- one gated town with several gates ----
+        town = Society(name="Ravi Gardens", city="Lahore")
+        db.add(town)
+        db.flush()
+        sectors = []
+        for name, desc, poly in SECTORS:
+            ring = poly["coordinates"][0]
+            z = Zone(name=name, description=desc, city="Lahore", boundary=poly, society_id=town.id,
+                     center_lat=sum(p[1] for p in ring[:-1]) / 4, center_lng=sum(p[0] for p in ring[:-1]) / 4,
+                     alert_thresholds={"min_plate_confidence": 0.4})
+            db.add(z)
+            sectors.append(z)
+        db.flush()
+        gates, gate_cams = [], {}
+        for n, (name, si, lat, lng, shared) in enumerate(GATES):
+            g = Gate(name=name, zone_id=sectors[si].id)
+            db.add(g)
+            db.flush()
+            gates.append(g)
+            for k, way in enumerate([GateDirection.BOTH] if shared else [GateDirection.ENTRY, GateDirection.EXIT]):
+                ip = f"10.20.{n + 1}.{k + 11}"
+                label = {"entry": "Entry", "exit": "Exit", "both": "Both Ways"}[way.value]
+                c = Camera(name=f"{name} {label}", zone_id=g.zone_id, gate_id=g.id, gate_direction=way, ip_address=ip,
+                           stream_url=f"rtsp://{ip}:554/stream1", lat=lat, lng=lng + k * 0.0002,
+                           health_status=CameraHealth.OFFLINE)
+                db.add(c)
+                for d in ([GateDirection.ENTRY, GateDirection.EXIT] if shared else [way]):
+                    gate_cams[(g.id, d)] = c
+        db.flush()
+
+        def add_town_staff(name, email, role, phone, where, zone_list=(), gate_list=()):
+            first = zone_list[0] if zone_list else next((z for g in gate_list for z in sectors if z.id == g.zone_id), None)
+            u = add_user(name, email, role, first, phone)
+            creds[-1] = (*creds[-1][:3], where)
+            u.society_id = town.id
+            db.flush()
+            db.add_all([StaffZone(user_id=u.id, zone_id=z.id) for z in zone_list[1:]])
+            db.add_all([StaffGate(user_id=u.id, gate_id=g.id) for g in gate_list])
+            return u
+
+        add_town_staff("Ravi Gardens Admin", "society.admin@ivvsp.example.com", Role.SOCIETY_ADMIN, "03000000007", "Ravi Gardens")
+        add_town_staff("Ravi Gardens Supervisor", "supervisor.ravi@ivvsp.example.com", Role.ZONE_ADMIN, "03000000008", "Sectors A and B", sectors)
+        add_town_staff("Control Room Operator", "operator.ravi@ivvsp.example.com", Role.OPERATOR, "03000000009", "Sectors A and B", sectors)
+        guard = add_town_staff("Guard Gates 1 and 2", "guard.gate1@ivvsp.example.com", Role.GUARD, "03000000010", "Gates 1 and 2", gate_list=gates[:2])
+        add_town_staff("Guard Gate 3", "guard.gate3@ivvsp.example.com", Role.GUARD, "03000000011", "Gate 3", gate_list=gates[2:3])
+        add_town_staff("Ravi Gardens Auditor", "auditor.ravi@ivvsp.example.com", Role.AUDITOR, "03000000012", "Ravi Gardens")
+        add_town_staff("Officer Ravi Gardens", "officer.ravi@ivvsp.example.com", Role.OFFICER, "03000000013", "Sectors A and B", sectors)
+
+        # Residents: the demo citizen, and households nobody signs in as. The second citizen is waiting for approval.
         now = datetime.now(timezone.utc)
+        db.add(SocietyMembership(user_id=demo_citizen.id, society_id=town.id, unit="House 12, Street 4, Sector A",
+                                 status=MembershipStatus.APPROVED))
+        db.add(SocietyMembership(user_id=second_citizen.id, society_id=town.id, unit="House 7, Street 9, Sector B"))
+        cars = [r for r in rows if r.body_type != "Motorcycle" and r.plate not in KNOWN_PLATES
+                and r.status == RegistrationStatus.REGISTERED]
+        rng.shuffle(cars)
+        no_login = hash_password(strong_password())
+        resident_plates = []
+        for n, car in enumerate(cars[:40]):
+            home = User(name=f"{rng.choice(FIRST)} {rng.choice(LAST)}", email=f"resident{n + 1}@ivvsp.example.com",
+                        password_hash=no_login, role=Role.CITIZEN, is_verified=True)
+            db.add(home)
+            db.flush()
+            db.add(SocietyMembership(user_id=home.id, society_id=town.id, status=MembershipStatus.APPROVED,
+                                     unit=f"House {rng.randint(1, 60)}, Street {rng.randint(1, 20)}, Sector {rng.choice('AB')}"))
+            db.add(CitizenVehicle(owner_id=home.id, plate=car.plate, make=car.make, model=car.model, color=car.color,
+                                  year=car.year, verification=VehicleVerification.VERIFIED))
+            resident_plates.append(car.plate)
+
+        # Three days of entries and exits, oldest first, through the same code that handles live cameras
+        look = {r.plate: (r.color.lower(), "motorcycle" if r.body_type == "Motorcycle" else "car") for r in rows}
+        visitor_plates = [c.plate for c in cars[40:100]]
+        passages = []
+        for day in range(3):
+            for _ in range(60):
+                kind = rng.choices(["resident", "visitor", "unknown"], weights=[60, 25, 15])[0]
+                plate = rng.choice(resident_plates) if kind == "resident" else rng.choice(visitor_plates)
+                come = now - timedelta(days=day, minutes=rng.randint(90, 1400))
+                go = come + timedelta(minutes=rng.randint(15, 420))
+                if kind == "visitor":
+                    db.add(VisitorPass(
+                        reference=f"VP-DEMO-{len(passages) + 1:04d}", society_id=town.id, plate=plate, created_by=guard.id,
+                        visitor_name=f"{rng.choice(FIRST)} {rng.choice(LAST)}", valid_from=come - timedelta(minutes=30),
+                        unit=f"House {rng.randint(1, 60)}, Street {rng.randint(1, 20)}, Sector {rng.choice('AB')}",
+                        valid_until=go + timedelta(hours=1)))
+                passages.append((come, plate, GateDirection.ENTRY, rng.choice(gates)))
+                if go < now - timedelta(minutes=10):
+                    passages.append((go, plate, GateDirection.EXIT, rng.choice(gates)))
+        for ts, plate, way, g in sorted(passages, key=lambda x: x[0]):
+            cam = gate_cams[(g.id, way)]
+            color, vtype = look[plate]
+            det = Detection(camera_id=cam.id, zone_id=cam.zone_id, plate=plate, vehicle_type=vtype, color=color,
+                            plate_confidence=round(rng.uniform(0.8, 0.98), 3), vehicle_confidence=round(rng.uniform(0.8, 0.97), 3),
+                            vehicle_type_confidence=round(rng.uniform(0.7, 0.95), 3), color_confidence=round(rng.uniform(0.6, 0.9), 3),
+                            source="seed", detected_at=ts)
+            db.add(det)
+            db.flush()
+            record_passage(db, gate=g, society=town, plate=plate, direction=way, at=ts, detection=det)
+        for n, (car, hours, only) in enumerate([(cars[100], 6, []), (cars[101], 30, [str(gates[0].id)])]):   # not here yet
+            db.add(VisitorPass(reference=f"VP-DEMO-NEXT{n + 1}", society_id=town.id, plate=car.plate, created_by=demo_citizen.id,
+                               host_id=demo_citizen.id, visitor_name=f"{rng.choice(FIRST)} {rng.choice(LAST)}",
+                               unit="House 12, Street 4, Sector A", gate_ids=only, valid_from=now,
+                               valid_until=now + timedelta(hours=hours)))
+
+        # ---- synthetic history for charts (clearly marked source='seed') ----
         plate_list = list(plates)
         types = ["car"] * 6 + ["motorcycle"] * 3 + ["bus", "truck"]
         for _ in range(args.history):
@@ -220,11 +344,11 @@ def main() -> int:
         CRED_FILE.write_text(
             "# IVVSP demo accounts (local only, git-ignored)\n\n"
             "Generated by `scripts/seed.py`. Use these to sign in to the dashboard, the mobile app or `/docs`.\n\n"
-            "| Role | Email | Password | Zone |\n|---|---|---|---|\n"
+            "| Role | Email | Password | Works at |\n|---|---|---|---|\n"
             + "".join(f"| {r} | {e} | `{p}` | {z} |\n" for r, e, p, z in creds)
             + "\nThe Demo Citizen owns plate **LEA-1856** in the simulated registry (auto-verifies in My Vehicles).\n",
             encoding="utf-8")
-        print(f"Seeded {len(zones)} zones, {len(cams)} cameras, {len(creds)} users, {len(rows)} registry vehicles, "
+        print(f"Seeded {len(zones)} city zones, {len(cams)} city cameras, Ravi Gardens with {len(gates)} gates, {len(creds)} users, {len(rows)} registry vehicles, "
               f"3 watchlist entries, {args.history} synthetic detections.")
         print(f"Demo credentials written to {CRED_FILE}")
     return 0

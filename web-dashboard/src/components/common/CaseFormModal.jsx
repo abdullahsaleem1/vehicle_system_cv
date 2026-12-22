@@ -4,6 +4,7 @@ import { caseService } from '../../services/dataService';
 import { useAction } from '../../hooks/useData';
 import useAuthStore from '../../store/authStore';
 import { CASE_TYPES, PRIORITIES } from '../../data/constants';
+import { worksIn } from '../../utils/access';
 
 // Create-case dialog shared by Cases, Alerts and Citizen Reports (UC-05).
 const CaseFormModal = ({ open, onClose, prefill = {}, onCreated }) => {
@@ -12,8 +13,8 @@ const CaseFormModal = ({ open, onClose, prefill = {}, onCreated }) => {
   const zones = useDataStore((s) => s.zones);
   const users = useDataStore((s) => s.users);
   const [run, busy] = useAction();
-  const officersIn = (zoneId) => users.filter((u) => u.role === 'officer' && u.active && (!zoneId || u.zoneId === zoneId));
-  const initial = { priority: 'Medium', type: 'Other', zoneId: user.role === 'zone_admin' ? user.zoneId : undefined, ...prefill };
+  const officersIn = (zoneId) => users.filter((u) => u.role === 'officer' && u.active && (!zoneId || worksIn(u, zoneId)));
+  const initial = { priority: 'Medium', type: 'Other', zoneId: user.zoneId || (zones.length === 1 ? zones[0].id : undefined), ...prefill };
   // a suggested type this deployment does not have (the API has fewer types than the demo data) falls back to Other,
   // so the form shows exactly what will be saved
   if (!CASE_TYPES.includes(initial.type)) initial.type = 'Other';
@@ -34,7 +35,7 @@ const CaseFormModal = ({ open, onClose, prefill = {}, onCreated }) => {
           <Form.Item name="type" label="Case type" rules={[{ required: true }]}><Select options={CASE_TYPES.map((t) => ({ value: t }))} /></Form.Item>
           <Form.Item name="priority" label="Priority" rules={[{ required: true }]}><Select options={PRIORITIES.map((t) => ({ value: t }))} /></Form.Item>
           <Form.Item name="zoneId" label="Zone" rules={[{ required: true, message: 'Select a zone' }]}>
-            <Select disabled={user.role === 'zone_admin'} placeholder="Select zone" onChange={() => form.setFieldValue('assignedTo', undefined)} options={zones.map((z) => ({ value: z.id, label: `${z.name} - ${z.area}` }))} />
+            <Select disabled={zones.length === 1} placeholder="Select zone" onChange={() => form.setFieldValue('assignedTo', undefined)} options={zones.map((z) => ({ value: z.id, label: `${z.name} - ${z.area}` }))} />
           </Form.Item>
           <Form.Item noStyle shouldUpdate={(a, b) => a.zoneId !== b.zoneId}>
             {({ getFieldValue }) => (

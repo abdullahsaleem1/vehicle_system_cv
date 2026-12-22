@@ -65,7 +65,7 @@ const AuditLogs = () => {
 
   return (
     <div>
-      <PageTop title="Audit Logs" sub={user.role === 'super_admin' ? 'Every significant action across the platform. Entries are append-only and cannot be edited or deleted.' : 'Actions in your zone and your own activity. Entries are append-only and cannot be edited or deleted.'}
+      <PageTop title="Audit Logs" sub={user.role === 'super_admin' ? 'Every significant action across the platform. Entries are append-only and cannot be edited or deleted.' : 'Actions in the places you are responsible for, and your own activity. Entries are append-only and cannot be edited or deleted.'}
         right={<Pill tone="neutral"><LockOutlined /> Append-only · hash-chained</Pill>} />
       <Card>
         <div className="toolbar">
@@ -75,7 +75,7 @@ const AuditLogs = () => {
           <RangePicker onChange={(r) => setF({ ...f, range: r })} />
           <span style={{ flex: 1 }} />
           <Space wrap>
-            {user.role === 'super_admin' && (
+            {(USE_MOCK_DATA ? user.role === 'super_admin' : true) && (
               <Tooltip title="Re-computes the hash chain to prove no entry was altered or removed">
                 <Button icon={<SafetyCertificateOutlined />} loading={checking} onClick={verify}>Verify integrity</Button>
               </Tooltip>

@@ -7,6 +7,7 @@ import { message } from '../../utils/toast';
 import { authService, accountService } from '../../services/authService';
 import useAuthStore from '../../store/authStore';
 import { ROLE_BASE } from '../../data/constants';
+import { homePath } from '../../components/layout/menuConfig';
 import { USE_MOCK_AUTH, REQUIRE_OTP, MOCK_OTP } from '../../config';
 
 const FEATURES = [
@@ -41,7 +42,7 @@ const Login = () => {
     return () => clearTimeout(t);
   }, [lockLeft]);
 
-  if (isAuthenticated && signedIn && ROLE_BASE[signedIn.role]) return <Navigate to={`${ROLE_BASE[signedIn.role]}/dashboard`} replace />;
+  if (isAuthenticated && signedIn && ROLE_BASE[signedIn.role]) return <Navigate to={homePath(signedIn)} replace />;
 
   const showError = (err) => {
     const d = err?.details || {};
@@ -53,7 +54,7 @@ const Login = () => {
   const finish = ({ user, session }) => {
     setAuth(user, session);
     message.success(`Welcome back, ${user.name}`);
-    navigate(`${ROLE_BASE[user.role]}/dashboard`, { replace: true });
+    navigate(homePath(user), { replace: true });
   };
 
   const handleLogin = async (values) => {

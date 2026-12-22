@@ -74,7 +74,7 @@ const Reports = () => {
           <Input allowClear prefix={<SearchOutlined />} placeholder="Search reports" style={{ width: 220 }} value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
           <Select value={f.status} onChange={(v) => setF({ ...f, status: v })} style={{ width: 160 }} options={[{ value: 'open', label: 'Needs attention' }, { value: 'all', label: 'All statuses' }, ...REPORT_STATUSES.map((s) => ({ value: s }))]} />
           <Select value={f.kind} onChange={(v) => setF({ ...f, kind: v })} style={{ width: 180 }} options={[{ value: 'all', label: 'All report types' }, ...Object.entries(REPORT_KINDS).map(([value, label]) => ({ value, label }))]} />
-          {user.role === 'super_admin' && <Select value={f.zone} onChange={(v) => setF({ ...f, zone: v })} style={{ width: 130 }} options={[{ value: 'all', label: 'All zones' }, ...zones.map((z) => ({ value: z.id, label: z.name }))]} />}
+          {zones.length > 1 && <Select value={f.zone} onChange={(v) => setF({ ...f, zone: v })} style={{ width: 130 }} options={[{ value: 'all', label: 'All zones' }, ...zones.map((z) => ({ value: z.id, label: z.name }))]} />}
         </div>
         <Table rowKey="id" size="middle" columns={columns} dataSource={rows} pagination={{ pageSize: 10, showSizeChanger: false }} scroll={{ x: 800 }}
           onRow={(x) => ({ onClick: () => setSel(x.id), className: 'clickable-row' })} locale={{ emptyText: 'No reports match these filters' }} />

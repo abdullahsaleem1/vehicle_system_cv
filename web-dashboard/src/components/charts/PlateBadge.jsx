@@ -7,8 +7,8 @@ const PlateBadge = ({ plate, size = 1 }) => (
     border: `${2.5 * size}px solid #172033`,
     boxShadow: '0 1px 2px rgba(16,24,40,0.06), 0 4px 10px -2px rgba(16,24,40,0.10)',
   }}>
-    <span style={{ fontSize: 9 * size, letterSpacing: 2.5, fontWeight: 700, color: '#15803D' }}>PAKISTAN</span>
-    <span style={{ fontFamily: "ui-monospace, 'Courier New', monospace", fontWeight: 800, fontSize: 36 * size, letterSpacing: 3 * size, color: '#172033', lineHeight: 1.1 }}>
+    <span style={{ fontSize: 9 * size, letterSpacing: 2.5 * size, fontWeight: 700, color: '#15803D' }}>PAKISTAN</span>
+    <span style={{ fontFamily: "ui-monospace, 'Courier New', monospace", fontWeight: 800, fontSize: 36 * size, letterSpacing: 3 * size, color: '#172033', lineHeight: 1.1, whiteSpace: 'nowrap' }}>
       {plate}
     </span>
   </div>

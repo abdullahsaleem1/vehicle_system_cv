@@ -7,17 +7,16 @@ import {
 import { StatCard, Card, CardHead, ViewAll, Pill, PageTop } from '../../components/ui/Card';
 import { LatestDetection, AlertRows, RecentDetections, VehicleAttributes, CameraStatusGrid, CasePipeline, ActivityFeed } from '../shared/dashParts';
 import ColumnChart from '../../components/charts/ColumnChart';
-import { useScoped, useNow, useLookups, useRoleNav, useRate, useDetectionsToday } from '../../hooks/useData';
+import { useScoped, useNow, useRoleNav, useRate, useDetectionsToday } from '../../hooks/useData';
 import useDataStore from '../../store/dataStore';
 
 const ZoneAdminDashboard = () => {
   const nav = useRoleNav();
   const { user, cameras, alerts, cases, detections, reports, zones, auditLogs } = useScoped();
   const watchlist = useDataStore((s) => s.watchlist);
-  const { zoneName } = useLookups();
   const now = useNow(5000);
   const rate = useRate(detections);
-  const zone = zones[0];
+  const zone = zones.length === 1 ? zones[0] : null;
   const awaiting = alerts.filter((a) => a.status === 'New');
   const active = alerts.filter((a) => a.status !== 'Closed');
   const escalated = alerts.filter((a) => a.status === 'Escalated');
@@ -38,12 +37,12 @@ const ZoneAdminDashboard = () => {
   return (
     <div>
       <PageTop
-        title={`${zoneName(user.zoneId)} Operations`}
-        sub={`${zone?.area || ''}. You only see data from this zone. Alerts that nobody acknowledges are escalated automatically.`}
+        title={zones.length === 1 ? `${zones[0].name} Operations` : `Operations in ${zones.length} zones`}
+        sub={`${zone?.area ? `${zone.area}. ` : ''}You only see data from your own zones. Alerts that nobody acknowledges are escalated automatically.`}
         right={(
           <>
-            <Pill tone="neutral">Speed limit {zone?.thresholds.speedLimit} km/h</Pill>
-            <Pill tone="neutral">Min. confidence {zone?.thresholds.minConfidence}%</Pill>
+            {zone && <Pill tone="neutral">Speed limit {zone.thresholds.speedLimit} km/h</Pill>}
+            {zone && <Pill tone="neutral">Min. confidence {zone.thresholds.minConfidence}%</Pill>}
             <Pill tone={hitsToday ? 'danger' : 'neutral'} dot={!!hitsToday}>{hitsToday} watchlist hit{hitsToday === 1 ? '' : 's'} today</Pill>
           </>
         )}
