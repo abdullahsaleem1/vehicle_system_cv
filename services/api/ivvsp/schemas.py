@@ -316,6 +316,31 @@ class Heartbeat(BaseModel):
     fps: float | None = None
     detail: str | None = None
     preview_port: int | None = Field(None, ge=1, le=65535, description="worker's MJPEG preview port, if any")
+    preview_key: str | None = Field(None, min_length=32, max_length=64,
+                                    description="secret the worker checks viewing links with (new at each start)")
+
+
+class PreviewLink(BaseModel):
+    port: int
+    path: str = Field(description="path and signed query on the worker's host")
+    expires_in: int
+
+
+class DeviceKeyIn(BaseModel):
+    label: str = Field(min_length=2, max_length=100, description="e.g. the edge box or worker that will use it")
+
+
+class DeviceKeyOut(ORM):
+    id: uuid.UUID
+    camera_id: uuid.UUID
+    label: str
+    created_at: datetime
+    last_used_at: datetime | None
+    revoked_at: datetime | None
+
+
+class DeviceKeyCreated(DeviceKeyOut):
+    key: str = Field(description="shown once; only its hash is stored")
 
 
 # ------------------------------------------------------------------ detections

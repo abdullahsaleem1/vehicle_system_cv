@@ -173,15 +173,16 @@ async def create_report(
 
     managers = zone_managers(db, zone_id)
     if report_type in (ReportType.LOST_PLATE, ReportType.STOLEN_PLATE):
-        # FR-13: flag immediately to prevent misuse; a zone admin then verifies ownership.
+        # FR-13: staff check ownership before the plate goes on the live watchlist, otherwise anyone could have
+        # any car stopped. Until then a sighting raises only a low-severity alert.
         if active_watch_entry(db, p) is None:
             w = WatchlistEntry(plate=p, reason=WatchReason.STOLEN if report_type == ReportType.STOLEN_PLATE
-                               else WatchReason.LOST_PLATE, status=WatchStatus.ACTIVE,
-                               notes=f"Auto-flagged from citizen report {r.reference} (pending ownership check)",
+                               else WatchReason.LOST_PLATE, status=WatchStatus.PENDING_VERIFICATION,
+                               notes=f"From citizen report {r.reference} (waiting for ownership check)",
                                source_report_id=r.id)
             db.add(w)
             db.flush()
-            audit.record(db, "watchlist.auto_added", actor=user, resource_type="watchlist", resource_id=w.id,
+            audit.record(db, "watchlist.pending_added", actor=user, resource_type="watchlist", resource_id=w.id,
                          details={"plate": p, "report": r.reference})
         notify(db, managers, kind="report_verification",
                title=f"Verify ownership: {report_type.value.replace('_', ' ')} {display_plate(p)}",

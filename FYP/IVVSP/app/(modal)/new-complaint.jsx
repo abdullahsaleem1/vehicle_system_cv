@@ -266,7 +266,7 @@ export default function NewComplaintScreen() {
       />
 
       <FinePrint>
-        Traffic complaints are published in the open log. Do not include your
+        Staff who handle your complaint can read this. Do not include your
         name, CNIC or home address in the description.
       </FinePrint>
     </Screen>

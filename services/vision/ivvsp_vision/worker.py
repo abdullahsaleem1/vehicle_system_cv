@@ -3,7 +3,7 @@
 Examples (from the repo root, with the API running):
 
     # Feed a demo video into the camera called "Liberty Chowk Cam 1", in real time, looping,
-    # with an annotated live preview on http://127.0.0.1:8090/stream.mjpg
+    # with an annotated live preview on port 8090 (watch it in the dashboard's Live Monitor)
     yolo_env\\Scripts\\python.exe -m ivvsp_vision.worker --camera-name "Liberty Chowk Cam 1" \\
         --source demo\\videos\\liberty.mp4 --realtime --loop --preview-port 8090
 
@@ -16,11 +16,15 @@ run_worker.ps1 script handles this).
 from __future__ import annotations
 
 import argparse
+import hashlib
+import hmac
 import logging
+import secrets
 import threading
 import time
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
 
 import cv2
 
@@ -30,10 +34,33 @@ from .pipeline import PipelineConfig, VehiclePipeline, fps_meter, open_source
 log = logging.getLogger("ivvsp.vision.worker")
 
 
+def preview_signature(key: str, expires: int) -> str:
+    # must match camera_preview in services/api/ivvsp/routers/zones.py
+    return hmac.new(key.encode(), str(expires).encode(), hashlib.sha256).hexdigest()
+
+
+def preview_allowed(key: str, query: str, now: float | None = None) -> bool:
+    """Whether a viewing link's query (?expires=...&sig=...) was signed by the API and is still valid."""
+    q = parse_qs(query)
+    try:
+        expires = int(q["expires"][0])
+        sig = q["sig"][0]
+    except (KeyError, ValueError):
+        return False
+    if expires < (time.time() if now is None else now):
+        return False
+    return hmac.compare_digest(sig.encode(), preview_signature(key, expires).encode())
+
+
 class Preview:
-    """Serves the latest annotated frame as MJPEG for the dashboard's live view."""
+    """Serves the latest annotated frame as MJPEG for the dashboard's live view.
+
+    Viewers need a link signed by the API (GET /cameras/{id}/preview). The key is new at every start and reaches the
+    API with the heartbeat.
+    """
 
     def __init__(self, port: int) -> None:
+        self.key = secrets.token_urlsafe(32)
         self.frame: bytes | None = None
         self.cond = threading.Condition()
         preview = self
@@ -43,7 +70,11 @@ class Preview:
                 pass
 
             def do_GET(self):
-                if self.path.startswith("/snapshot.jpg"):
+                url = urlsplit(self.path)
+                if not preview_allowed(preview.key, url.query):
+                    self.send_error(403)
+                    return
+                if url.path == "/snapshot.jpg":
                     with preview.cond:
                         data = preview.frame
                     if not data:
@@ -55,7 +86,7 @@ class Preview:
                     self.end_headers()
                     self.wfile.write(data)
                     return
-                if not self.path.startswith("/stream.mjpg"):
+                if url.path != "/stream.mjpg":
                     self.send_error(404)
                     return
                 self.send_response(200)
@@ -76,7 +107,7 @@ class Preview:
         self.server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
         self.server.daemon_threads = True
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
-        log.info("live preview on http://127.0.0.1:%s/stream.mjpg", port)
+        log.info("live preview on port %s (open it from the dashboard's Live Monitor)", port)
 
     def push(self, frame) -> None:
         h, w = frame.shape[:2]
@@ -160,7 +191,8 @@ def main(argv: list[str] | None = None) -> None:
                     if cv2.waitKey(1) & 0xFF == 27:
                         raise KeyboardInterrupt
                 if time.time() - last_hb > 10:
-                    api.heartbeat(cam["id"], "online", fps=round(fps, 1), preview_port=args.preview_port or None)
+                    api.heartbeat(cam["id"], "online", fps=round(fps, 1), preview_port=args.preview_port or None,
+                                  preview_key=preview.key if preview else None)
                     last_hb = time.time()
                     log.info("fps=%.1f %s", fps, pipe.stats)
                 if args.max_frames and processed >= args.max_frames:

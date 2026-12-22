@@ -111,7 +111,8 @@ export const toApiZone = (d) => {
 
 // ---------------------------------------------------------------- cameras
 const CAM_STATUS = { online: 'online', degraded: 'degraded', offline: 'offline', offline_caching: 'offline' };
-export const previewUrl = (port) => (port ? `http://${API_HOST}:${port}/stream.mjpg` : null);
+// a viewing link from GET /cameras/:id/preview: signed by the API and valid for a minute, so it is fetched when needed
+export const previewUrl = (link) => `http://${API_HOST}:${link.port}${link.path}`;
 // CAM-01, CAM-02, ... in registration order; a camera keeps its code for the whole session
 let camSeq = 0;
 const cameraCode = (uuid) => (toCode.has(String(uuid)) ? toCode.get(String(uuid))
@@ -124,7 +125,7 @@ export const toDashCamera = (c) => {
     status, health: c.health_status, enabled: c.enabled !== false, isEdge: !!c.is_edge, fps: c.fps ? Math.round(c.fps) : 0,
     lastSeen: ts(c.last_seen_at), installedAt: ts(c.created_at),
     edgeCache: c.health_status === 'offline_caching' ? 1 : 0, // the API reports "caching", not a count
-    previewUrl: status !== 'offline' ? previewUrl(c.preview_port) : null,
+    previewPort: status !== 'offline' ? c.preview_port || null : null,
   };
 };
 export const toDashCameras = (list) => [...list]
@@ -171,7 +172,8 @@ export const toDashAlert = (a) => {
   return {
     id: alertCode(a.id), ts: ts(a.created_at), type: alertType(a), severity: a.severity, status: ALERT_STATUS[a.status] || 'New',
     plate: fmtPlate(a.plate), zoneId: a.zone_id ? String(a.zone_id) : null, cameraId: a.camera_id ? codeOf(a.camera_id) : null,
-    cameraName: a.camera_name || null, reason: a.title,
+    cameraName: a.camera_name || null,
+    reason: a.details?.sightings > 1 ? `${a.title} (seen ${a.details.sightings} times)` : a.title,
     color: a.vehicle_color ? title(a.vehicle_color) : null, vehicleType: a.vehicle_type ? title(a.vehicle_type) : null, detectionId: a.detection_id ? String(a.detection_id) : null,
     caseId: a.case_id ? codeOf(a.case_id) : null, assignedTo: a.assigned_to ? String(a.assigned_to) : null,
     details: a.details || {}, snapshot: a.snapshot_url || null, history,

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from .. import audit
 from ..db import DB
-from ..deps import require_admin, require_ingest_token
+from ..deps import IngestDevice, require_admin, require_ingest_token, zone_scope
 from ..logic import _json, detection_dict
 from ..models import Camera, CameraHealth, Detection, EdgeSyncBatch, User
 from ..realtime import hub
@@ -18,9 +18,10 @@ from .detections import ingest_detection
 router = APIRouter(prefix="/api/v1/edge", tags=["Edge sync"])
 
 
-@router.post("/sync", response_model=EdgeSyncOut, dependencies=[Depends(require_ingest_token)],
+@router.post("/sync", response_model=EdgeSyncOut,
              summary="Upload a batch of offline-cached detections (idempotent by client_event_id)")
-def sync(body: EdgeSyncIn, db: Session = DB):
+def sync(body: EdgeSyncIn, device: IngestDevice = Depends(require_ingest_token), db: Session = DB):
+    device.ensure_camera(body.camera_id)
     cam = db.get(Camera, body.camera_id)
     if cam is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Camera not found")
@@ -71,7 +72,11 @@ def sync(body: EdgeSyncIn, db: Session = DB):
 
 @router.get("/batches", summary="Edge sync history")
 def batches(user: User = Depends(require_admin), db: Session = DB):
-    rows = db.scalars(select(EdgeSyncBatch).order_by(EdgeSyncBatch.created_at.desc()).limit(100)).all()
+    stmt = select(EdgeSyncBatch).order_by(EdgeSyncBatch.created_at.desc()).limit(100)
+    scope = zone_scope(user)
+    if scope is not None:
+        stmt = stmt.join(Camera, Camera.id == EdgeSyncBatch.camera_id).where(Camera.zone_id == scope)
+    rows = db.scalars(stmt).all()
     return [{"id": b.id, "camera_id": b.camera_id, "received": b.received, "inserted": b.inserted,
              "duplicates": b.duplicates, "errors": b.errors, "offline_from": b.offline_from,
              "offline_to": b.offline_to, "created_at": b.created_at} for b in rows]

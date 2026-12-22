@@ -1,17 +1,21 @@
 """Request dependencies: authentication, role checks and zone scoping (NFR-07)."""
 from __future__ import annotations
 
+import hashlib
 import uuid
 from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 
 import jwt
 from fastapi import Depends, Header, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .config import get_settings
 from .db import DB
-from .models import RevokedToken, Role, User
+from .models import DeviceKey, RevokedToken, Role, User
 from .security import constant_time_equals, decode_token
 
 bearer = HTTPBearer(auto_error=False)
@@ -99,7 +103,33 @@ def ensure_zone_access(user: User, zone_id: uuid.UUID | None) -> None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This record belongs to a zone outside your assignment")
 
 
-def require_ingest_token(x_ingest_token: str | None = Header(default=None)) -> None:
-    """Machine authentication for the vision worker and edge agents."""
-    if not x_ingest_token or not constant_time_equals(x_ingest_token, get_settings().ingest_token):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid ingest token")
+def hash_device_key(key: str) -> str:
+    # The key is 32 random bytes, so a plain hash is enough (there is nothing to guess)
+    return hashlib.sha256(key.encode()).hexdigest()
+
+
+@dataclass(frozen=True)
+class IngestDevice:
+    """The machine behind an ingest request. ``camera_id`` is None for the shared development token."""
+    camera_id: uuid.UUID | None
+
+    def ensure_camera(self, camera_id: uuid.UUID) -> None:
+        if self.camera_id is not None and self.camera_id != camera_id:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "This device key belongs to another camera")
+
+
+def require_ingest_token(x_ingest_token: str | None = Header(default=None), db: Session = DB) -> IngestDevice:
+    """Machine authentication for the vision worker and edge agents: a camera's device key, or the shared token."""
+    if x_ingest_token:
+        key = db.scalar(select(DeviceKey).where(DeviceKey.key_hash == hash_device_key(x_ingest_token),
+                                                DeviceKey.revoked_at.is_(None)))
+        if key is not None:
+            now = datetime.now(timezone.utc)
+            if key.last_used_at is None or now - key.last_used_at > timedelta(minutes=1):
+                key.last_used_at = now
+            db.commit()
+            return IngestDevice(camera_id=key.camera_id)
+        settings = get_settings()
+        if settings.shared_ingest_allowed and constant_time_equals(x_ingest_token, settings.ingest_token):
+            return IngestDevice(camera_id=None)
+    raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid ingest token")

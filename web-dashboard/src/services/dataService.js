@@ -208,6 +208,12 @@ export const cameraService = {
   // the switch on the Zones page enables or disables a camera; its health comes from the worker's heartbeats
   setStatus: (id, status) => pick(() => store().setCameraStatus(id, status), async () => upsert('cameras', B.toDashCamera(
     await http.patch(path(E.camera, { id: camUuid(id) }), { enabled: status !== 'offline' })))),
+  // live video: the link is signed for this user and must be opened within a minute
+  previewUrl: async (id) => B.previewUrl(await http.get(path(E.cameraPreview, { id: camUuid(id) }))),
+  // device keys: what a camera's worker or edge box signs in with
+  deviceKeys: (id) => http.get(path(E.deviceKeys, { id: camUuid(id) })),
+  createDeviceKey: (id, label) => http.post(path(E.deviceKeys, { id: camUuid(id) }), { label }),
+  revokeDeviceKey: (id, keyId) => http.del(path(E.deviceKey, { id: camUuid(id), keyId })),
   // UC-03: verify the stream before saving. Existing camera: by id; new camera: by URL.
   verify: ({ id, streamUrl }) => (USE_MOCK_DATA ? Promise.resolve(null)
     // the server tries the stream for up to 15 s, so wait longer than that for its answer
