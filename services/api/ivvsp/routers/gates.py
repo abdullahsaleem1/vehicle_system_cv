@@ -374,7 +374,7 @@ def _member_out(m: SocietyMembership, citizen: str, society: str) -> MembershipO
 def list_residents(status_: MembershipStatus | None = Query(None, alias="status"),
                    user: User = Depends(require("residents.manage")), db: Session = DB):
     stmt = (select(SocietyMembership, User.name, Society.name).join(User, User.id == SocietyMembership.user_id)
-            .join(Society).order_by(SocietyMembership.created_at.desc()).limit(500))
+            .join(Society, Society.id == SocietyMembership.society_id).order_by(SocietyMembership.created_at.desc()).limit(500))
     reach = reachable_societies(user)
     if reach is not None:
         stmt = stmt.where(SocietyMembership.society_id.in_(reach))

@@ -18,6 +18,7 @@ export const useRealtime = create(() => ({
   received: 0,
   discarded: 0,
   lastEventAt: null,
+  lastPassage: null, // newest gate entry or exit; the gate log reloads when it changes
   mode: USE_MOCK_REALTIME ? 'Simulated cameras' : 'Live cameras',
 }));
 const rt = useRealtime;
@@ -152,6 +153,9 @@ const onEvent = ({ event, data }) => {
       store.receiveCameraStatus(code, patch);
       break;
     }
+    case 'gate.passage':
+      rt.setState({ lastPassage: data });
+      break;
     case 'edge.synced':
       message.info(`${data.camera_name || 'Edge camera'} is back online: ${data.inserted} cached detection${data.inserted === 1 ? '' : 's'} synced.`);
       break;
@@ -226,7 +230,7 @@ export const stopRealtime = () => {
 export const resetRealtime = () => {
   refs = 1;
   stopRealtime();
-  rt.setState({ connected: USE_MOCK_REALTIME, reconnectIn: 0, received: 0, discarded: 0, lastEventAt: null });
+  rt.setState({ connected: USE_MOCK_REALTIME, reconnectIn: 0, received: 0, discarded: 0, lastEventAt: null, lastPassage: null });
 };
 
 // ---------------------------------------------------------------- UI controls

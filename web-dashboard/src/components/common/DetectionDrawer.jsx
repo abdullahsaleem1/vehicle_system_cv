@@ -12,6 +12,7 @@ import useAuthStore from '../../store/authStore';
 import { useLookups, useAction } from '../../hooks/useData';
 import { fmtDateTime } from '../../utils/format';
 import { ROLE_BASE } from '../../data/constants';
+import { inReach } from '../../utils/access';
 import { USE_MOCK_DATA } from '../../config';
 
 // API mode: appearance matches from the Re-ID embedding search (FR-18), across cameras, last 30 days.
@@ -40,7 +41,7 @@ const DetectionDrawer = ({ det, onClose }) => {
   if (!det) return null;
   const perms = user?.permissions || {};
   const base = ROLE_BASE[user?.role];
-  const inScope = (d) => user.role === 'super_admin' || d.zoneId === user.zoneId;
+  const inScope = (d) => inReach(user, d.zoneId);
   const path = USE_MOCK_DATA
     ? detections
       .filter((d) => inScope(d) && (d.reid === det.reid || (det.plate && d.plate === det.plate) || (det.reidMatch && d.plate === det.reidMatch)))

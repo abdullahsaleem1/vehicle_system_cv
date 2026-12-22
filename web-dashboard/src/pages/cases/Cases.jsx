@@ -7,6 +7,7 @@ import { CaseStatusTag, PriorityTag } from '../../components/ui/Tags';
 import CaseFormModal from '../../components/common/CaseFormModal';
 import { useScoped, useLookups, useUserName, useNow } from '../../hooks/useData';
 import { CASE_STATUS_STYLE, CASE_TYPES, PRIORITIES, ROLE_BASE } from '../../data/constants';
+import { can } from '../../utils/access';
 import { timeAgo } from '../../utils/format';
 
 const Cases = () => {
@@ -15,7 +16,7 @@ const Cases = () => {
   const { zoneName } = useLookups();
   const nameOf = useUserName();
   useNow(10000);
-  const officer = user.role === 'officer';
+  const officer = !can(user, 'cases.manage');
   const [f, setF] = useState({ q: '', status: officer ? 'active' : 'all', priority: 'all', type: 'all', zone: 'all' });
   const [creating, setCreating] = useState(false);
   const base = ROLE_BASE[user.role];
@@ -51,7 +52,7 @@ const Cases = () => {
           <Select value={f.status} onChange={(v) => setF({ ...f, status: v })} style={{ width: 150 }} options={[{ value: 'all', label: 'All statuses' }, { value: 'active', label: 'All active' }, ...['Open', 'Re-opened', 'In Progress', 'Under Review', 'Closed'].map((s) => ({ value: s }))]} />
           <Select value={f.priority} onChange={(v) => setF({ ...f, priority: v })} style={{ width: 140 }} options={[{ value: 'all', label: 'All priorities' }, ...PRIORITIES.map((s) => ({ value: s }))]} />
           <Select value={f.type} onChange={(v) => setF({ ...f, type: v })} style={{ width: 170 }} options={[{ value: 'all', label: 'All types' }, ...CASE_TYPES.map((s) => ({ value: s }))]} />
-          {user.role === 'super_admin' && <Select value={f.zone} onChange={(v) => setF({ ...f, zone: v })} style={{ width: 130 }} options={[{ value: 'all', label: 'All zones' }, ...zones.map((z) => ({ value: z.id, label: z.name }))]} />}
+          {zones.length > 1 && <Select value={f.zone} onChange={(v) => setF({ ...f, zone: v })} style={{ width: 130 }} options={[{ value: 'all', label: 'All zones' }, ...zones.map((z) => ({ value: z.id, label: z.name }))]} />}
         </div>
         <Table rowKey="id" size="middle" columns={columns} dataSource={rows} pagination={{ pageSize: 10, showSizeChanger: false }} scroll={{ x: 800 }}
           onRow={(c) => ({ onClick: () => nav(`${base}/cases/${c.id}`), className: 'clickable-row' })} locale={{ emptyText: officer ? 'No cases are assigned to you.' : 'No cases match these filters' }} />

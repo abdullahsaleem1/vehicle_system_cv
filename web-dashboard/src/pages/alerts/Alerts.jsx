@@ -75,7 +75,7 @@ const Alerts = () => {
           <Select value={f.status} onChange={(v) => setF({ ...f, status: v })} style={{ width: 150 }} options={[{ value: 'open', label: 'All open' }, { value: 'all', label: 'All statuses' }, ...['New', 'Acknowledged', 'Escalated', 'Closed'].map((s) => ({ value: s }))]} />
           <Select value={f.severity} onChange={(v) => setF({ ...f, severity: v })} style={{ width: 140 }} options={[{ value: 'all', label: 'All severities' }, { value: 'high', label: 'High' }, { value: 'medium', label: 'Medium' }, { value: 'low', label: 'Low' }]} />
           <Select value={f.type} onChange={(v) => setF({ ...f, type: v })} style={{ width: 170 }} options={[{ value: 'all', label: 'All types' }, ...Object.entries(ALERT_TYPES).map(([value, label]) => ({ value, label }))]} />
-          {user.role === 'super_admin' && <Select value={f.zone} onChange={(v) => setF({ ...f, zone: v })} style={{ width: 130 }} options={[{ value: 'all', label: 'All zones' }, ...zones.map((z) => ({ value: z.id, label: z.name }))]} />}
+          {zones.length > 1 && <Select value={f.zone} onChange={(v) => setF({ ...f, zone: v })} style={{ width: 130 }} options={[{ value: 'all', label: 'All zones' }, ...zones.map((z) => ({ value: z.id, label: z.name }))]} />}
         </div>
         <Table rowKey="id" size="middle" columns={columns} dataSource={rows} pagination={{ pageSize: 10, showSizeChanger: false }} scroll={{ x: 900 }}
           onRow={(a) => ({ onClick: () => setSel(a.id), className: 'clickable-row' })} locale={{ emptyText: 'No alerts match these filters' }} />

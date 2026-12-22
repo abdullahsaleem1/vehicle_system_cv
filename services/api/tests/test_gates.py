@@ -168,6 +168,9 @@ def test_resident_pass_notifies_host_and_overstay_alerts(client, town):
     mid = r.json()["id"]
     assert make_pass(client, host, town, p, "/citizen/passes").status_code == 403           # still waiting
     assert client.post(f"/api/v1/residents/{mid}?approve=true", headers=town["awayadmin"]).status_code == 403
+    listed = client.get("/api/v1/residents", headers=town["socadmin"]).json()
+    assert [(m["unit"], m["status"], m["society_name"]) for m in listed if m["id"] == mid] == [("House 9", "pending", "Demo Town")]
+    assert all(m["id"] != mid for m in client.get("/api/v1/residents", headers=town["awayadmin"]).json())
     assert client.post(f"/api/v1/residents/{mid}?approve=true", headers=town["supervisor"]).status_code == 200
     r = make_pass(client, host, town, p, "/citizen/passes", unit="Somebody else's house")
     assert r.status_code == 201 and r.json()["unit"] == "House 9"
@@ -399,3 +402,17 @@ def test_old_visits_and_passes_are_purged(client, town, h_super):
     assert visits(old) == [] and visits(recent) == [("left", "Gate g1", "Gate g1")]
     with SessionLocal() as db:
         assert db.scalar(select(VisitorPass).where(VisitorPass.reference == "PASS-OLD")) is None
+
+
+def test_staff_of_a_zone_that_joins_a_society_later(client, town, h_super):
+    zone = client.post("/api/v1/zones", headers=h_super, json={"name": "Zone late", "boundary": box(31.45, 74.1, 31.455, 74.11)}).json()["id"]
+    r = client.post("/api/v1/users", headers=h_super, json={
+        "name": "Early", "email": "early@town.example.com", "password": PASSWORD, "role": "officer", "zone_id": zone})
+    assert r.status_code == 201, r.text
+
+    def seen():
+        return "early@town.example.com" in [u["email"] for u in client.get(
+            "/api/v1/users?page_size=200", headers=town["socadmin"]).json()["items"]]
+    assert not seen()
+    assert client.patch(f"/api/v1/zones/{zone}", headers=h_super, json={"society_id": town["soc"]}).status_code == 200
+    assert seen()

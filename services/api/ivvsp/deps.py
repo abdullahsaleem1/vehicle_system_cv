@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 import jwt
 from fastapi import Depends, Header, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import or_, select
+from sqlalchemy import false, or_, select
 from sqlalchemy.orm import Session
 
 from .config import get_settings
@@ -143,10 +143,10 @@ def ensure_zone_access(user: User, zone_id: uuid.UUID | None) -> None:
 
 def staff_in_reach(user: User):
     """Ids of the staff a restricted account may see: its whole society, or the people of its zones."""
-    if user.role in SOCIETY_ROLES:
-        return select(User.id).where(User.role != Role.CITIZEN, User.society_id == user.society_id)
-    return select(User.id).where(or_(
-        User.id == user.id, User.zone_id.in_(user.zone_ids or ()),
+    # A zone can join a society after its staff were created, so their zones and gates count as well as their society
+    of_society = user.society_id is not None and user.role in SOCIETY_ROLES
+    return select(User.id).where(User.role != Role.CITIZEN, or_(
+        User.id == user.id, (User.society_id == user.society_id) if of_society else false(), User.zone_id.in_(user.zone_ids or ()),
         User.id.in_(select(StaffZone.user_id).where(StaffZone.zone_id.in_(user.zone_ids or ()))),
         User.id.in_(select(StaffGate.user_id).join(Gate).where(Gate.zone_id.in_(user.zone_ids or ())))))
 

@@ -1,7 +1,8 @@
 /* eslint-disable react-refresh/only-export-components */
 import {
   DashboardOutlined, VideoCameraOutlined, AlertOutlined, FileSearchOutlined, UnorderedListOutlined, SettingOutlined,
-  AuditOutlined, InboxOutlined, CarOutlined, SafetyOutlined, TeamOutlined, QuestionCircleOutlined,
+  AuditOutlined, InboxOutlined, CarOutlined, SafetyOutlined, TeamOutlined, QuestionCircleOutlined, SwapOutlined, IdcardOutlined,
+  HomeOutlined, LoginOutlined, LockOutlined,
 } from '@ant-design/icons';
 import { ROLE_BASE, ROLE_LABEL } from '../../data/constants';
 
@@ -15,9 +16,14 @@ const ITEMS = [
   { module: 'reports', group: 'Operations', path: 'reports', icon: <InboxOutlined />, label: 'Citizen Reports' },
   { module: 'watchlist', group: 'Operations', path: 'watchlist', icon: <UnorderedListOutlined />, label: 'Watchlist' },
   { module: 'vehicle-tracking', group: 'Operations', path: 'vehicle-tracking', icon: <CarOutlined />, label: 'Vehicle Tracking' },
+  { module: 'gate-log', group: 'Gates', path: 'gate-log', icon: <SwapOutlined />, label: 'Gate Log' },
+  { module: 'passes', group: 'Gates', path: 'passes', icon: <IdcardOutlined />, label: 'Visitor Passes' },
+  { module: 'residents', group: 'Gates', path: 'residents', icon: <HomeOutlined />, label: 'Residents' },
   { module: 'cases', group: 'Investigations', path: 'cases', icon: <FileSearchOutlined />, label: 'Cases', officerLabel: 'My Cases' },
   { module: 'zones', group: 'Administration', path: 'zones', icon: <SettingOutlined />, label: 'Zones & Devices' },
+  { module: 'gates', group: 'Administration', path: 'gates', icon: <LoginOutlined />, label: 'Societies & Gates' },
   { module: 'users', group: 'Administration', path: 'users', icon: <TeamOutlined />, label: 'User Management' },
+  { module: 'roles', group: 'Administration', path: 'roles', icon: <LockOutlined />, label: 'Role Permissions' },
   { module: 'audit-logs', group: 'Administration', path: 'audit-logs', icon: <AuditOutlined />, label: 'Audit Logs' },
   { module: 'privacy', group: 'Administration', path: 'privacy', icon: <SafetyOutlined />, label: 'Privacy & Compliance' },
   { module: 'help', group: 'Support', path: 'help', icon: <QuestionCircleOutlined />, label: 'Help & Guide' },
@@ -31,6 +37,9 @@ export const getMenu = (user) => {
     .filter((i) => user.permissions?.[i.module])
     .map((i) => ({ key: `${base}/${i.path}`, icon: i.icon, group: i.group, label: user.role === 'officer' && i.officerLabel ? i.officerLabel : i.label }));
 };
+
+// Where a user lands: the dashboard, or for roles without one the first page they may open
+export const homePath = (user) => getMenu(user)[0]?.key || '/unauthorized';
 
 // Same items grouped into sidebar sections (antd Menu "group" items).
 export const getMenuGroups = (user) => {

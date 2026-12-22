@@ -56,8 +56,8 @@ const LOADERS = {
   },
   watchlist: async () => (await fetchPaged(E.watchlist, 400)).map(B.toDashWatch),
   users: async () => {
-    // super admin: every staff account; zone admin: the officers of their zone (for assignment)
-    const list = me()?.role === 'super_admin' ? await fetchPaged(E.users, 600) : items(await http.get(E.officers));
+    // people who manage accounts: every staff account in reach; others: the officers they can assign
+    const list = me()?.can?.includes('users.manage') ? await fetchPaged(E.users, 600) : items(await http.get(E.officers));
     return list.filter((u) => u.role !== 'citizen').map(B.toDashUser);
   },
   auditLogs: async () => (await fetchPaged(E.auditLogs, 400)).map((l) => B.toDashAudit(l, me())),
@@ -74,12 +74,21 @@ const ORDER = [
   ['auditLogs', 'notifications'],
 ];
 
+// What a person needs to read each collection. The rest are not asked for, so guards do not fill the server log with
+// refused requests. A permission taken away during a session still comes back as 403 below.
+const NEEDS = {
+  cameras: 'live.view', detections: 'live.view', alerts: 'alerts.view', reports: 'reports.view', watchlist: 'watchlist.view',
+  cases: 'cases.view', auditLogs: 'audit.view', consents: 'privacy.manage',
+};
+const mayLoad = (key) => (key === 'users' ? ['users.view', 'users.manage', 'cases.manage'].some((p) => me()?.can?.includes(p)) : !NEEDS[key] || !!me()?.can?.includes(NEEDS[key]));
+
 export const loadAllData = async () => {
   if (USE_MOCK_DATA) return;
   store().setSync({ status: 'loading', error: null });
   const failures = [];
   for (const group of ORDER) {
     await Promise.all(group.map(async (key) => {
+      if (!mayLoad(key)) { store().replaceCollection(key, []); return; }
       try { store().replaceCollection(key, await LOADERS[key]()); }
       catch (e) {
         // a collection this role may not read comes back 403: it simply stays empty
@@ -88,7 +97,7 @@ export const loadAllData = async () => {
       }
     }));
   }
-  if (me()?.role === 'super_admin') {
+  if (me()?.can?.includes('privacy.manage')) {
     const settings = await http.get(E.privacy).catch(() => null);
     if (settings) store().setSettings(B.toDashSettings(settings));
   }
@@ -220,6 +229,25 @@ export const cameraService = {
     : http.post(id ? path(E.cameraCheck, { id: camUuid(id) }) : E.cameraCheckUrl, id ? undefined : { stream_url: streamUrl }, { timeout: 30000 })),
 };
 
+// ------------------------------------------------------------------ societies, gates, visits and passes (API mode only)
+export const gateService = {
+  societies: () => http.get(E.societies),
+  createSociety: (d) => http.post(E.societies, d),
+  updateSociety: (id, d) => http.patch(path(E.society, { id }), d),
+  gates: () => http.get(E.gates),
+  createGate: (d) => http.post(E.gates, d),
+  updateGate: (id, d) => http.patch(path(E.gate, { id }), d),
+  events: (params) => http.get(E.gateEvents, params),
+  addPassage: (gateId, d) => http.post(path(E.gatePassages, { id: gateId }), d),
+  visits: (params) => http.get(E.visits, params),
+  inside: () => http.get(E.visitSummary),
+  passes: (params) => http.get(E.passes, params),
+  createPass: (d) => http.post(E.passes, d),
+  cancelPass: (id) => http.post(path(E.passCancel, { id })),
+  residents: (params) => http.get(E.residents, params),
+  decideResident: (id, approve) => http.post(`${path(E.resident, { id })}?approve=${approve}`),
+};
+
 // ------------------------------------------------------------------ users (UC-01 provisioning)
 export const userService = {
   create: (u) => pick(() => store().addUser(u), async () => upsert('users', B.toDashUser(await http.post(E.users, B.toApiUserCreate(u))))),
@@ -242,10 +270,12 @@ const saveSettings = async (next) => {
 export const settingsService = {
   update: (section, patch, label) => pick(() => store().updateSettings(section, patch, label),
     () => saveSettings({ ...store().settings, [section]: { ...store().settings[section], ...patch } })),
+  roles: () => http.get(E.roles),
+  saveRole: (role, permissions) => http.put(E.roles, { role, permissions }),
   setPermission: (role, module, value) => pick(() => store().setPermission(role, module, value),
-    () => notSupported('Role permissions are enforced by the server for each role and cannot be edited here.')),
+    () => notSupported('Use the Roles page to change permissions.')),
   resetPermissions: (defaults) => pick(() => store().resetPermissions(defaults),
-    () => notSupported('Role permissions are enforced by the server for each role and cannot be edited here.')),
+    () => notSupported('Use the Roles page to change permissions.')),
   purgePreview: () => pick(() => store().purgePreview(), async () => (await http.get(E.purgePreview))?.detections ?? 0),
   runPurge: () => pick(() => store().runPurge(), async () => {
     const res = await http.post(E.purge);
