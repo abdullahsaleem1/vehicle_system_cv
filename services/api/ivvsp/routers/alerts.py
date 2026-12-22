@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from .. import audit
 from ..common import normalize_plate, paginate
 from ..db import DB
-from ..deps import ensure_zone_access, require_admin, zone_scope
+from ..deps import ASSIGNABLE_ROLES, can, ensure_assignee_zone, ensure_zone_access, load_access, require, zone_scope
 from ..logic import _json, alert_dict, notify
 from ..models import (
     Alert,
@@ -20,7 +20,6 @@ from ..models import (
     Case,
     CaseLink,
     CaseNote,
-    Role,
     Severity,
     User,
 )
@@ -42,12 +41,12 @@ def list_alerts(
     status_: AlertStatus | None = Query(None, alias="status"), alert_type: AlertType | None = None,
     severity: Severity | None = None, plate: str | None = None, zone_id: uuid.UUID | None = None,
     open_only: bool = False, page: int = 1, page_size: int = Query(25, le=200),
-    user: User = Depends(require_admin), db: Session = DB,
+    user: User = Depends(require("alerts.view")), db: Session = DB,
 ):
     stmt = select(Alert).order_by(Alert.created_at.desc())
     scope = zone_scope(user)
     if scope is not None:
-        stmt = stmt.where(Alert.zone_id == scope)
+        stmt = stmt.where(Alert.zone_id.in_(scope))
     if status_:
         stmt = stmt.where(Alert.status == status_)
     if open_only:
@@ -64,11 +63,11 @@ def list_alerts(
 
 
 @router.get("/counts", summary="Open alert counts by severity (for the badge)")
-def alert_counts(user: User = Depends(require_admin), db: Session = DB):
+def alert_counts(user: User = Depends(require("alerts.view")), db: Session = DB):
     stmt = select(Alert.severity, func.count()).where(Alert.status != AlertStatus.CLOSED).group_by(Alert.severity)
     scope = zone_scope(user)
     if scope is not None:
-        stmt = stmt.where(Alert.zone_id == scope)
+        stmt = stmt.where(Alert.zone_id.in_(scope))
     counts = {s.value: 0 for s in Severity}
     for sev, n in db.execute(stmt).all():
         counts[sev.value] = n
@@ -77,7 +76,7 @@ def alert_counts(user: User = Depends(require_admin), db: Session = DB):
 
 
 @router.get("/{alert_id}", response_model=AlertOut)
-def get_alert(alert_id: uuid.UUID, user: User = Depends(require_admin), db: Session = DB):
+def get_alert(alert_id: uuid.UUID, user: User = Depends(require("alerts.view")), db: Session = DB):
     a = db.get(Alert, alert_id)
     if a is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Alert not found")
@@ -86,7 +85,7 @@ def get_alert(alert_id: uuid.UUID, user: User = Depends(require_admin), db: Sess
 
 
 @router.post("/{alert_id}/actions", response_model=AlertOut, summary="Apply an action to an alert")
-def act_on_alert(alert_id: uuid.UUID, body: AlertAction, request: Request, user: User = Depends(require_admin),
+def act_on_alert(alert_id: uuid.UUID, body: AlertAction, request: Request, user: User = Depends(require("alerts.act")),
                  db: Session = DB):
     a = db.get(Alert, alert_id)
     if a is None:
@@ -101,11 +100,14 @@ def act_on_alert(alert_id: uuid.UUID, body: AlertAction, request: Request, user:
         if target == AlertStatus.CLOSED:
             a.resolved_at = datetime.now(timezone.utc)
     elif body.action == "assign":
-        if user.role == Role.OFFICER:
-            raise HTTPException(status.HTTP_403_FORBIDDEN, "Officers cannot assign alerts")
+        if not can(user, "cases.manage"):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Your role cannot assign alerts")
         officer = db.get(User, body.assigned_to) if body.assigned_to else None
-        if officer is None or officer.role not in (Role.OFFICER, Role.ZONE_ADMIN):
+        if officer is None or officer.role not in ASSIGNABLE_ROLES:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "assigned_to must be an officer or zone admin")
+        load_access(db, officer)
+        if a.zone_id is not None:
+            ensure_assignee_zone(officer, a.zone_id)
         a.assigned_to = officer.id
         notify(db, {officer.id}, kind="alert_assigned", title=f"Alert assigned to you: {a.title}",
                body=a.title, ref_type="alert", ref_id=a.id)

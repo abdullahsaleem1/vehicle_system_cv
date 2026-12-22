@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     otp_dev_mode: bool = True
     # Two-factor sign-in (authenticator app). Roles listed here must set it up at their next sign-in;
     # other staff may turn it on themselves. Citizens use email verification instead.
-    mfa_required_roles: str = "super_admin,zone_admin"
+    mfa_required_roles: str = "super_admin,society_admin,zone_admin"
     mfa_token_minutes: int = 5
     # Citizens confirm every sign-in with a 6-digit code emailed to them (the mobile app's two-step sign-in).
     # Unverified citizens always get a code: entering it verifies the account.

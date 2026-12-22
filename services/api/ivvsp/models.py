@@ -43,9 +43,13 @@ def _enum(e: type[enum.Enum], name: str) -> Enum:
 
 # --------------------------------------------------------------------------- enums
 class Role(str, enum.Enum):
-    SUPER_ADMIN = "super_admin"
-    ZONE_ADMIN = "zone_admin"
+    SUPER_ADMIN = "super_admin"        # platform owner
+    SOCIETY_ADMIN = "society_admin"
+    ZONE_ADMIN = "zone_admin"          # zone supervisor
+    OPERATOR = "operator"              # control room
+    GUARD = "guard"                    # gate guard
     OFFICER = "officer"
+    AUDITOR = "auditor"
     CITIZEN = "citizen"
 
 
@@ -62,6 +66,7 @@ class AlertType(str, enum.Enum):
     ANOMALY = "anomaly"
     SPEED = "speed"
     SUSPICIOUS_REPORT = "suspicious_report"
+    UNUSUAL_VISIT = "unusual_visit"
 
 
 class Severity(str, enum.Enum):
@@ -151,11 +156,57 @@ class VehicleVerification(str, enum.Enum):
     REJECTED = "rejected"
 
 
-# --------------------------------------------------------------------------- zones & devices
+class GateDirection(str, enum.Enum):
+    ENTRY = "entry"
+    EXIT = "exit"
+    BOTH = "both"
+
+
+class VisitStatus(str, enum.Enum):
+    INSIDE = "inside"
+    LEFT = "left"
+    EXIT_NOT_SEEN = "exit_not_seen"
+    ENTRY_NOT_SEEN = "entry_not_seen"
+
+
+class VisitorKind(str, enum.Enum):
+    RESIDENT = "resident"
+    VISITOR = "visitor"          # has a pass
+    UNKNOWN = "unknown"
+
+
+class PassStatus(str, enum.Enum):
+    ACTIVE = "active"
+    CANCELLED = "cancelled"
+
+
+class MembershipStatus(str, enum.Enum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
+# --------------------------------------------------------------------------- societies, zones & devices
+class Society(Base):
+    """A gated town. It has zones, zones have gates, and gates have cameras."""
+    __tablename__ = "societies"
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(String(100), unique=True)
+    city: Mapped[str | None] = mapped_column(String(80))
+    # A car still "inside" after this long is marked "exit not seen". Residents may stay parked for much longer.
+    visitor_timeout_hours: Mapped[int] = mapped_column(Integer, default=24)
+    resident_timeout_days: Mapped[int] = mapped_column(Integer, default=30)
+    # Cars without a pass that enter in these local hours raise an alert; equal values turn the rule off
+    night_from_hour: Mapped[int] = mapped_column(Integer, default=23)
+    night_to_hour: Mapped[int] = mapped_column(Integer, default=5)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class Zone(Base):
     __tablename__ = "zones"
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(100), unique=True)
+    society_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("societies.id"), index=True)
     description: Mapped[str | None] = mapped_column(Text)
     city: Mapped[str | None] = mapped_column(String(80))
     # GeoJSON Polygon geometry: {"type": "Polygon", "coordinates": [[[lng, lat], ...]]}
@@ -169,11 +220,26 @@ class Zone(Base):
     cameras: Mapped[list[Camera]] = relationship(back_populates="zone")
 
 
+class Gate(Base):
+    __tablename__ = "gates"
+    __table_args__ = (UniqueConstraint("zone_id", "name", name="uq_gate_zone_name"),)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    zone_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("zones.id"), index=True)
+    name: Mapped[str] = mapped_column(String(100))
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    zone: Mapped[Zone] = relationship()
+
+
 class Camera(Base):
     __tablename__ = "cameras"
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(100))
     zone_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("zones.id"), index=True)
+    # A gate camera records entries, exits or both; other cameras have neither value
+    gate_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("gates.id"), index=True)
+    gate_direction: Mapped[GateDirection | None] = mapped_column(_enum(GateDirection, "gate_direction"))
     ip_address: Mapped[str | None] = mapped_column(String(64))
     stream_url: Mapped[str] = mapped_column(String(500))
     lat: Mapped[float] = mapped_column(Float)
@@ -219,7 +285,10 @@ class User(Base):
     cnic_index: Mapped[str | None] = mapped_column(String(64), unique=True)
     phone_enc: Mapped[str | None] = mapped_column(Text)
     phone_index: Mapped[str | None] = mapped_column(String(64), unique=True)
+    # Zone staff have a main zone and may have more (StaffZone); guards have gates (StaffGate). Society-wide staff
+    # have only a society.
     zone_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("zones.id"), index=True)
+    society_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("societies.id"), index=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     is_verified: Mapped[bool] = mapped_column(Boolean, default=False)
     push_token: Mapped[str | None] = mapped_column(String(255))
@@ -238,6 +307,33 @@ class User(Base):
     tokens_valid_after: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     zone: Mapped[Zone | None] = relationship()
+
+
+class StaffZone(Base):
+    """A further zone of a zone supervisor, operator or officer."""
+    __tablename__ = "staff_zones"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    zone_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("zones.id", ondelete="CASCADE"), primary_key=True, index=True)
+
+
+class StaffGate(Base):
+    """A gate that a guard works at."""
+    __tablename__ = "staff_gates"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    gate_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("gates.id", ondelete="CASCADE"), primary_key=True, index=True)
+
+
+class SocietyMembership(Base):
+    """A citizen who lives in a society. Approved members' verified vehicles count as residents' vehicles."""
+    __tablename__ = "society_memberships"
+    __table_args__ = (UniqueConstraint("user_id", "society_id", name="uq_membership"),)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    society_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("societies.id"), index=True)
+    unit: Mapped[str] = mapped_column(String(100))          # house or flat, e.g. "House 12, Street 4, Sector C"
+    status: Mapped[MembershipStatus] = mapped_column(_enum(MembershipStatus, "membership_status"),
+                                                     default=MembershipStatus.PENDING)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class OtpCode(Base):
@@ -343,6 +439,67 @@ class Detection(Base):
 
     camera: Mapped[Camera] = relationship()
     zone: Mapped[Zone] = relationship()
+
+
+class VisitorPass(Base):
+    __tablename__ = "visitor_passes"
+    __table_args__ = (Index("ix_visitor_passes_society_plate", "society_id", "plate"),)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    reference: Mapped[str] = mapped_column(String(32), unique=True)
+    society_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("societies.id"))
+    plate: Mapped[str] = mapped_column(String(20))
+    visitor_name: Mapped[str] = mapped_column(String(100))
+    unit: Mapped[str] = mapped_column(String(100))          # the house being visited
+    host_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)   # resident, if they made it
+    created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    gate_ids: Mapped[list] = mapped_column(JSONB, default=list)      # gate ids as text; empty means every gate
+    valid_from: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    valid_until: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    status: Mapped[PassStatus] = mapped_column(_enum(PassStatus, "pass_status"), default=PassStatus.ACTIVE)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Visit(Base):
+    """One stay in a society, whichever gates it started and ended at."""
+    __tablename__ = "visits"
+    __table_args__ = (Index("ix_visits_society_plate", "society_id", "plate"),
+                      Index("ix_visits_society_entry", "society_id", "entry_at"))
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    society_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("societies.id"))
+    plate: Mapped[str] = mapped_column(String(20))
+    kind: Mapped[VisitorKind] = mapped_column(_enum(VisitorKind, "visitor_kind"), default=VisitorKind.UNKNOWN)
+    status: Mapped[VisitStatus] = mapped_column(_enum(VisitStatus, "visit_status"), index=True)
+    pass_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("visitor_passes.id"), index=True)
+    pass_problem: Mapped[str | None] = mapped_column(String(40))     # e.g. "wrong_gate"
+    entry_gate_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("gates.id"))
+    entry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    exit_gate_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("gates.id"))
+    exit_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    overstay_alerted: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    visitor_pass: Mapped[VisitorPass | None] = relationship()
+
+
+class GateEvent(Base):
+    """One vehicle through one gate: read by a camera, or typed in by a guard."""
+    __tablename__ = "gate_events"
+    __table_args__ = (Index("ix_gate_events_gate_at", "gate_id", "occurred_at"),
+                      Index("ix_gate_events_plate_at", "plate", "occurred_at"))
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    gate_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("gates.id"))
+    visit_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("visits.id", ondelete="CASCADE"), index=True)
+    plate: Mapped[str] = mapped_column(String(20))
+    direction: Mapped[GateDirection] = mapped_column(_enum(GateDirection, "gate_event_direction"))   # entry | exit
+    detection_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("detections.id", ondelete="SET NULL"), index=True)
+    recorded_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))     # set for manual entries
+    note: Mapped[str | None] = mapped_column(String(300))
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    gate: Mapped[Gate] = relationship()
+    visit: Mapped[Visit] = relationship()
+    detection: Mapped[Detection | None] = relationship()
 
 
 class Alert(Base):
