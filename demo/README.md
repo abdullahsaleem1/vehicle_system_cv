@@ -23,6 +23,6 @@ The videos are not committed (`demo/videos/` is git-ignored). Download them agai
    $env:PYTHONPATH="services\vision"
    yolo_env\Scripts\python.exe -m ivvsp_vision.worker --camera-name "Liberty Chowk Cam 1" --source demo\videos\lahore_chowk_a.mp4 --realtime --loop --preview-port 8090
    ```
-4. The live view (`http://<host>:8090/stream.mjpg`) shows boxes and plates. When the truck appears, a **high-severity watchlist alert** pops up on the dashboard.
+4. The dashboard's Live Monitor shows boxes and plates. When the truck appears, a **high-severity watchlist alert** pops up on the dashboard.
 5. Plate-reading on known plates: run the same command with `--source demo\videos\cars_slideshow.mp4`. `LEA-1856` belongs to the demo citizen, whose app receives a "your vehicle was seen" notification.
 6. Edge camera outage: run `python -m ivvsp_vision.edge --camera-name "Thokar Niaz Baig Cam 2" --source demo\videos\lahore_heavy_traffic.mp4 --realtime --loop --simulate-outage 60`. The camera shows "offline, caching", then syncs its backlog.

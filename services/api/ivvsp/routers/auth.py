@@ -7,12 +7,12 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from .. import audit, crypto, mailer, mfa
 from ..config import get_settings
 from ..db import DB
-from ..deps import get_current_user, user_from_token
+from ..deps import get_current_user, load_access, user_from_token
 from ..models import ConsentRecord, OtpCode, RevokedToken, Role, User
 from ..schemas import (
     ChangePassword,
@@ -76,9 +76,15 @@ def needs_mfa(u: User) -> bool:
 def user_out(u: User, *, reveal_pii: bool = False) -> UserOut:
     phone = crypto.decrypt(u.phone_enc) if u.phone_enc else None
     cnic = crypto.decrypt(u.cnic_enc) if u.cnic_enc else None
+    staff = u.role != Role.CITIZEN
+    if staff:
+        load_access(object_session(u), u)
     locked = u.locked_until if u.locked_until and u.locked_until > _now() else None
     return UserOut(
-        id=u.id, name=u.name, email=u.email, role=u.role, zone_id=u.zone_id, is_active=u.is_active,
+        id=u.id, name=u.name, email=u.email, role=u.role, zone_id=u.zone_id, society_id=u.society_id,
+        zone_ids=sorted(u.zone_ids) if staff and u.zone_ids is not None else None,
+        gate_ids=sorted(u.gate_ids) if staff and u.gate_ids is not None else None,
+        permissions=sorted(u.permissions) if staff else [], is_active=u.is_active,
         is_verified=u.is_verified, created_at=u.created_at, last_login_at=u.last_login_at,
         phone=phone if reveal_pii else crypto.mask_phone(phone),
         cnic=cnic if reveal_pii else crypto.mask_cnic(cnic),

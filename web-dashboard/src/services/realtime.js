@@ -18,6 +18,7 @@ export const useRealtime = create(() => ({
   received: 0,
   discarded: 0,
   lastEventAt: null,
+  lastPassage: null, // newest gate entry or exit; the gate log reloads when it changes
   mode: USE_MOCK_REALTIME ? 'Simulated cameras' : 'Live cameras',
 }));
 const rt = useRealtime;
@@ -147,11 +148,14 @@ const onEvent = ({ event, data }) => {
       // status, so a missing field must keep the camera's current value rather than reset it
       const patch = { status, health: data.status, lastSeen: Date.now(), edgeCache: data.status === 'offline_caching' ? 1 : 0 };
       if (data.fps != null) patch.fps = Math.round(data.fps);
-      if (status === 'offline') patch.previewUrl = null;
-      else if (data.preview_port != null) patch.previewUrl = B.previewUrl(data.preview_port);
+      if (status === 'offline') patch.previewPort = null;
+      else if (data.preview_port != null) patch.previewPort = data.preview_port;
       store.receiveCameraStatus(code, patch);
       break;
     }
+    case 'gate.passage':
+      rt.setState({ lastPassage: data });
+      break;
     case 'edge.synced':
       message.info(`${data.camera_name || 'Edge camera'} is back online: ${data.inserted} cached detection${data.inserted === 1 ? '' : 's'} synced.`);
       break;
@@ -226,7 +230,7 @@ export const stopRealtime = () => {
 export const resetRealtime = () => {
   refs = 1;
   stopRealtime();
-  rt.setState({ connected: USE_MOCK_REALTIME, reconnectIn: 0, received: 0, discarded: 0, lastEventAt: null });
+  rt.setState({ connected: USE_MOCK_REALTIME, reconnectIn: 0, received: 0, discarded: 0, lastEventAt: null, lastPassage: null });
 };
 
 // ---------------------------------------------------------------- UI controls

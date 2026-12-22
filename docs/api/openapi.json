@@ -726,7 +726,7 @@
         "tags": [
           "Users"
         ],
-        "summary": "List users (super-admin: all; zone admin: staff of own zone)",
+        "summary": "List users (platform owner: all; others: staff in their reach)",
         "operationId": "list_users_api_v1_users_get",
         "security": [
           {
@@ -813,7 +813,7 @@
         "tags": [
           "Users"
         ],
-        "summary": "Provision an admin/officer account",
+        "summary": "Provision a staff account",
         "operationId": "create_user_api_v1_users_post",
         "security": [
           {
@@ -918,7 +918,7 @@
         "tags": [
           "Users"
         ],
-        "summary": "Change role, zone or active state",
+        "summary": "Change role, zones, gates or active state",
         "operationId": "update_user_api_v1_users__user_id__patch",
         "security": [
           {
@@ -1585,6 +1585,220 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cameras/{camera_id}/preview": {
+      "get": {
+        "tags": [
+          "Zones & Cameras"
+        ],
+        "summary": "Short-lived link to the camera's live video",
+        "operationId": "camera_preview_api_v1_cameras__camera_id__preview_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "camera_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Camera Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewLink"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cameras/{camera_id}/device-keys": {
+      "get": {
+        "tags": [
+          "Zones & Cameras"
+        ],
+        "summary": "A camera's device keys (never the keys themselves)",
+        "operationId": "list_device_keys_api_v1_cameras__camera_id__device_keys_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "camera_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Camera Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeviceKeyOut"
+                  },
+                  "title": "Response List Device Keys Api V1 Cameras  Camera Id  Device Keys Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Zones & Cameras"
+        ],
+        "summary": "Create a key for the device behind this camera (shown once)",
+        "operationId": "create_device_key_api_v1_cameras__camera_id__device_keys_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "camera_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Camera Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceKeyIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceKeyCreated"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cameras/{camera_id}/device-keys/{key_id}": {
+      "delete": {
+        "tags": [
+          "Zones & Cameras"
+        ],
+        "summary": "Revoke a device key (takes effect at once)",
+        "operationId": "revoke_device_key_api_v1_cameras__camera_id__device_keys__key_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "camera_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Camera Id"
+            }
+          },
+          {
+            "name": "key_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Key Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceKeyOut"
                 }
               }
             }
@@ -5698,6 +5912,1244 @@
         ]
       }
     },
+    "/api/v1/societies": {
+      "get": {
+        "tags": [
+          "Societies & Gates"
+        ],
+        "summary": "List Societies",
+        "operationId": "list_societies_api_v1_societies_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SocietyOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Societies Api V1 Societies Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Societies & Gates"
+        ],
+        "summary": "Add a society (platform owner)",
+        "operationId": "create_society_api_v1_societies_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SocietyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SocietyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/societies/{society_id}": {
+      "patch": {
+        "tags": [
+          "Societies & Gates"
+        ],
+        "summary": "Update Society",
+        "operationId": "update_society_api_v1_societies__society_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "society_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Society Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SocietyUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SocietyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gates": {
+      "get": {
+        "tags": [
+          "Societies & Gates"
+        ],
+        "summary": "Gates this account may see (guards: their own)",
+        "operationId": "list_gates_api_v1_gates_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GateOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Gates Api V1 Gates Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Societies & Gates"
+        ],
+        "summary": "Create Gate",
+        "operationId": "create_gate_api_v1_gates_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GateOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/gates/{gate_id}": {
+      "patch": {
+        "tags": [
+          "Societies & Gates"
+        ],
+        "summary": "Rename a gate, or stop and restart its log",
+        "operationId": "update_gate_api_v1_gates__gate_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "gate_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Gate Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GateUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GateOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gate-events": {
+      "get": {
+        "tags": [
+          "Societies & Gates"
+        ],
+        "summary": "Entries and exits, newest first",
+        "operationId": "list_events_api_v1_gate_events_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "gate_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Gate Id"
+            }
+          },
+          {
+            "name": "plate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plate"
+            }
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/GateDirection"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Direction"
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Until"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "default": 50,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gates/{gate_id}/passages": {
+      "post": {
+        "tags": [
+          "Societies & Gates"
+        ],
+        "summary": "Add an entry or exit by hand (plate not read, or camera down)",
+        "operationId": "add_passage_api_v1_gates__gate_id__passages_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "gate_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Gate Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassageIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GateEventOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/visits": {
+      "get": {
+        "tags": [
+          "Societies & Gates"
+        ],
+        "summary": "Visits across all gates of a society (status=inside: who is inside now)",
+        "operationId": "list_visits_api_v1_visits_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "society_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Society Id"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/VisitStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/VisitorKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "plate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plate"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "default": 50,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/visits/summary": {
+      "get": {
+        "tags": [
+          "Societies & Gates"
+        ],
+        "summary": "How many vehicles are inside now, by kind",
+        "operationId": "visit_summary_api_v1_visits_summary_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "society_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Society Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/passes": {
+      "get": {
+        "tags": [
+          "Societies & Gates"
+        ],
+        "summary": "Visitor passes",
+        "operationId": "list_passes_api_v1_passes_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "society_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Society Id"
+            }
+          },
+          {
+            "name": "plate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plate"
+            }
+          },
+          {
+            "name": "current",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Current"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "default": 50,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Societies & Gates"
+        ],
+        "summary": "Make a pass at the gate or office",
+        "operationId": "create_pass_api_v1_passes_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/passes/{pass_id}/cancel": {
+      "post": {
+        "tags": [
+          "Societies & Gates"
+        ],
+        "summary": "Cancel Pass",
+        "operationId": "cancel_pass_api_v1_passes__pass_id__cancel_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pass_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Pass Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/residents": {
+      "get": {
+        "tags": [
+          "Societies & Gates"
+        ],
+        "summary": "Residents and people asking to be one",
+        "operationId": "list_residents_api_v1_residents_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/MembershipStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MembershipOut"
+                  },
+                  "title": "Response List Residents Api V1 Residents Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/residents/{membership_id}": {
+      "post": {
+        "tags": [
+          "Societies & Gates"
+        ],
+        "summary": "Approve or reject a resident",
+        "operationId": "decide_resident_api_v1_residents__membership_id__post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "membership_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Membership Id"
+            }
+          },
+          {
+            "name": "approve",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "boolean",
+              "title": "Approve"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembershipOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/citizen/societies": {
+      "get": {
+        "tags": [
+          "Societies & Gates",
+          "Citizen"
+        ],
+        "summary": "Societies, with their gates, for joining and passes",
+        "operationId": "citizen_societies_api_v1_citizen_societies_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/citizen/memberships": {
+      "get": {
+        "tags": [
+          "Societies & Gates",
+          "Citizen"
+        ],
+        "summary": "My Memberships",
+        "operationId": "my_memberships_api_v1_citizen_memberships_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MembershipOut"
+                  },
+                  "type": "array",
+                  "title": "Response My Memberships Api V1 Citizen Memberships Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Societies & Gates",
+          "Citizen"
+        ],
+        "summary": "Ask to be listed as a resident; staff approve it",
+        "operationId": "join_society_api_v1_citizen_memberships_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MembershipIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembershipOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/citizen/passes": {
+      "get": {
+        "tags": [
+          "Societies & Gates",
+          "Citizen"
+        ],
+        "summary": "Passes I made",
+        "operationId": "my_passes_api_v1_citizen_passes_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PassOut"
+                  },
+                  "type": "array",
+                  "title": "Response My Passes Api V1 Citizen Passes Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Societies & Gates",
+          "Citizen"
+        ],
+        "summary": "Expect a visitor: approved residents only",
+        "operationId": "make_my_pass_api_v1_citizen_passes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/citizen/passes/{pass_id}/cancel": {
+      "post": {
+        "tags": [
+          "Societies & Gates",
+          "Citizen"
+        ],
+        "summary": "Cancel My Pass",
+        "operationId": "cancel_my_pass_api_v1_citizen_passes__pass_id__cancel_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pass_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Pass Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/roles": {
+      "get": {
+        "tags": [
+          "Societies & Gates"
+        ],
+        "summary": "What each staff role may do",
+        "operationId": "list_roles_api_v1_roles_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Societies & Gates"
+        ],
+        "summary": "Change a role; it applies from each person's next request",
+        "operationId": "set_role_api_v1_roles_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RolePermissionsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/media/{path}": {
       "get": {
         "tags": [
@@ -5803,7 +7255,41 @@
                 "type": "null"
               }
             ],
-            "title": "Zone Id"
+            "title": "Zone Id",
+            "description": "Main zone (zone supervisor, operator, officer)"
+          },
+          "zone_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Zone Ids",
+            "description": "Further zones"
+          },
+          "gate_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Gate Ids",
+            "description": "Gate guards: their gates"
+          },
+          "society_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Society Id",
+            "description": "Society admins and auditors"
           }
         },
         "type": "object",
@@ -6213,7 +7699,9 @@
           "watchlist_hit",
           "clone",
           "anomaly",
-          "suspicious_report"
+          "speed",
+          "suspicious_report",
+          "unusual_visit"
         ],
         "title": "AlertType"
       },
@@ -6617,6 +8105,30 @@
             "format": "uuid",
             "title": "Zone Id"
           },
+          "gate_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gate Id",
+            "description": "The gate this camera watches, if any"
+          },
+          "gate_direction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GateDirection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a gate camera records"
+          },
           "ip_address": {
             "anyOf": [
               {
@@ -6681,6 +8193,28 @@
             "type": "string",
             "format": "uuid",
             "title": "Zone Id"
+          },
+          "gate_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gate Id"
+          },
+          "gate_direction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GateDirection"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "ip_address": {
             "anyOf": [
@@ -6761,6 +8295,8 @@
           "id",
           "name",
           "zone_id",
+          "gate_id",
+          "gate_direction",
           "ip_address",
           "stream_url",
           "lat",
@@ -6798,6 +8334,28 @@
               }
             ],
             "title": "Zone Id"
+          },
+          "gate_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gate Id"
+          },
+          "gate_direction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GateDirection"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "ip_address": {
             "anyOf": [
@@ -8314,6 +9872,142 @@
         ],
         "title": "DetectionOut"
       },
+      "DeviceKeyCreated": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "camera_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Camera Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "shown once; only its hash is stored"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "camera_id",
+          "label",
+          "created_at",
+          "last_used_at",
+          "revoked_at",
+          "key"
+        ],
+        "title": "DeviceKeyCreated"
+      },
+      "DeviceKeyIn": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Label",
+            "description": "e.g. the edge box or worker that will use it"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label"
+        ],
+        "title": "DeviceKeyIn"
+      },
+      "DeviceKeyOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "camera_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Camera Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "camera_id",
+          "label",
+          "created_at",
+          "last_used_at",
+          "revoked_at"
+        ],
+        "title": "DeviceKeyOut"
+      },
       "EdgeEvent": {
         "properties": {
           "camera_id": {
@@ -8739,6 +10433,276 @@
         ],
         "title": "ForgotPasswordOut"
       },
+      "GateDirection": {
+        "type": "string",
+        "enum": [
+          "entry",
+          "exit",
+          "both"
+        ],
+        "title": "GateDirection"
+      },
+      "GateEventOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "gate_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Gate Id"
+          },
+          "gate_name": {
+            "type": "string",
+            "title": "Gate Name"
+          },
+          "zone_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Zone Id"
+          },
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id"
+          },
+          "plate": {
+            "type": "string",
+            "title": "Plate"
+          },
+          "plate_display": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate Display"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/GateDirection"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurred At"
+          },
+          "manual": {
+            "type": "boolean",
+            "title": "Manual"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/VisitorKind"
+          },
+          "pass_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pass Problem"
+          },
+          "visitor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visitor Name"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "vehicle_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Type"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          },
+          "snapshot_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "gate_id",
+          "gate_name",
+          "zone_id",
+          "visit_id",
+          "plate",
+          "plate_display",
+          "direction",
+          "occurred_at",
+          "manual",
+          "note",
+          "kind",
+          "pass_problem",
+          "visitor_name",
+          "unit",
+          "vehicle_type",
+          "color",
+          "snapshot_url"
+        ],
+        "title": "GateEventOut"
+      },
+      "GateIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Name"
+          },
+          "zone_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Zone Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "zone_id"
+        ],
+        "title": "GateIn"
+      },
+      "GateOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "zone_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Zone Id"
+          },
+          "zone_name": {
+            "type": "string",
+            "title": "Zone Name"
+          },
+          "society_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Society Id"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active"
+          },
+          "cameras": {
+            "type": "integer",
+            "title": "Cameras",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "zone_id",
+          "zone_name",
+          "society_id",
+          "active"
+        ],
+        "title": "GateOut"
+      },
+      "GateUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active"
+          }
+        },
+        "type": "object",
+        "title": "GateUpdate"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -8793,6 +10757,20 @@
             ],
             "title": "Preview Port",
             "description": "worker's MJPEG preview port, if any"
+          },
+          "preview_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Key",
+            "description": "secret the worker checks viewing links with (new at each start)"
           }
         },
         "type": "object",
@@ -8851,6 +10829,87 @@
         },
         "type": "object",
         "title": "LogoutRequest"
+      },
+      "MembershipIn": {
+        "properties": {
+          "society_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Society Id"
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Unit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "society_id",
+          "unit"
+        ],
+        "title": "MembershipIn"
+      },
+      "MembershipOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "citizen_name": {
+            "type": "string",
+            "title": "Citizen Name"
+          },
+          "society_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Society Id"
+          },
+          "society_name": {
+            "type": "string",
+            "title": "Society Name"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MembershipStatus"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "user_id",
+          "citizen_name",
+          "society_id",
+          "society_name",
+          "unit",
+          "status",
+          "created_at"
+        ],
+        "title": "MembershipOut"
+      },
+      "MembershipStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "approved",
+          "rejected"
+        ],
+        "title": "MembershipStatus"
       },
       "Message": {
         "properties": {
@@ -9188,6 +11247,216 @@
         ],
         "title": "OtpVerify"
       },
+      "PassIn": {
+        "properties": {
+          "society_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Society Id"
+          },
+          "plate": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Plate"
+          },
+          "visitor_name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Visitor Name"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit",
+            "description": "House being visited (residents: own house)"
+          },
+          "gate_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Gate Ids",
+            "description": "Empty: every gate"
+          },
+          "valid_from": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid From"
+          },
+          "valid_until": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid Until"
+          }
+        },
+        "type": "object",
+        "required": [
+          "society_id",
+          "plate",
+          "visitor_name",
+          "valid_from",
+          "valid_until"
+        ],
+        "title": "PassIn"
+      },
+      "PassOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "reference": {
+            "type": "string",
+            "title": "Reference"
+          },
+          "society_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Society Id"
+          },
+          "plate": {
+            "type": "string",
+            "title": "Plate"
+          },
+          "plate_display": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate Display"
+          },
+          "visitor_name": {
+            "type": "string",
+            "title": "Visitor Name"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "gate_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Gate Ids"
+          },
+          "gate_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Gate Names"
+          },
+          "valid_from": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid From"
+          },
+          "valid_until": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid Until"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PassStatus"
+          },
+          "by_resident": {
+            "type": "boolean",
+            "title": "By Resident"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "reference",
+          "society_id",
+          "plate",
+          "plate_display",
+          "visitor_name",
+          "unit",
+          "gate_ids",
+          "gate_names",
+          "valid_from",
+          "valid_until",
+          "status",
+          "by_resident",
+          "created_at"
+        ],
+        "title": "PassOut"
+      },
+      "PassStatus": {
+        "type": "string",
+        "enum": [
+          "active",
+          "cancelled"
+        ],
+        "title": "PassStatus"
+      },
+      "PassageIn": {
+        "properties": {
+          "plate": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Plate"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/GateDirection"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "occurred_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occurred At",
+            "description": "Default: now"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plate",
+          "direction"
+        ],
+        "title": "PassageIn"
+      },
       "PasswordChanged": {
         "properties": {
           "detail": {
@@ -9211,6 +11480,30 @@
           "detail"
         ],
         "title": "PasswordChanged"
+      },
+      "PreviewLink": {
+        "properties": {
+          "port": {
+            "type": "integer",
+            "title": "Port"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "path and signed query on the worker's host"
+          },
+          "expires_in": {
+            "type": "integer",
+            "title": "Expires In"
+          }
+        },
+        "type": "object",
+        "required": [
+          "port",
+          "path",
+          "expires_in"
+        ],
+        "title": "PreviewLink"
       },
       "Priority": {
         "type": "string",
@@ -9255,6 +11548,11 @@
           "notifications_deleted": {
             "type": "integer",
             "title": "Notifications Deleted"
+          },
+          "visits_deleted": {
+            "type": "integer",
+            "title": "Visits Deleted",
+            "default": 0
           },
           "watchlist_expired": {
             "type": "integer",
@@ -9581,11 +11879,35 @@
         "type": "string",
         "enum": [
           "super_admin",
+          "society_admin",
           "zone_admin",
+          "operator",
+          "guard",
           "officer",
+          "auditor",
           "citizen"
         ],
         "title": "Role"
+      },
+      "RolePermissionsIn": {
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Permissions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "permissions"
+        ],
+        "title": "RolePermissionsIn"
       },
       "Severity": {
         "type": "string",
@@ -9612,6 +11934,195 @@
           "similarity"
         ],
         "title": "SimilarDetection"
+      },
+      "SocietyIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Name"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "visitor_timeout_hours": {
+            "type": "integer",
+            "maximum": 336.0,
+            "minimum": 1.0,
+            "title": "Visitor Timeout Hours",
+            "default": 24
+          },
+          "resident_timeout_days": {
+            "type": "integer",
+            "maximum": 365.0,
+            "minimum": 1.0,
+            "title": "Resident Timeout Days",
+            "default": 30
+          },
+          "night_from_hour": {
+            "type": "integer",
+            "maximum": 23.0,
+            "minimum": 0.0,
+            "title": "Night From Hour",
+            "default": 23
+          },
+          "night_to_hour": {
+            "type": "integer",
+            "maximum": 23.0,
+            "minimum": 0.0,
+            "title": "Night To Hour",
+            "default": 5
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "SocietyIn"
+      },
+      "SocietyOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "visitor_timeout_hours": {
+            "type": "integer",
+            "title": "Visitor Timeout Hours"
+          },
+          "resident_timeout_days": {
+            "type": "integer",
+            "title": "Resident Timeout Days"
+          },
+          "night_from_hour": {
+            "type": "integer",
+            "title": "Night From Hour"
+          },
+          "night_to_hour": {
+            "type": "integer",
+            "title": "Night To Hour"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "city",
+          "visitor_timeout_hours",
+          "resident_timeout_days",
+          "night_from_hour",
+          "night_to_hour"
+        ],
+        "title": "SocietyOut"
+      },
+      "SocietyUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "visitor_timeout_hours": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 336.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visitor Timeout Hours"
+          },
+          "resident_timeout_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 365.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resident Timeout Days"
+          },
+          "night_from_hour": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 23.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Night From Hour"
+          },
+          "night_to_hour": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 23.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Night To Hour"
+          }
+        },
+        "type": "object",
+        "title": "SocietyUpdate"
       },
       "StatsOverview": {
         "properties": {
@@ -10015,6 +12526,58 @@
             ],
             "title": "Zone Id"
           },
+          "society_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Society Id"
+          },
+          "zone_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone Ids",
+            "description": "Zones a staff account works in; null: every zone"
+          },
+          "gate_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gate Ids",
+            "description": "Guards only: the gates they work at"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Permissions",
+            "description": "What the role may do, for showing menus"
+          },
           "is_active": {
             "type": "boolean",
             "title": "Is Active"
@@ -10134,6 +12697,50 @@
               }
             ],
             "title": "Zone Id"
+          },
+          "zone_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array",
+                "maxItems": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone Ids"
+          },
+          "gate_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array",
+                "maxItems": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gate Ids"
+          },
+          "society_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Society Id"
           },
           "is_active": {
             "anyOf": [
@@ -10333,6 +12940,25 @@
           "rejected"
         ],
         "title": "VehicleVerification"
+      },
+      "VisitStatus": {
+        "type": "string",
+        "enum": [
+          "inside",
+          "left",
+          "exit_not_seen",
+          "entry_not_seen"
+        ],
+        "title": "VisitStatus"
+      },
+      "VisitorKind": {
+        "type": "string",
+        "enum": [
+          "resident",
+          "visitor",
+          "unknown"
+        ],
+        "title": "VisitorKind"
       },
       "WatchReason": {
         "type": "string",
@@ -10589,6 +13215,18 @@
             "minLength": 2,
             "title": "Name"
           },
+          "society_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Society Id"
+          },
           "description": {
             "anyOf": [
               {
@@ -10640,6 +13278,18 @@
           "name": {
             "type": "string",
             "title": "Name"
+          },
+          "society_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Society Id"
           },
           "description": {
             "anyOf": [
@@ -10696,6 +13346,7 @@
         "required": [
           "id",
           "name",
+          "society_id",
           "description",
           "city",
           "boundary",
@@ -10765,6 +13416,18 @@
               }
             ],
             "title": "Name"
+          },
+          "society_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Society Id"
           },
           "description": {
             "anyOf": [
@@ -10868,6 +13531,10 @@
     {
       "name": "Governance & Analytics",
       "description": "FR-07 privacy, FR-08 audit, analytics, NFR-21 health"
+    },
+    {
+      "name": "Societies & Gates",
+      "description": "Societies, gates, entry and exit log, visitor passes, residents, roles"
     },
     {
       "name": "Edge sync",

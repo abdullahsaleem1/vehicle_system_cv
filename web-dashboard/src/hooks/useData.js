@@ -7,6 +7,7 @@ import { HEALTH_REFRESH_SEC, USE_MOCK_DATA, ENDPOINTS } from '../config';
 import { http } from '../services/api';
 import { nameOfId } from '../services/backend';
 import { message } from '../utils/toast';
+import { inReach } from '../utils/access';
 
 // forces a re-render every `ms` so relative times ("3m ago") and countdowns stay fresh
 export const useNow = (ms = 3000) => {
@@ -15,7 +16,7 @@ export const useNow = (ms = 3000) => {
   return now;
 };
 
-const inZone = (user) => (x) => user?.role === 'super_admin' || x.zoneId === user?.zoneId;
+const inZone = (user) => (x) => inReach(user, x.zoneId);
 
 // Role + zone scoping (NFR-07): zone admins only ever receive their own zone's data.
 export const useScoped = () => {
@@ -28,6 +29,8 @@ export const useScoped = () => {
   const reports = useDataStore((s) => s.reports);
   const auditLogs = useDataStore((s) => s.auditLogs);
   return useMemo(() => {
+    // API mode: the server has already sent only what this user may see
+    if (!USE_MOCK_DATA) return { user, zones, cameras, detections, alerts, cases, reports, auditLogs };
     const z = inZone(user);
     const isOfficer = user?.role === 'officer';
     return {
@@ -57,7 +60,7 @@ export const useNotifications = () => {
     const a = n.audience || {};
     if (a.userId) return a.userId === user?.id;
     if (a.roles && !a.roles.includes(user?.role)) return false;
-    if (a.zoneId && user?.role !== 'super_admin') return a.zoneId === user?.zoneId;
+    if (a.zoneId && user?.role !== 'super_admin') return inReach(user, a.zoneId);
     return true;
   }), [all, user]);
 };

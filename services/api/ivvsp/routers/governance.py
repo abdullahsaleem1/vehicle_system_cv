@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from .. import __version__, audit, crypto
 from ..db import DB
-from ..deps import require_admin, require_manager, require_super, zone_scope
+from ..deps import require, staff_in_reach, zone_scope
 from ..jobs import get_privacy, purge_preview, run_purge
 from ..metrics import metrics
 from ..models import (
@@ -66,12 +66,11 @@ def _audit_stmt(actor_id, action, resource_type, since, until):
 def audit_logs(
     actor_id: uuid.UUID | None = None, action: str | None = None, resource_type: str | None = None,
     since: datetime | None = None, until: datetime | None = None, page: int = 1,
-    page_size: int = Query(50, le=200), user: User = Depends(require_manager), db: Session = DB,
+    page_size: int = Query(50, le=200), user: User = Depends(require("audit.view")), db: Session = DB,
 ):
     stmt = _audit_stmt(actor_id, action, resource_type, since, until)
     if user.role != Role.SUPER_ADMIN:
-        zone_users = select(User.id).where(User.zone_id == user.zone_id)
-        stmt = stmt.where(AuditLog.actor_id.in_(zone_users))
+        stmt = stmt.where(AuditLog.actor_id.in_(staff_in_reach(user)))
     page_size = min(max(page_size, 1), 200)
     total = db.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0
     rows = db.scalars(stmt.offset((max(page, 1) - 1) * page_size).limit(page_size)).all()
@@ -101,7 +100,7 @@ AUDIT_VERIFY_SQL = text("""
 
 
 @router.get("/audit-logs/verify", summary="Re-compute the audit hash chain and report the first broken entry")
-def verify_audit_chain(request: Request, user: User = Depends(require_manager), db: Session = DB):
+def verify_audit_chain(request: Request, user: User = Depends(require("audit.view")), db: Session = DB):
     row = db.execute(AUDIT_VERIFY_SQL).one()
     result = {"ok": row.broken_at is None, "checked": row.checked, "broken_at_id": row.broken_at,
               "unchained_legacy_entries": row.unchained}
@@ -115,7 +114,7 @@ def verify_audit_chain(request: Request, user: User = Depends(require_manager), 
 def export_audit(
     request: Request, actor_id: uuid.UUID | None = None, action: str | None = None,
     resource_type: str | None = None, since: datetime | None = None, until: datetime | None = None,
-    user: User = Depends(require_super), db: Session = DB,
+    user: User = Depends(require("privacy.manage")), db: Session = DB,
 ):
     rows = db.scalars(_audit_stmt(actor_id, action, resource_type, since, until).limit(100_000)).all()
     names = dict(db.execute(select(User.id, User.name)).all())
@@ -136,12 +135,12 @@ def export_audit(
 
 # ------------------------------------------------------------------ FR-07 privacy
 @router.get("/settings/privacy", response_model=PrivacySettings)
-def read_privacy(user: User = Depends(require_super), db: Session = DB):
+def read_privacy(user: User = Depends(require("privacy.manage")), db: Session = DB):
     return get_privacy(db)
 
 
 @router.put("/settings/privacy", response_model=PrivacySettings, summary="Update retention periods & anonymisation")
-def write_privacy(body: PrivacySettings, request: Request, user: User = Depends(require_super),
+def write_privacy(body: PrivacySettings, request: Request, user: User = Depends(require("privacy.manage")),
                   db: Session = DB):
     row = db.get(SystemSetting, "privacy")
     before = row.value if row else None
@@ -156,12 +155,12 @@ def write_privacy(body: PrivacySettings, request: Request, user: User = Depends(
 
 
 @router.get("/settings/privacy/purge/preview", summary="How many detections the next purge would delete")
-def purge_preview_count(user: User = Depends(require_super), db: Session = DB):
+def purge_preview_count(user: User = Depends(require("privacy.manage")), db: Session = DB):
     return {"detections": purge_preview(db)}
 
 
 @router.get("/consents", summary="Citizen consent records (read-only; citizens grant or withdraw them in the app)")
-def list_consents(page: int = 1, page_size: int = Query(100, le=200), user: User = Depends(require_super),
+def list_consents(page: int = 1, page_size: int = Query(100, le=200), user: User = Depends(require("privacy.manage")),
                   db: Session = DB):
     stmt = (select(ConsentRecord, User.name).join(User, User.id == ConsentRecord.user_id)
             .order_by(ConsentRecord.created_at.desc()))
@@ -174,12 +173,12 @@ def list_consents(page: int = 1, page_size: int = Query(100, le=200), user: User
 
 
 @router.post("/settings/privacy/purge", response_model=PurgeResult, summary="Run the retention purge now")
-def purge_now(user: User = Depends(require_super), db: Session = DB):
+def purge_now(user: User = Depends(require("privacy.manage")), db: Session = DB):
     return run_purge(db, actor=user)
 
 
 @router.get("/exports/citizens.csv", summary="Citizen export with field-level anonymisation")
-def export_citizens(request: Request, user: User = Depends(require_super), db: Session = DB):
+def export_citizens(request: Request, user: User = Depends(require("privacy.manage")), db: Session = DB):
     policy = get_privacy(db)
     buf = io.StringIO()
     w = csv.writer(buf)
@@ -203,7 +202,7 @@ def export_citizens(request: Request, user: User = Depends(require_super), db: S
 @router.get("/stats/overview", response_model=StatsOverview, summary="Dashboard KPI tiles")
 def overview(day_start: datetime | None = Query(
                  None, description="Start of the viewer's day (their local midnight). Default: midnight UTC."),
-             user: User = Depends(require_admin), db: Session = DB):
+             user: User = Depends(require("stats.view")), db: Session = DB):
     scope = zone_scope(user)
     now = datetime.now(timezone.utc)
     day = now.replace(hour=0, minute=0, second=0, microsecond=0)
@@ -213,7 +212,7 @@ def overview(day_start: datetime | None = Query(
     def count(model, *conds):
         stmt = select(func.count()).select_from(model).where(*conds)
         if scope is not None and hasattr(model, "zone_id"):
-            stmt = stmt.where(model.zone_id == scope)
+            stmt = stmt.where(model.zone_id.in_(scope))
         return db.scalar(stmt) or 0
 
     return StatsOverview(
@@ -234,50 +233,50 @@ def overview(day_start: datetime | None = Query(
 
 @router.get("/stats/detections-timeseries", response_model=list[TimeBucket])
 def detections_timeseries(hours: int = Query(24, ge=1, le=24 * 30), bucket: str = Query("hour", pattern="^(hour|day)$"),
-                          user: User = Depends(require_admin), db: Session = DB):
+                          user: User = Depends(require("stats.view")), db: Session = DB):
     since = datetime.now(timezone.utc) - timedelta(hours=hours)
     b = func.date_trunc(bucket, Detection.detected_at).label("b")
     stmt = select(b, func.count()).where(Detection.detected_at >= since).group_by(b).order_by(b)
     scope = zone_scope(user)
     if scope is not None:
-        stmt = stmt.where(Detection.zone_id == scope)
+        stmt = stmt.where(Detection.zone_id.in_(scope))
     return [TimeBucket(bucket=r[0], count=r[1]) for r in db.execute(stmt).all()]
 
 
 @router.get("/stats/breakdown", response_model=list[LabelCount],
             summary="Counts by vehicle_type, color, alert_type or zone")
 def breakdown(field: str = Query(..., pattern="^(vehicle_type|color|alert_type|zone)$"), days: int = Query(7, le=365),
-              user: User = Depends(require_admin), db: Session = DB):
+              user: User = Depends(require("stats.view")), db: Session = DB):
     since = datetime.now(timezone.utc) - timedelta(days=days)
     scope = zone_scope(user)
     if field == "alert_type":
         stmt = select(Alert.alert_type, func.count()).where(Alert.created_at >= since).group_by(Alert.alert_type)
         if scope is not None:
-            stmt = stmt.where(Alert.zone_id == scope)
+            stmt = stmt.where(Alert.zone_id.in_(scope))
         return [LabelCount(label=k.value, count=n) for k, n in db.execute(stmt).all()]
     if field == "zone":
         from ..models import Zone
         stmt = (select(Zone.name, func.count(Detection.id)).join(Detection, Detection.zone_id == Zone.id)
                 .where(Detection.detected_at >= since).group_by(Zone.name))
         if scope is not None:
-            stmt = stmt.where(Zone.id == scope)
+            stmt = stmt.where(Zone.id.in_(scope))
         return [LabelCount(label=k, count=n) for k, n in db.execute(stmt).all()]
     col = getattr(Detection, field)
     stmt = select(col, func.count()).where(Detection.detected_at >= since, col.is_not(None)).group_by(col)
     if scope is not None:
-        stmt = stmt.where(Detection.zone_id == scope)
+        stmt = stmt.where(Detection.zone_id.in_(scope))
     return [LabelCount(label=k, count=n) for k, n in db.execute(stmt.order_by(func.count().desc())).all()]
 
 
 @router.get("/stats/hotspots", summary="Alert density per camera location (for a map heat layer)")
-def hotspots(days: int = Query(30, le=365), user: User = Depends(require_admin), db: Session = DB):
+def hotspots(days: int = Query(30, le=365), user: User = Depends(require("stats.view")), db: Session = DB):
     since = datetime.now(timezone.utc) - timedelta(days=days)
     stmt = (select(Camera.id, Camera.name, Camera.lat, Camera.lng, func.count(Alert.id))
             .join(Detection, Detection.camera_id == Camera.id).join(Alert, Alert.detection_id == Detection.id)
             .where(Alert.created_at >= since).group_by(Camera.id))
     scope = zone_scope(user)
     if scope is not None:
-        stmt = stmt.where(Camera.zone_id == scope)
+        stmt = stmt.where(Camera.zone_id.in_(scope))
     return [{"camera_id": r[0], "camera_name": r[1], "lat": r[2], "lng": r[3], "alerts": r[4]}
             for r in db.execute(stmt).all()]
 
@@ -306,7 +305,7 @@ def _gpu() -> dict | None:
 
 
 @router.get("/system/health", response_model=SystemHealth, summary="Infrastructure health (refresh every 30 s)")
-def system_health(user: User = Depends(require_super), db: Session = DB):
+def system_health(user: User = Depends(require("system.health")), db: Session = DB):
     try:
         db.execute(text("SELECT 1"))
         db_state = "ok"

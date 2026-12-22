@@ -39,7 +39,8 @@ class ApiClient:
         self.base = (base_url or os.environ.get("IVVSP_API_URL") or "http://127.0.0.1:8080").rstrip("/")
         self.token = token or os.environ.get("IVVSP_INGEST_TOKEN") or _env_file_value("IVVSP_INGEST_TOKEN")
         if not self.token:
-            raise RuntimeError("No ingest token: set IVVSP_INGEST_TOKEN or create services/api/.env")
+            raise RuntimeError("No ingest token: set IVVSP_INGEST_TOKEN to this camera's device key "
+                               "(Zones & Devices > Cameras), or create services/api/.env")
         self.timeout = timeout
         self.s = requests.Session()
         self.s.headers["X-Ingest-Token"] = self.token
@@ -68,10 +69,11 @@ class ApiClient:
         return r.json()
 
     def heartbeat(self, camera_id: str, status: str = "online", fps: float | None = None,
-                  detail: str | None = None, preview_port: int | None = None) -> None:
+                  detail: str | None = None, preview_port: int | None = None, preview_key: str | None = None) -> None:
         try:
             self.s.post(self._url(f"/cameras/{camera_id}/heartbeat"),
-                        json={"status": status, "fps": fps, "detail": detail, "preview_port": preview_port},
+                        json={"status": status, "fps": fps, "detail": detail, "preview_port": preview_port,
+                              "preview_key": preview_key},
                         timeout=5)
         except requests.RequestException as exc:
             log.debug("heartbeat failed: %s", exc)

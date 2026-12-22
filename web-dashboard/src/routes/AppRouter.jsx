@@ -5,6 +5,9 @@ import Login from '../pages/auth/Login';
 import ProtectedRoute from '../components/common/ProtectedRoute';
 import ModuleGate from '../components/common/ModuleGate';
 import AppLayout from '../components/layout/AppLayout';
+import { homePath } from '../components/layout/menuConfig';
+import useAuthStore from '../store/authStore';
+import { ROLE_BASE } from '../data/constants';
 import Unauthorized from '../pages/Unauthorized';
 import NotFound from '../pages/NotFound';
 import SuperAdminDashboard from '../pages/super-admin/Dashboard';
@@ -23,20 +26,30 @@ const Zones = lazy(() => import('../pages/zones/Zones'));
 const AuditLogs = lazy(() => import('../pages/audit/AuditLogs'));
 const Privacy = lazy(() => import('../pages/privacy/Privacy'));
 const Users = lazy(() => import('../pages/users/Users'));
+const GateLog = lazy(() => import('../pages/gates/GateLog'));
+const Passes = lazy(() => import('../pages/gates/Passes'));
+const Residents = lazy(() => import('../pages/gates/Residents'));
+const Gates = lazy(() => import('../pages/gates/Gates'));
+const Roles = lazy(() => import('../pages/users/Roles'));
 const Help = lazy(() => import('../pages/help/Help'));
 
 const PAGES = [
   ['live-monitor', 'live-monitor', LiveMonitor], ['alerts', 'alerts', Alerts], ['cases', 'cases', Cases], ['cases/:caseId', 'cases', CaseDetail],
   ['reports', 'reports', Reports], ['watchlist', 'watchlist', Watchlist], ['vehicle-tracking', 'vehicle-tracking', VehicleTracking],
   ['zones', 'zones', Zones], ['audit-logs', 'audit-logs', AuditLogs], ['privacy', 'privacy', Privacy], ['users', 'users', Users], ['help', 'help', Help],
+  ['gate-log', 'gate-log', GateLog], ['passes', 'passes', Passes], ['residents', 'residents', Residents], ['gates', 'gates', Gates], ['roles', 'roles', Roles],
 ];
+
+const Home = () => <Navigate to={homePath(useAuthStore((s) => s.user))} replace />;
+
+const DASHBOARDS = { super_admin: SuperAdminDashboard, officer: OfficerDashboard }; // others: the zone dashboard
 
 const RoleShell = ({ role, Dashboard }) => (
   <ProtectedRoute allowedRoles={[role]}>
     <AppLayout>
       <Suspense fallback={<div style={{ display: 'grid', placeItems: 'center', height: 320 }}><Spin size="large" /></div>}>
         <Routes>
-          <Route index element={<Navigate to="dashboard" replace />} />
+          <Route index element={<Home />} />
           <Route path="dashboard" element={<ModuleGate module="dashboard"><Dashboard /></ModuleGate>} />
           {PAGES.map(([path, module, Page]) => (
             <Route key={path} path={path} element={<ModuleGate module={module}><Page /></ModuleGate>} />
@@ -53,9 +66,9 @@ const AppRouter = () => (
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/unauthorized" element={<Unauthorized />} />
-      <Route path="/super-admin/*" element={<RoleShell role="super_admin" Dashboard={SuperAdminDashboard} />} />
-      <Route path="/zone-admin/*" element={<RoleShell role="zone_admin" Dashboard={ZoneAdminDashboard} />} />
-      <Route path="/officer/*" element={<RoleShell role="officer" Dashboard={OfficerDashboard} />} />
+      {Object.entries(ROLE_BASE).map(([role, base]) => (
+        <Route key={role} path={`${base}/*`} element={<RoleShell role={role} Dashboard={DASHBOARDS[role] || ZoneAdminDashboard} />} />
+      ))}
       <Route path="/" element={<Navigate to="/login" replace />} />
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>

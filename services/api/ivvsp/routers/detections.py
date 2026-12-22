@@ -13,9 +13,10 @@ from sqlalchemy.orm import Session
 from .. import audit
 from ..common import normalize_plate, paginate
 from ..db import DB
-from ..deps import ensure_zone_access, require_admin, require_ingest_token, zone_scope
-from ..logic import _json, detection_dict, raise_alert, save_b64_jpeg
-from ..logic import run_detection_rules
+from ..deps import IngestDevice, ensure_zone_access, require, require_ingest_token, zone_scope
+from ..gates import circling_rule, gate_rules, publish_event
+from ..logic import (_json, detection_dict, raise_alert, run_detection_rules, save_b64_jpeg,
+                     trusted_plate_of)
 from ..models import AlertType, Camera, CameraHealth, Detection, User, Zone
 from ..realtime import hub
 from ..schemas import AnomalyIngest, DetectionIngest, DetectionOut, SimilarDetection
@@ -29,6 +30,13 @@ ANOMALY_TITLES = {
     "collision_proxy": "Possible collision",
 }
 DETECTION_COUNT_CAP = 10_000      # list totals stop here ("10,000+"), see common.paginate
+
+
+def _ensure_enabled(db: Session, camera_id: uuid.UUID) -> None:
+    """A disabled camera is not monitored. (Edge sync still accepts what was recorded before it was disabled.)"""
+    cam = db.get(Camera, camera_id)
+    if cam is not None and not cam.enabled:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This camera is disabled")
 
 
 def ingest_detection(db: Session, body: DetectionIngest, *, source: str = "live") -> tuple[Detection, bool]:
@@ -58,7 +66,11 @@ def ingest_detection(db: Session, body: DetectionIngest, *, source: str = "live"
     db.add(det)
     db.flush()
     det.camera, det.zone = cam, zone
+    plate_ok = trusted_plate_of(det, zone)
+    det.gate_event = gate_rules(db, det, cam, zone, plate_ok)
     hit = run_detection_rules(db, det, cam, zone)
+    if plate_ok:
+        circling_rule(db, det, cam, zone, plate_ok)
     if source == "live":
         cam.last_seen_at = datetime.now(timezone.utc)
         if cam.health_status != CameraHealth.ONLINE:
@@ -69,9 +81,10 @@ def ingest_detection(db: Session, body: DetectionIngest, *, source: str = "live"
 
 
 @router.post("/ingest/detections", response_model=DetectionOut, status_code=201,
-             dependencies=[Depends(require_ingest_token)],
              summary="Vision worker -> API: publish one vehicle detection")
-def ingest(body: DetectionIngest, db: Session = DB):
+def ingest(body: DetectionIngest, device: IngestDevice = Depends(require_ingest_token), db: Session = DB):
+    device.ensure_camera(body.camera_id)
+    _ensure_enabled(db, body.camera_id)
     try:
         det, hit = ingest_detection(db, body, source=body.source or "live")
         db.commit()
@@ -80,12 +93,16 @@ def ingest(body: DetectionIngest, db: Session = DB):
         raise HTTPException(status.HTTP_409_CONFLICT, "Duplicate client_event_id")
     data = detection_dict(det, watchlist_hit=hit)
     hub.publish("detection.created", _json(data), zone_id=det.zone_id)
+    if det.gate_event is not None:
+        publish_event(det.gate_event)
     return data
 
 
-@router.post("/ingest/anomalies", status_code=201, dependencies=[Depends(require_ingest_token)],
+@router.post("/ingest/anomalies", status_code=201,
              summary="Behavior engine (Model 2) -> API: raise an anomaly alert")
-def ingest_anomaly(body: AnomalyIngest, db: Session = DB):
+def ingest_anomaly(body: AnomalyIngest, device: IngestDevice = Depends(require_ingest_token), db: Session = DB):
+    device.ensure_camera(body.camera_id)
+    _ensure_enabled(db, body.camera_id)
     cam = db.get(Camera, body.camera_id)
     if cam is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Camera not found")
@@ -106,12 +123,12 @@ def list_detections(
     vehicle_type: str | None = None, color: str | None = None, has_plate: bool | None = None,
     since: datetime | None = None, until: datetime | None = None,
     page: int = 1, page_size: int = Query(25, le=200),
-    user: User = Depends(require_admin), db: Session = DB,
+    user: User = Depends(require("live.view")), db: Session = DB,
 ):
     stmt = select(Detection).order_by(Detection.detected_at.desc())
     scope = zone_scope(user)
     if scope is not None:
-        stmt = stmt.where(Detection.zone_id == scope)
+        stmt = stmt.where(Detection.zone_id.in_(scope))
     if plate:
         p = normalize_plate(plate)
         stmt = stmt.where(Detection.plate.like(f"%{p}%"))
@@ -135,7 +152,7 @@ def list_detections(
 
 
 @router.get("/detections/{detection_id}", response_model=DetectionOut)
-def get_detection(detection_id: uuid.UUID, user: User = Depends(require_admin), db: Session = DB):
+def get_detection(detection_id: uuid.UUID, user: User = Depends(require("live.view")), db: Session = DB):
     d = db.get(Detection, detection_id)
     if d is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Detection not found")
@@ -147,7 +164,7 @@ def get_detection(detection_id: uuid.UUID, user: User = Depends(require_admin), 
             summary="Re-ID: find the same physical vehicle on other cameras by appearance")
 def similar_detections(
     detection_id: uuid.UUID, hours: int = Query(24, ge=1, le=720), threshold: float = Query(0.75, ge=0, le=1),
-    limit: int = Query(10, ge=1, le=50), user: User = Depends(require_admin), db: Session = DB,
+    limit: int = Query(10, ge=1, le=50), user: User = Depends(require("vehicles.search")), db: Session = DB,
 ):
     d = db.get(Detection, detection_id)
     if d is None:
@@ -161,7 +178,7 @@ def similar_detections(
                                    Detection.detected_at.between(start, end))
     scope = zone_scope(user)
     if scope is not None:
-        stmt = stmt.where(Detection.zone_id == scope)
+        stmt = stmt.where(Detection.zone_id.in_(scope))
     cands = db.scalars(stmt.limit(20000)).all()
     if not cands:
         return []
@@ -189,14 +206,14 @@ def similar_detections(
 
 
 @router.get("/vehicles/{plate}/path", summary="Cross-camera travel path of a plate (chronological sightings)")
-def vehicle_path(plate: str, hours: int = Query(24, ge=1, le=720), user: User = Depends(require_admin),
+def vehicle_path(plate: str, hours: int = Query(24, ge=1, le=720), user: User = Depends(require("vehicles.search")),
                  db: Session = DB):
     p = normalize_plate(plate)
     since = datetime.now(timezone.utc) - timedelta(hours=hours)
     stmt = select(Detection).where(Detection.plate == p, Detection.detected_at >= since).order_by(Detection.detected_at)
     scope = zone_scope(user)
     if scope is not None:
-        stmt = stmt.where(Detection.zone_id == scope)
+        stmt = stmt.where(Detection.zone_id.in_(scope))
     rows = db.scalars(stmt.limit(1000)).all()
     return [{"detection_id": r.id, "detected_at": r.detected_at, "camera_id": r.camera_id,
              "camera_name": r.camera.name, "zone_name": r.zone.name, "lat": r.camera.lat, "lng": r.camera.lng,

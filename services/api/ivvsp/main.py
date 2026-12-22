@@ -24,13 +24,14 @@ from sqlalchemy.orm import Session
 from . import __version__
 from .config import get_settings
 from .db import DB, SessionLocal, engine
-from .deps import ADMIN_ROLES, user_from_token
-from .jobs import backup_due, mark_stale_cameras, run_backup, run_purge
-from .logic import media_root
+from .deps import user_from_token
+from .jobs import backup_due, close_overdue_visits, mark_stale_cameras, run_backup, run_purge
+from .logic import media_root, staff_may_open
 from .metrics import RateLimiter, metrics
 from .models import Evidence, Role
 from .realtime import Client, hub
-from .routers import alerts, auth, cases, citizen, detections, edge, governance, notifications, review, users, watchlist, zones
+from .routers import (alerts, auth, cases, citizen, detections, edge, gates, governance, notifications, review, users,
+                      watchlist, zones)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("ivvsp")
@@ -53,6 +54,9 @@ async def _maintenance_loop() -> None:
             with SessionLocal() as db:
                 if await asyncio.to_thread(_locked, db):
                     await asyncio.to_thread(mark_stale_cameras, db)
+            with SessionLocal() as db:
+                if await asyncio.to_thread(_locked, db):
+                    await asyncio.to_thread(close_overdue_visits, db)
             if time.time() - last_purge > 24 * 3600:
                 with SessionLocal() as db:
                     if await asyncio.to_thread(_locked, db):
@@ -99,6 +103,7 @@ TAGS = [
     {"name": "Citizen input review", "description": "Admin queue for reports, complaints, vehicles, advisories"},
     {"name": "Notifications", "description": "In-app notifications"},
     {"name": "Governance & Analytics", "description": "FR-07 privacy, FR-08 audit, analytics, NFR-21 health"},
+    {"name": "Societies & Gates", "description": "Societies, gates, entry and exit log, visitor passes, residents, roles"},
     {"name": "Edge sync", "description": "FR-19 offline cache synchronisation"},
 ]
 
@@ -152,7 +157,8 @@ async def guard(request: Request, call_next):
     return response
 
 
-for r in (auth, users, zones, detections, alerts, watchlist, cases, citizen, review, notifications, governance, edge):
+for r in (auth, users, zones, detections, alerts, watchlist, cases, citizen, review, notifications,
+          governance, edge, gates):
     app.include_router(r.router)
 
 
@@ -182,6 +188,8 @@ def media(path: str, request: Request,
         owned = db.scalar(select(Evidence.id).where(Evidence.file_path == path, Evidence.uploaded_by == user.id))
         if owned is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "File not found")
+    elif not staff_may_open(db, user, target.relative_to(root).as_posix()):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "File not found")
     media_type = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
     return FileResponse(target, media_type=media_type, headers={"Cache-Control": "private, max-age=3600"})
 
@@ -195,11 +203,13 @@ async def websocket_endpoint(ws: WebSocket, token: str = Query(...)):
             await ws.close(code=4401)
             return
         client = Client(ws=ws, user_id=user.id, role=user.role.value,
-                        zone_id=user.zone_id if user.role in ADMIN_ROLES else None)
+                        permissions=user.permissions,
+                        zone_ids=None if user.zone_ids is None else frozenset(map(str, user.zone_ids)),
+                        gate_ids=None if user.gate_ids is None else frozenset(map(str, user.gate_ids)))
     await ws.accept()
     hub.add(client)
     await ws.send_json({"event": "hello", "data": {"user_id": str(user.id), "role": user.role.value,
-                                                   "zone_id": str(client.zone_id) if client.zone_id else None}})
+                                                   "zone_id": str(user.zone_id) if user.zone_id else None}})
 
     async def sender():
         while True:

@@ -67,6 +67,7 @@ CREATE TRIGGER audit_logs_chain BEFORE INSERT ON audit_logs FOR EACH ROW EXECUTE
 
 EXTRA_INDEXES = """
 ALTER TABLE cameras ADD COLUMN IF NOT EXISTS preview_port integer;
+ALTER TABLE cameras ADD COLUMN IF NOT EXISTS preview_key varchar(64);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_secret_enc text;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_enabled boolean NOT NULL DEFAULT false;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_last_step bigint;
@@ -74,11 +75,25 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_codes jsonb NOT NULL DEFAULT
 ALTER TABLE users ADD COLUMN IF NOT EXISTS failed_logins integer NOT NULL DEFAULT 0;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS locked_until timestamptz;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS tokens_valid_after timestamptz;
+ALTER TABLE zones ADD COLUMN IF NOT EXISTS society_id uuid REFERENCES societies(id);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS society_id uuid REFERENCES societies(id);
+ALTER TABLE cameras ADD COLUMN IF NOT EXISTS gate_id uuid REFERENCES gates(id);
+ALTER TABLE cameras ADD COLUMN IF NOT EXISTS gate_direction varchar(32);
+CREATE INDEX IF NOT EXISTS ix_zones_society_id ON zones (society_id);
+CREATE INDEX IF NOT EXISTS ix_users_society_id ON users (society_id);
+CREATE INDEX IF NOT EXISTS ix_cameras_gate_id ON cameras (gate_id);
+-- only one open visit per plate and society
+CREATE UNIQUE INDEX IF NOT EXISTS uq_visits_inside ON visits (society_id, plate) WHERE status = 'inside';
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 -- plate search is "contains" (LIKE '%LEA18%'); a trigram index keeps it fast at millions of rows
 CREATE INDEX IF NOT EXISTS ix_detections_plate_trgm ON detections USING gin (plate gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS ix_detections_detected_at_desc ON detections (detected_at DESC);
 CREATE INDEX IF NOT EXISTS ix_alerts_open ON alerts (zone_id, created_at DESC) WHERE status <> 'closed';
+-- /media looks a file up by its path to check the viewer's zone
+CREATE INDEX IF NOT EXISTS ix_detections_snapshot_path ON detections (snapshot_path) WHERE snapshot_path IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ix_detections_plate_crop_path ON detections (plate_crop_path) WHERE plate_crop_path IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ix_alerts_snapshot_path ON alerts ((details ->> 'snapshot_path')) WHERE details ? 'snapshot_path';
+CREATE INDEX IF NOT EXISTS ix_evidence_file_path ON evidence (file_path);
 CREATE INDEX IF NOT EXISTS ix_reports_status ON reports (status, created_at DESC);
 CREATE INDEX IF NOT EXISTS ix_complaints_status ON complaints (status, created_at DESC);
 """

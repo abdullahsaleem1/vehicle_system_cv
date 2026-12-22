@@ -119,7 +119,7 @@ export default function LostPlateScreen() {
           type: 'LOST_PLATE',
           plate: normalizedPlate,
           nextSteps:
-            'Your plate is added to the IVVSP watchlist within minutes of this report.|Every camera that reads this plate will raise an alert.|If you already filed a police First Information Report, quote your reference when an officer contacts you.',
+            'Staff check your registration document first.|Once they confirm it, every camera that reads this plate will raise an alert.|If you already filed a police First Information Report, quote your reference when an officer contacts you.',
         },
       });
     } catch (error) {
@@ -136,7 +136,7 @@ export default function LostPlateScreen() {
         icon="card-remove-outline"
         tone="amber"
         title="Report a lost or stolen plate"
-        body="This places your plate on the national watchlist. If you are in immediate danger, call 15 first."
+        body="Staff check your document, then add the plate to the IVVSP watchlist. If you are in immediate danger, call 15 first."
       />
 
       {formError ? <InlineError message={formError} /> : null}
@@ -228,7 +228,7 @@ export default function LostPlateScreen() {
         onChangeText={setField('description')}
         error={errors.description}
         placeholder="When and where you last saw the vehicle, what else was in it, whether the keys were with it…"
-        helperText="At least 20 characters. This goes straight to the watchlist entry."
+        helperText="At least 20 characters. Staff read this when they check your report."
         multiline
         numberOfLines={5}
         maxLength={2000}

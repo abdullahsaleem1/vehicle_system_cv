@@ -1,7 +1,7 @@
 """WebSocket hub for live detections, alerts and device health (FR-02, FR-04).
 
-Clients connect to ``/ws?token=<access token>``. Admin users receive events for their
-zone (super-admins receive everything); citizens receive only their own notifications.
+Clients connect to ``/ws?token=<access token>``. Staff receive the events that their role may see,
+for their own zones (and guards only for their gates); citizens receive only their own notifications.
 
 Event envelope::
 
@@ -25,12 +25,19 @@ CHANNEL = "ivvsp_events"
 NOTIFY_LIMIT = 7900          # PostgreSQL NOTIFY payloads must stay under 8000 bytes
 
 
+# The permission a client needs for each kind of event; other kinds go to all staff in reach
+EVENT_PERMISSION = {"detection": "live.view", "camera": "live.view", "edge": "live.view", "alert": "alerts.view",
+                    "gate": "gatelog.view"}
+
+
 @dataclass(eq=False)
 class Client:
     ws: WebSocket
     user_id: uuid.UUID
     role: str
-    zone_id: uuid.UUID | None
+    permissions: frozenset[str] = frozenset()
+    zone_ids: frozenset[str] | None = frozenset()      # None: every zone
+    gate_ids: frozenset[str] | None = None             # guards: only these gates
     queue: asyncio.Queue = field(default_factory=lambda: asyncio.Queue(maxsize=500))
 
 
@@ -63,18 +70,23 @@ class Hub:
         self.clients.discard(client)
 
     @staticmethod
-    def _wants(client: Client, zone_id: str | None, user_ids: set[str] | None) -> bool:
+    def _wants(client: Client, message: str, zone_id: str | None, user_ids: set[str] | None) -> bool:
         if user_ids is not None:
             return str(client.user_id) in user_ids
         if client.role == "citizen":
             return False
-        if client.role == "super_admin":
-            return True
-        return zone_id is not None and client.zone_id is not None and str(client.zone_id) == zone_id
+        env = json.loads(message)
+        needed = EVENT_PERMISSION.get(env["event"].split(".")[0])
+        if needed is not None and needed not in client.permissions:
+            return False
+        if client.gate_ids is not None and env["event"].startswith("gate.") \
+                and env["data"].get("gate_id") not in client.gate_ids:
+            return False
+        return client.zone_ids is None or (zone_id is not None and zone_id in client.zone_ids)
 
     def _fanout(self, message: str, zone_id: str | None, user_ids: set[str] | None) -> None:
         for client in list(self.clients):
-            if self._wants(client, zone_id, user_ids):
+            if self._wants(client, message, zone_id, user_ids):
                 try:
                     client.queue.put_nowait(message)
                 except asyncio.QueueFull:

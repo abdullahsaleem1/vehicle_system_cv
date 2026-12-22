@@ -181,7 +181,8 @@ def main(argv: list[str] | None = None) -> None:
                 if time.time() - last_hb > 10:
                     if syncer.online or time.time() >= syncer.blocked_until:
                         api.heartbeat(cam["id"], syncer.status(), fps=round(fps, 1),
-                                      detail=f"{queue.size()} queued")
+                                      detail=f"{queue.size()} queued", preview_port=args.preview_port or None,
+                                      preview_key=preview.key if preview else None)
                     last_hb = time.time()
                     log.info("fps=%.1f queued=%d synced=%d %s", fps, queue.size(), syncer.synced, pipe.stats)
                 if args.max_frames and processed >= args.max_frames:

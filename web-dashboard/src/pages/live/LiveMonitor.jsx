@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Row, Col, Select, Input, Switch, Button, Alert, Tooltip, Empty } from 'antd';
 import { USE_MOCK_REALTIME } from '../../config';
 import { PauseCircleOutlined, PlayCircleOutlined, DisconnectOutlined, SearchOutlined, CloudSyncOutlined, VideoCameraOutlined, ThunderboltOutlined } from '@ant-design/icons';
@@ -7,6 +7,7 @@ import DetectionRow from '../../components/common/DetectionRow';
 import DetectionDrawer from '../../components/common/DetectionDrawer';
 import { useScoped, useNow, useLookups, useRate } from '../../hooks/useData';
 import { useRealtime, simulateDrop } from '../../services/realtime';
+import { cameraService } from '../../services/dataService';
 import { colorHex } from '../../data/constants';
 
 const hashPos = (id) => { let h = 0; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0; return h; };
@@ -14,18 +15,24 @@ const hashPos = (id) => { let h = 0; for (let i = 0; i < id.length; i++) h = (h 
 // Camera view. With a running vision worker (API mode) the tile shows its annotated MJPEG stream; otherwise a drawn
 // road with a bounding box that appears when the camera reports a detection.
 const CameraTile = ({ cam, last, now, onClick }) => {
-  const [videoFailed, setVideoFailed] = useState(false);
+  const [videoUrl, setVideoUrl] = useState(null);
+  useEffect(() => {
+    if (!cam.previewPort) return undefined;
+    let current = true;
+    cameraService.previewUrl(cam.id).then((url) => { if (current) setVideoUrl(url); }).catch(() => null);
+    return () => { current = false; };
+  }, [cam.id, cam.previewPort]);
   const { zoneName } = useLookups();
   const fresh = last && now - last.ts < 6000;
   const h = last ? hashPos(last.id) : 0;
   const left = 18 + (h % 40), width = 24 + (h % 12), top = 38 + ((h >> 3) % 16);
   const offline = cam.status === 'offline';
   const flagged = last && (last.watchlistHit || last.clone);
-  const video = cam.previewUrl && !offline && !videoFailed;
+  const video = cam.previewPort && !offline && videoUrl;
   return (
     <div className="cam-tile" style={{ opacity: offline ? 0.75 : 1, cursor: last ? 'pointer' : 'default' }} onClick={() => last && onClick(last)}>
       {video ? (
-        <img src={cam.previewUrl} alt={`Live view: ${cam.name}`} onError={() => setVideoFailed(true)}
+        <img src={videoUrl} alt={`Live view: ${cam.name}`} onError={() => setVideoUrl(null)}
           style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
       ) : (
         <>
@@ -56,7 +63,7 @@ const CameraTile = ({ cam, last, now, onClick }) => {
 };
 
 const LiveMonitor = () => {
-  const { cameras, detections: liveDetections, zones, user } = useScoped();
+  const { cameras, detections: liveDetections, zones } = useScoped();
   const { connected, reconnectIn, discarded, mode } = useRealtime();
   const [frozen, setFrozen] = useState(null); // pause = freeze what is on screen while recording continues
   const paused = frozen !== null;
@@ -118,7 +125,7 @@ const LiveMonitor = () => {
           <Card>
             <CardHead icon={<VideoCameraOutlined />} title="Camera Wall" sub="Boxes appear on a camera the moment it reads a plate. Click a feed to open the last detection." />
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 10, marginTop: 8 }}>
-              {visibleCams.map((c) => <CameraTile key={`${c.id}-${c.previewUrl || ""}`} cam={c} last={lastBy(c.id)} now={now} onClick={setOpen} />)}
+              {visibleCams.map((c) => <CameraTile key={`${c.id}-${c.previewPort || ""}`} cam={c} last={lastBy(c.id)} now={now} onClick={setOpen} />)}
               {visibleCams.length === 0 && <Empty description="No cameras registered in this zone" />}
             </div>
           </Card>
@@ -128,7 +135,7 @@ const LiveMonitor = () => {
             <CardHead icon={<ThunderboltOutlined />} title="Detection Stream" right={<Pill tone="neutral">{feed.length} shown</Pill>} />
             <div className="toolbar" style={{ marginBottom: 14 }}>
               <Input allowClear prefix={<SearchOutlined />} placeholder="Plate, colour or type" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 190 }} />
-              {user.role === 'super_admin' && <Select value={zoneFilter} onChange={(v) => { setZoneFilter(v); setCamFilter('all'); }} style={{ width: 130 }} options={[{ value: 'all', label: 'All zones' }, ...zones.map((z) => ({ value: z.id, label: z.name }))]} />}
+              {zones.length > 1 && <Select value={zoneFilter} onChange={(v) => { setZoneFilter(v); setCamFilter('all'); }} style={{ width: 130 }} options={[{ value: 'all', label: 'All zones' }, ...zones.map((z) => ({ value: z.id, label: z.name }))]} />}
               <Select value={camFilter} onChange={setCamFilter} style={{ width: 130 }} options={[{ value: 'all', label: 'All cameras' }, ...visibleCams.map((c) => ({ value: c.id, label: c.id }))]} />
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--text-2)' }}><Switch size="small" checked={flaggedOnly} onChange={setFlaggedOnly} /> Flagged only</span>
             </div>

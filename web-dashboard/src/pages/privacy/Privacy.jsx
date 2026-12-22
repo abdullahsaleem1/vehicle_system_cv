@@ -50,14 +50,14 @@ const Privacy = () => {
     USE_MOCK_DATA && { title: '', render: (_, c) => <Button size="small" loading={busy === c.id} onClick={() => run(() => settingsService.setConsentStatus(c.id, c.status === 'Active' ? 'Revoked' : 'Active'), { key: c.id, success: `Consent ${c.status === 'Active' ? 'revoked' : 'restored'}` })}>{c.status === 'Active' ? 'Revoke' : 'Restore'}</Button> },
   ].filter(Boolean); // API mode: consent is granted or withdrawn by the citizen in the mobile app
 
-  const retRows = [['detections', 'Detection events (not linked to a case)', 'days'], ['caseExtraDays', 'Extra retention for case-linked data', 'days'], ['reports', 'Citizen reports', 'days'], ['auditLogs', 'Audit logs', 'days']];
+  const retRows = [['detections', 'Detection events (not linked to a case)', 'days'], ['caseExtraDays', 'Extra retention for case-linked data', 'days'], ['reports', 'Citizen reports', 'days'], ['auditLogs', 'Audit logs', 'days'], ...(USE_MOCK_DATA ? [] : [['gateLog', 'Gate log and visitor passes', 'days']])];
 
   return (
     <div>
       <PageTop title="Privacy & Compliance" sub="Control who can open which module, how long data is kept, which personal fields are masked, and what citizens have consented to. Every change here is written to the audit log." />
 
       <Row gutter={[16, 16]}>
-        <Col xs={24} xl={14}>
+        {USE_MOCK_DATA && <Col xs={24} xl={14}>
           <Card>
             <CardHead icon={<TeamOutlined />} title="Role-Based Access Matrix" right={USE_MOCK_DATA
                 ? <Popconfirm title="Restore the default permissions?" onConfirm={() => run(() => settingsService.resetPermissions(DEFAULT_PERMISSIONS), { success: 'Defaults restored' })}><Button size="small" icon={<ReloadOutlined />}>Defaults</Button></Popconfirm>
@@ -66,8 +66,8 @@ const Privacy = () => {
                 : 'What each role can open. The server checks every request against the role and zone, so this matrix is shown for reference.'} />
             <Table rowKey="key" size="small" columns={permCols} dataSource={MODULES.filter((m) => !LOCKED_SUPER.includes(m.key) || SUPER_ONLY.includes(m.key) || m.key === 'audit-logs' || m.key === 'dashboard' || m.key === 'help')} pagination={false} />
           </Card>
-        </Col>
-        <Col xs={24} xl={10}>
+        </Col>}
+        <Col xs={24} xl={USE_MOCK_DATA ? 10 : 24}>
           <Card style={{ marginBottom: 16, height: 'auto' }}>
             <CardHead icon={<EyeInvisibleOutlined />} title="Field Anonymization" sub="Masked for zone admins and in every export. The super admin sees full values on screen." />
             {[['cnic', 'Mask CNIC numbers', maskCnic('35202-1234567-1')], ['phone', 'Mask phone numbers', maskPhone('0300-1234567')], ['citizenName', 'Mask citizen names', maskName('Hira Tariq')]].map(([k, label, ex]) => (

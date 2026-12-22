@@ -9,6 +9,7 @@ import { PathMap } from '../../components/maps/Maps';
 import { useScoped, useLookups, useAction } from '../../hooks/useData';
 import { watchlistService } from '../../services/dataService';
 import useDataStore from '../../store/dataStore';
+import { inReach } from '../../utils/access';
 import { fmtDateTime, timeAgo, normalizePlate } from '../../utils/format';
 
 // FR-17 / FR-18: follow a vehicle across the camera network using plate + Re-ID appearance matching.
@@ -38,7 +39,7 @@ const VehicleTracking = () => {
   const impossible = sightings.some((s, i) => i > 0 && s.zoneId !== sightings[i - 1].zoneId && s.ts - sightings[i - 1].ts < 8 * 60000);
   const cloneSuspect = combos.length > 1 || sightings.some((s) => s.clone) || impossible;
   const onWatch = plate && watchlist.find((w) => w.plate === plate && w.status === 'Active');
-  const plateAlerts = plate ? alerts.filter((a) => a.plate === plate && (user.role === 'super_admin' || a.zoneId === user.zoneId)) : [];
+  const plateAlerts = plate ? alerts.filter((a) => a.plate === plate && inReach(user, a.zoneId)) : [];
   const points = sightings.map((s) => ({ id: s.id, lat: camById[s.cameraId]?.lat, lng: camById[s.cameraId]?.lng, label: `${s.cameraId} · ${fmtDateTime(s.ts)}` })).filter((p) => p.lat != null);
 
   const search = (v) => { setDraft(null); setParams(v ? { q: v } : {}); };
@@ -55,7 +56,7 @@ const VehicleTracking = () => {
           <span className="card-sub">Recently seen:</span>
           {known.map((p) => <button type="button" key={p} className="tag mono" style={{ cursor: 'pointer', background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text-2)', font: 'inherit', fontSize: 12, fontWeight: 600 }} onClick={() => { setQ(p); search(p); }}>{p}</button>)}
         </div>
-        {user.role === 'zone_admin' && <div className="card-sub" style={{ marginTop: 10 }}>Showing sightings in {zoneName(user.zoneId)} only. Movements in other zones are visible to the super administrator.</div>}
+        {user.role !== 'super_admin' && <div className="card-sub" style={{ marginTop: 10 }}>Showing sightings in your zones only. Movements in other zones are visible to the super administrator.</div>}
       </Card>
 
       {!term && <Card><Empty description="Enter a plate or Re-ID above to start tracking" /></Card>}

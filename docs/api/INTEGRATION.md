@@ -29,8 +29,14 @@ Demo accounts are created by the seed script. Their passwords are in `services/a
 | zoneadmin.gulberg@ivvsp.example.com | zone_admin | Gulberg |
 | zoneadmin.mall@ivvsp.example.com | zone_admin | Mall Road |
 | officer.gulberg@ivvsp.example.com | officer | Gulberg |
-| citizen@ivvsp.example.com | citizen | owns LEA-1856, already verified |
-| citizen2@ivvsp.example.com | citizen | - |
+| society.admin@ivvsp.example.com | society_admin | Ravi Gardens (invented town with four gates) |
+| supervisor.ravi@ivvsp.example.com | zone_admin | Ravi Gardens, both sectors |
+| operator.ravi@ivvsp.example.com | operator | Ravi Gardens, both sectors |
+| guard.gate1@ivvsp.example.com, guard.gate3@ivvsp.example.com | guard | Gates 1 and 2; Gate 3 |
+| officer.ravi@ivvsp.example.com | officer | Ravi Gardens, both sectors |
+| auditor.ravi@ivvsp.example.com | auditor | Ravi Gardens |
+| citizen@ivvsp.example.com | citizen | owns LEA-1856, already verified; resident of Ravi Gardens |
+| citizen2@ivvsp.example.com | citizen | waiting to be approved as a resident |
 
 ---
 
@@ -177,7 +183,7 @@ Every one of these needs a citizen token. Admin tokens get 403.
 |---|---|
 | Vehicle status check (FR-10) | `GET /citizen/vehicle-status/{plate}` returns `{plate, plate_display, indicator: green\|amber\|red, message, make, model, color, year, registration_status}`. **amber** means not in the registry. **red** means reported stolen or on the watchlist. Owner data is never returned. |
 | Report suspicious vehicle (FR-12) | `POST /citizen/reports` as **multipart**: `report_type=suspicious_vehicle`, `description` (10+ chars), `plate?`, `lat`, `lng` (or `address`), `files` (repeatable, JPEG/PNG/MP4, up to 50 MB each) |
-| Report lost/stolen plate (FR-13) | Same endpoint: `report_type=lost_plate` or `stolen_plate`, `plate` required, and **at least one file** (registration document photo). The plate goes on the watchlist immediately. |
+| Report lost/stolen plate (FR-13) | Same endpoint: `report_type=lost_plate` or `stolen_plate`, `plate` required, and **at least one file** (registration document photo). The plate waits as `pending_verification` until staff confirm ownership (`confirm_watchlist: true`); until then a sighting raises only a low-severity alert. |
 | My reports | `GET /citizen/reports`, `GET /citizen/reports/{id}`; `status`: pending, under_review, resolved, dismissed. Each has a `reference` such as `RPT-20261216-AB12`. |
 | Voice to text (FR-15) | `POST /citizen/transcribe` (multipart `audio`: m4a/mp3/wav/webm) returns `{text, language, duration_s, suggested_category}`. Runs locally on the server's CPU and takes about 5–10 s for a short clip (the first call after a server start adds about 10 s to load the model), so show a spinner and use a 60 s timeout. A 503 means speech recognition isn't installed on that server; if so, submit the audio with the complaint anyway. |
 | Complaint (FR-15) | `POST /citizen/complaints` (multipart): `category` (reckless_driving, illegal_parking, signal_violation, road_hazard, other), `description?`, `audio?`, `plate?`, `lat`/`lng` or `address`, `files?`. Needs a description or audio. |
@@ -185,6 +191,7 @@ Every one of these needs a citizen token. Admin tokens get 403.
 | My vehicles (FR-14) | `GET /citizen/vehicles`; `POST /citizen/vehicles` (multipart: `plate, year, document` file, and optionally `make, model, color, notify_pref` (push, sms, both); missing make, model or colour are taken from the registry record, or stored as "Not given"); `PATCH /citizen/vehicles/{id}` (JSON: `monitoring_enabled`, `notify_pref`); `DELETE`. If the registry owner's CNIC matches the citizen's, `verification` is `verified` straight away; otherwise it is `pending` until an admin approves it. |
 | Where was my car seen | `GET /citizen/vehicles/{id}/sightings` returns `[{detected_at, zone_name, camera_name}]`. Verified vehicles only. |
 | Safety info (FR-11) | `GET /citizen/advisories`; `GET /citizen/safety-summary` returns `[{zone_id, zone_name, incidents_last_7_days, level: low\|moderate\|high}]`; `GET /citizen/zones` |
+| Societies and visitor passes | `GET /citizen/societies`; `GET/POST /citizen/memberships` with `{society_id, unit}` asks to be listed as a resident; once approved, `GET/POST /citizen/passes` and `POST /citizen/passes/{id}/cancel`. The resident gets a `visitor_arrived` notification. |
 | Notifications | `GET /notifications`; `GET /notifications/unread-count` returns `{"unread": n}`; `POST /notifications/{id}/read`; `POST /notifications/read-all` |
 
 Multipart example (React Native):
@@ -206,24 +213,27 @@ await fetch(`${API}/api/v1/citizen/reports`, {
 ## 6. Dashboard (admin) endpoints
 
 Role rules (NFR-07):
-- **super_admin** sees everything.
-- **zone_admin** sees only their zone.
-- **officer** sees their zone's alerts and **only cases assigned to them**, and cannot close cases.
-- Hide menu items by `user.role`. The server enforces these rules anyway.
+- Where a person works sets which records they see: **super_admin** everything; **society_admin** and **auditor** one society; **zone_admin**, **operator** and **officer** one or more zones; **guard** chosen gates.
+- What they may do is a list of permissions per role, which the super admin can edit (`GET /roles`, `PUT /roles` with `{role, permissions}`). The signed-in user carries `permissions`, `zone_ids` (null means every zone), `gate_ids` and `society_id`.
+- People without `cases.manage`, such as officers, see **only cases assigned to them**, and cannot close cases.
+- Hide menu items by permission, not by role. The server enforces these rules anyway, and a change applies at once.
 
 | Page | Calls |
 |---|---|
 | Overview | `GET /stats/overview?day_start=` (KPI tiles; pass the viewer's local midnight as ISO-8601, e.g. `2026-12-17T00:00:00+05:00`, so "today" means their day, default midnight UTC); `GET /stats/detections-timeseries?hours=24`; `GET /stats/breakdown?field=vehicle_type\|color\|alert_type\|zone`; `GET /stats/hotspots` (lat/lng and counts for the map); `GET /alerts/counts` |
-| Live monitoring (FR-02) | `GET /cameras`; WebSocket `detection.created`. **Live video:** each running vision worker serves annotated MJPEG at `http://<host>:<preview-port>/stream.mjpg` (default 8090, 8091, ... per camera), so use `<img src=...>`. `/snapshot.jpg` gives a single frame. |
+| Live monitoring (FR-02) | `GET /cameras`; WebSocket `detection.created`. **Live video:** call `GET /cameras/{id}/preview` just before showing the video. It returns `{port, path, expires_in}`; use `<img src="http://<host>:<port><path>">`. The link is signed and must be opened within 60 seconds; the worker refuses unsigned requests. |
 | Detection fields | `plate` is null when nothing was read. `plate_crop_url` is set whenever the camera found a plate, read or not: plate null with a crop means **plate unreadable**, plate null without a crop means **no plate in view** (side angle, hidden by a rider). |
 | Detection search (FR-17) | `GET /detections?plate=&zone_id=&camera_id=&vehicle_type=&color=&has_plate=&since=&until=&page=`; `GET /detections/{id}` |
 | Re-ID / vehicle path (FR-18) | `GET /detections/{id}/similar?threshold=0.75&limit=10&hours=24` returns `[{similarity, detection}]`; `GET /vehicles/{plate}/path` returns chronological sightings with camera lat/lng (draw a polyline) |
-| Alerts (FR-04) | `GET /alerts?status=&severity=&alert_type=&plate=&zone_id=`; `GET /alerts/{id}`; `POST /alerts/{id}/actions` with `{"action": "acknowledge\|escalate\|dismiss\|close\|assign\|link_case", "note"?, "assigned_to"?, "case_id"?}`. Types: watchlist_hit, clone, anomaly, suspicious_report. Alerts carry `camera_id`, `camera_name`, `vehicle_type` and `vehicle_color` for the alert card. |
+| Alerts (FR-04) | `GET /alerts?status=&severity=&alert_type=&plate=&zone_id=`; `GET /alerts/{id}`; `POST /alerts/{id}/actions` with `{"action": "acknowledge\|escalate\|dismiss\|close\|assign\|link_case", "note"?, "assigned_to"?, "case_id"?}`. Types: watchlist_hit, clone, speed, anomaly, suspicious_report, unusual_visit (wrong gate, night entry without a pass, overstay, circling; the reason is in the title). Repeat sightings of a plate update its open alert (`details.sightings`, `details.last_seen_at`, `details.last_camera`) and send `alert.updated`. Alerts carry `camera_id`, `camera_name`, `vehicle_type` and `vehicle_color` for the alert card. |
 | Watchlist (FR-09) | `GET /watchlist`; `POST /watchlist` with `{plate, reason: stolen\|wanted\|suspect\|lost_plate, notes?, expiry_date?}`; `PATCH /watchlist/{id}`; `DELETE /watchlist/{id}` |
 | Cases (FR-05/06) | `GET /cases`; `POST /cases` with `{title, case_type, description, priority, zone_id?, alert_ids?, report_ids?}`; `GET /cases/{id}` (links, `timeline`, evidence; `created_by_name`, `assigned_to_name` and each evidence item's `uploaded_by_name` are included so officers, who cannot list users, see names rather than ids); `POST /cases/{id}/status` with `{status, resolution_notes?}`; `POST /cases/{id}/assign` with `{officer_id}`; `POST /cases/{id}/links` with `{target_type: alert\|report\|complaint\|detection, target_id}`; `POST /cases/{id}/notes` with `{body}`; `POST /cases/{id}/evidence` (multipart `file`, `description?`). Status flow: open → in_progress → under_review → closed (closing needs `resolution_notes` and a zone or super admin). |
 | Citizen review queue | `GET /review/reports`, `POST /review/reports/{id}` with `{status, admin_notes?, confirm_watchlist?}`; `GET /review/complaints`, `POST /review/complaints/{id}`; `GET /review/vehicles`, `POST /review/vehicles/{id}?approve=true\|false`; `GET/POST /review/advisories`, `PATCH /review/advisories/{id}` |
-| Zones and cameras (FR-03) | `GET/POST /zones` (GeoJSON Polygon `boundary`); `PATCH/DELETE /zones/{id}`; `GET/POST /cameras`, `PATCH/DELETE /cameras/{id}`; `POST /cameras/{id}/check` returns `{reachable, detail, width, height, fps}` (up to 15 s; give the request a 30 s timeout); `POST /cameras/check-url` with `{stream_url}` runs the same check on a URL or video file **before** the camera is registered (super admin). Cameras report `preview_port` (their live MJPEG port) in `GET /cameras`. |
-| Users | `GET /users`, `POST /users` (super admin only), `PATCH /users/{id}`, `GET /users/officers`; `POST /users/{id}/reset-password` with `{password}` (8-128 characters, super admin) |
+| Societies and gates | `GET/POST /societies`, `PATCH /societies/{id}` (`visitor_timeout_hours`, `resident_timeout_days`, `night_from_hour`, `night_to_hour`); `GET/POST /gates` with `{name, zone_id}`, `PATCH /gates/{id}` with `{name?, active?}`. A zone joins a society with `society_id`. A camera joins a gate with `gate_id` and `gate_direction` (entry, exit, both). |
+| Gate log | `GET /gate-events?gate_id=&plate=&page=`; `GET /visits?status=&plate=&page=` (status: inside, left, exit_not_seen, entry_not_seen); `GET /visits/summary` returns who is inside now; `POST /gates/{id}/passages` with `{plate, direction, note?, occurred_at?}` adds one by hand. Entering at one gate and leaving at another is one visit. The WebSocket sends `gate.passage` to people who may see that gate's log. |
+| Visitor passes and residents | `GET/POST /passes` with `{society_id, plate, visitor_name, unit, gate_ids, valid_from, valid_until}` (no gates means every gate); `POST /passes/{id}/cancel`; `GET /residents`, `POST /residents/{id}?approve=true\|false` |
+| Zones and cameras (FR-03) | `GET/POST /zones` (GeoJSON Polygon `boundary`); `PATCH/DELETE /zones/{id}`; `GET/POST /cameras`, `PATCH/DELETE /cameras/{id}`; `POST /cameras/{id}/check` returns `{reachable, detail, width, height, fps}` (up to 15 s; give the request a 30 s timeout); `POST /cameras/check-url` with `{stream_url}` runs the same check on a URL or video file **before** the camera is registered (super admin). `GET/POST /cameras/{id}/device-keys` with `{label}` and `DELETE /cameras/{id}/device-keys/{key_id}` manage a camera's ingest keys (super admin; the key is shown once and sent as `X-Ingest-Token`; production refuses the shared token). `alert_thresholds` keys: `min_plate_confidence`, `speed_limit_kmh`, `clone_window_min`. Cameras report `preview_port` (their live MJPEG port) in `GET /cameras`. |
+| Users | `GET /users`, `POST /users` (with `zone_id` and `zone_ids`, `gate_ids` or `society_id`, as the role needs; nobody can create an account stronger than their own), `PATCH /users/{id}`, `GET /users/officers`; `POST /users/{id}/reset-password` with `{password}` (8-128 characters, super admin) |
 | Audit trail (FR-08) | `GET /audit-logs?actor_id=&action=&since=&until=`; `GET /audit-logs/export` (CSV, super admin); `GET /audit-logs/verify` (zone or super admin) recomputes the tamper-evident hash chain and returns `{ok, checked, broken_at_id, unchained_legacy_entries}`. Every entry carries `chain_seq`, `prev_hash` and `hash`; changing or deleting an old entry breaks the chain from that point. |
 | Privacy (FR-07) | `GET/PUT /settings/privacy`; `GET /settings/privacy/purge/preview` returns `{detections}` (how many a purge would delete now); `POST /settings/privacy/purge`; `GET /consents?page=` (citizen consent records); `GET /exports/citizens.csv`. All super admin. |
 | System health | `GET /system/health` (super admin): CPU, RAM, GPU, database and camera counts, p50/p95 API latency |

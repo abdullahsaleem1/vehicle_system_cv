@@ -111,7 +111,7 @@ def test_suspicious_report_cross_references(client, world, h_super, h_citizen):
     assert any(m["id"] == rep["id"] for m in mine) and all(m["cross_reference"] is None for m in mine)
 
 
-def test_stolen_plate_report_auto_watchlists(client, world, h_super, h_citizen):
+def test_stolen_plate_report_waits_for_staff(client, world, h_super, h_citizen):
     r = client.post("/api/v1/citizen/reports", headers=h_citizen, data={
         "report_type": "stolen_plate", "description": "Front plate stolen overnight", "plate": "LEB2000"})
     assert r.status_code == 422                                   # registration document required
@@ -120,7 +120,13 @@ def test_stolen_plate_report_auto_watchlists(client, world, h_super, h_citizen):
         files=[("files", jpeg_file("registration.jpg"))])
     assert r.status_code == 201
     wl = client.get("/api/v1/watchlist", params={"plate": "LEB2000"}, headers=h_super).json()["items"]
-    assert wl and wl[0]["status"] == "active" and wl[0]["reason"] == "stolen"
+    assert wl and wl[0]["status"] == "pending_verification" and wl[0]["reason"] == "stolen"
+    st = client.get("/api/v1/citizen/vehicle-status/LEB2000", headers=h_citizen).json()
+    assert st["indicator"] == "green"                             # one unchecked report cannot mark a car as stolen
+    client.post(f"/api/v1/review/reports/{r.json()['id']}", headers=h_super,
+                json={"status": "resolved", "confirm_watchlist": True})
+    wl = client.get("/api/v1/watchlist", params={"plate": "LEB2000"}, headers=h_super).json()["items"]
+    assert wl[0]["status"] == "active"
     st = client.get("/api/v1/citizen/vehicle-status/LEB2000", headers=h_citizen).json()
     assert st["indicator"] == "red" and st["registration_status"] == "reported_stolen"
     # admin rejects the claim after the ownership check -> flag removed

@@ -1,8 +1,18 @@
 import { USE_MOCK_DATA } from '../config';
 
 export const ROLES = { SUPER: 'super_admin', ZONE: 'zone_admin', OFFICER: 'officer' };
-export const ROLE_LABEL = { super_admin: 'Super Admin', zone_admin: 'Zone Admin', officer: 'Field Officer' };
-export const ROLE_BASE = { super_admin: '/super-admin', zone_admin: '/zone-admin', officer: '/officer' };
+// The demo data has only the three original roles
+const API_ONLY = (o) => (USE_MOCK_DATA ? {} : o);
+export const ROLE_LABEL = {
+  super_admin: 'Super Admin', ...API_ONLY({ society_admin: 'Society Admin' }), zone_admin: 'Zone Admin',
+  ...API_ONLY({ operator: 'Control Room', guard: 'Gate Guard' }), officer: 'Field Officer', ...API_ONLY({ auditor: 'Auditor' }),
+};
+export const ROLE_BASE = {
+  super_admin: '/super-admin', ...API_ONLY({ society_admin: '/society' }), zone_admin: '/zone-admin',
+  ...API_ONLY({ operator: '/control-room', guard: '/gate' }), officer: '/officer', ...API_ONLY({ auditor: '/auditor' }),
+};
+// roles whose work is limited to zones chosen for them
+export const ZONE_ROLES = ['zone_admin', 'operator', 'officer'];
 
 // FR-17: body types and colours the attribute CNN reports
 export const VEHICLE_TYPES = ['Sedan', 'SUV', 'Motorcycle', 'Truck', 'Van', 'Bus'];
@@ -15,6 +25,7 @@ export const colorHex = (name) => VEHICLE_COLORS.find((c) => c.name === name)?.h
 
 export const ALERT_TYPES = {
   watchlist: 'Watchlist Hit', clone: 'Clone Plate', speed: 'Speed Anomaly', anomaly: 'Anomaly', stolen: 'Stolen Plate Report', report: 'Citizen Report',
+  ...API_ONLY({ unusual_visit: 'Unusual Visit' }),
 };
 // FR-04: colour coded severity (Red / Amber / Blue). Light-theme tones: text colour, tinted background, border.
 export const SEVERITY = {
@@ -79,6 +90,19 @@ export const MODULES = [
   { key: 'users', label: 'User Management' },
   { key: 'help', label: 'Help & Guide' },
 ];
+// API mode: the server permission that opens each module
+const MODULE_PERMISSION = {
+  'live-monitor': 'live.view', alerts: 'alerts.view', cases: 'cases.view', reports: 'reports.view', watchlist: 'watchlist.view',
+  'vehicle-tracking': 'vehicles.search', 'gate-log': 'gatelog.view', passes: 'passes.view', residents: 'residents.manage',
+  zones: 'sites.manage', gates: 'sites.manage', 'audit-logs': 'audit.view', privacy: 'privacy.manage', users: 'users.manage',
+  roles: 'roles.manage',
+};
+export const modulesFor = (role, granted) => ({
+  ...Object.fromEntries(Object.entries(MODULE_PERMISSION).map(([m, p]) => [m, granted.includes(p)])),
+  // the dashboards show live detections; an officer's own dashboard shows their cases
+  dashboard: granted.includes('stats.view') && granted.includes(role === 'officer' ? 'cases.view' : 'live.view'),
+  help: true,
+});
 const all = (v) => Object.fromEntries(MODULES.map((m) => [m.key, v]));
 export const DEFAULT_PERMISSIONS = {
   super_admin: all(true),

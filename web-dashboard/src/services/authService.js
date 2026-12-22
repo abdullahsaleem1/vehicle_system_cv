@@ -24,6 +24,7 @@ export const normalizeUser = (u) => {
   return {
     id: String(u.id ?? u._id), name: u.name || u.fullName || u.email, email: u.email, phone: u.phone || '',
     role: u.role, zoneId: u.zoneId ?? u.zone_id ?? null, active: u.active !== false, permissions: { ...permissions },
+    zoneIds: u.zoneIds ?? null, gateIds: u.gateIds ?? null, societyId: u.societyId ?? null, can: u.can || [],
   };
 };
 

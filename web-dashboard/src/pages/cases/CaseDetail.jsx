@@ -9,6 +9,7 @@ import useDataStore from '../../store/dataStore';
 import { useScoped, useLookups, useUserName, useAction } from '../../hooks/useData';
 import { caseService } from '../../services/dataService';
 import { ROLE_BASE, ALLOWED_EVIDENCE, REPORT_KINDS } from '../../data/constants';
+import { can, worksIn } from '../../utils/access';
 import { fmtDateTime, timeAgo } from '../../utils/format';
 import { downloadCasePdf } from '../../utils/export';
 
@@ -42,14 +43,13 @@ const CaseDetail = () => {
     );
   }
 
-  const isSuper = user.role === 'super_admin';
   // the server lets a zone admin (for their own zone, which is all they can see) or the super admin close, return and
   // re-open cases
-  const isManager = isSuper || user.role === 'zone_admin';
-  const isOfficer = user.role === 'officer';
+  const isManager = can(user, 'cases.manage');
+  const isOfficer = !isManager; // works only on cases assigned to them
   const mine = isOfficer && c.assignedTo === user.id;
   const closed = c.status === 'Closed';
-  const officers = store.users.filter((u) => u.role === 'officer' && u.active && u.zoneId === c.zoneId);
+  const officers = store.users.filter((u) => u.role === 'officer' && u.active && worksIn(u, c.zoneId));
   const alerts = store.alerts.filter((a) => c.linkedAlertIds.includes(a.id));
   const reports = store.reports.filter((r) => c.linkedReportIds.includes(r.id));
   const zoneDetections = store.detections.filter((d) => d.zoneId === c.zoneId && d.plate).slice(0, 60);

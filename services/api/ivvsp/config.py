@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     otp_dev_mode: bool = True
     # Two-factor sign-in (authenticator app). Roles listed here must set it up at their next sign-in;
     # other staff may turn it on themselves. Citizens use email verification instead.
-    mfa_required_roles: str = "super_admin,zone_admin"
+    mfa_required_roles: str = "super_admin,society_admin,zone_admin"
     mfa_token_minutes: int = 5
     # Citizens confirm every sign-in with a 6-digit code emailed to them (the mobile app's two-step sign-in).
     # Unverified citizens always get a code: entering it verifies the account.
@@ -71,6 +71,9 @@ class Settings(BaseSettings):
 
     # --- Machine-to-machine token for the vision worker and edge agents ---
     ingest_token: str = "change-me-ingest-token"
+    # Accept the shared token above for every camera. Default: on except in production, where each camera needs its
+    # own device key (POST /cameras/{id}/device-keys).
+    allow_shared_ingest_token: bool | None = None
 
     media_dir: Path = API_DIR / "media"
     # Automated database backups (NFR-12): pg_dump every N hours, newest `backup_keep` kept.
@@ -98,6 +101,10 @@ class Settings(BaseSettings):
     @property
     def docs_enabled(self) -> bool:
         return self.api_docs if self.api_docs is not None else not self.is_production
+
+    @property
+    def shared_ingest_allowed(self) -> bool:
+        return self.allow_shared_ingest_token if self.allow_shared_ingest_token is not None else not self.is_production
 
     @property
     def mfa_roles(self) -> set[str]:

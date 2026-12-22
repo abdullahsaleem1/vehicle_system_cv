@@ -1,21 +1,25 @@
 import { useState } from 'react';
 import { Tabs, Table, Button, Modal, Form, Input, InputNumber, Select, Switch, Space, Popconfirm, Alert, ColorPicker, Tooltip } from 'antd';
 import { message } from '../../utils/toast';
-import { PlusOutlined, EditOutlined, DeleteOutlined, CheckCircleOutlined, CloudSyncOutlined, UndoOutlined, ClearOutlined } from '@ant-design/icons';
+import { PlusOutlined, EditOutlined, DeleteOutlined, CheckCircleOutlined, CloudSyncOutlined, UndoOutlined, ClearOutlined, KeyOutlined } from '@ant-design/icons';
 import { Card, PageTop } from '../../components/ui/Card';
 import { CameraStatusTag } from '../../components/ui/Tags';
 import { ZonesMap, BoundaryPicker } from '../../components/maps/Maps';
 import useDataStore from '../../store/dataStore';
 import { useNow, useAction } from '../../hooks/useData';
-import { zoneService, cameraService } from '../../services/dataService';
+import { zoneService, cameraService, gateService } from '../../services/dataService';
 import { timeAgo } from '../../utils/format';
 import { COLORS } from '../../theme';
+import useAuthStore from '../../store/authStore';
+import useRemote from '../../hooks/useRemote';
+import DeviceKeysModal from './DeviceKeysModal';
 import { USE_MOCK_DATA } from '../../config';
 
 const IP_RE = /^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)$/;
 const STREAM_RE = /^(rtsp|rtmp|https?):\/\/.+/i;
 // API mode also accepts a recorded video file on the backend laptop (used for the demo cameras)
 const STREAM_OK = (v) => STREAM_RE.test(v || '') || (!USE_MOCK_DATA && /\.(mp4|avi|mkv|mov)$/i.test(v || ''));
+const DIRECTIONS = { entry: 'Cars entering', exit: 'Cars leaving', both: 'Both (taken in turns)' };
 const centroid = (b) => b.reduce((a, p) => [a[0] + p[0] / b.length, a[1] + p[1] / b.length], [0, 0]);
 
 const Zones = () => {
@@ -26,22 +30,29 @@ const Zones = () => {
   const [sel, setSel] = useState('all');
   const [zoneEdit, setZoneEdit] = useState(null);
   const [camEdit, setCamEdit] = useState(null);
+  const [keysFor, setKeysFor] = useState(null);
   const [boundary, setBoundary] = useState([]);
   const [zColor, setZColor] = useState(COLORS.primary);
   const [verify, setVerify] = useState({ state: 'idle' }); // idle | checking | ok | fail
   const [zf] = Form.useForm();
   const [cf] = Form.useForm();
+  const owner = useAuthStore((s) => s.user.role === 'super_admin');
+  const societies = useRemote(() => (USE_MOCK_DATA ? [] : gateService.societies()));
+  const gates = useRemote(() => (USE_MOCK_DATA ? [] : gateService.gates()));
+  const camZone = Form.useWatch('zoneId', cf);
+  const camGate = Form.useWatch('gateId', cf);
+  const zoneGates = (gates.data || []).filter((g) => g.zone_id === camZone);
 
   // ------------------------------------------------ zones
   const openZone = (z) => {
     setZoneEdit(z);
     if (z === 'new') { setBoundary([]); setZColor(COLORS.primary); } else { setBoundary(z.boundary); setZColor(z.color); }
   };
-  const zoneInitial = zoneEdit && zoneEdit !== 'new' ? { name: zoneEdit.name, area: zoneEdit.area, ...zoneEdit.thresholds } : { speedLimit: 70, minConfidence: 70, cloneWindowMin: 15 };
-  const camInitial = camEdit && camEdit !== 'new' ? { name: camEdit.name, zoneId: camEdit.zoneId, ip: camEdit.ip, streamUrl: camEdit.streamUrl } : { zoneId: sel !== 'all' ? sel : undefined };
+  const zoneInitial = zoneEdit && zoneEdit !== 'new' ? { name: zoneEdit.name, area: zoneEdit.area, societyId: zoneEdit.societyId, ...zoneEdit.thresholds } : { speedLimit: 70, minConfidence: 70, cloneWindowMin: 15 };
+  const camInitial = camEdit && camEdit !== 'new' ? { name: camEdit.name, zoneId: camEdit.zoneId, ip: camEdit.ip, streamUrl: camEdit.streamUrl, gateId: camEdit.gateId, gateDirection: camEdit.gateDirection || 'entry' } : { zoneId: sel !== 'all' ? sel : undefined, gateDirection: 'entry' };
   const saveZone = async (v) => {
     if (boundary.length < 3) { message.error('Draw the zone boundary on the map first (at least 3 points).'); return; }
-    const data = { name: v.name, area: v.area, color: zColor, boundary, thresholds: { speedLimit: v.speedLimit, minConfidence: v.minConfidence, cloneWindowMin: v.cloneWindowMin } };
+    const data = { name: v.name, area: v.area, societyId: v.societyId, color: zColor, boundary, thresholds: { speedLimit: v.speedLimit, minConfidence: v.minConfidence, cloneWindowMin: v.cloneWindowMin } };
     const r = zoneEdit === 'new'
       ? await run(() => zoneService.create(data), { success: `${v.name} created`, key: 'zone' })
       : await run(() => zoneService.update(zoneEdit.id, data), { success: 'Zone updated', key: 'zone' });
@@ -75,11 +86,12 @@ const Zones = () => {
   const saveCam = async (v) => {
     if (verify.state !== 'ok') { message.warning('Verify the camera connection before saving.'); return; }
     const z = zones.find((x) => x.id === v.zoneId);
+    const atGate = USE_MOCK_DATA ? {} : { gateId: v.gateId || null, gateDirection: v.gateDirection };
     let r;
     if (camEdit === 'new') {
       const c = centroid(z.boundary); // demo placement inside the zone; a real installation supplies surveyed coordinates
-      r = await run(() => cameraService.create({ name: v.name, zoneId: v.zoneId, ip: v.ip, streamUrl: v.streamUrl, lat: +(c[0] + (Math.random() - 0.5) * 0.02).toFixed(5), lng: +(c[1] + (Math.random() - 0.5) * 0.02).toFixed(5) }), { success: `${v.name} registered and streaming`, key: 'cam' });
-    } else r = await run(() => cameraService.update(camEdit.id, { name: v.name, zoneId: v.zoneId, ip: v.ip, streamUrl: v.streamUrl }), { success: 'Camera updated', key: 'cam' });
+      r = await run(() => cameraService.create({ name: v.name, zoneId: v.zoneId, ip: v.ip, streamUrl: v.streamUrl, ...atGate, lat: +(c[0] + (Math.random() - 0.5) * 0.02).toFixed(5), lng: +(c[1] + (Math.random() - 0.5) * 0.02).toFixed(5) }), { success: `${v.name} registered and streaming`, key: 'cam' });
+    } else r = await run(() => cameraService.update(camEdit.id, { name: v.name, zoneId: v.zoneId, ip: v.ip, streamUrl: v.streamUrl, ...atGate }), { success: 'Camera updated', key: 'cam' });
     if (r.ok) setCamEdit(null);
   };
 
@@ -101,6 +113,7 @@ const Zones = () => {
     { title: 'Camera', dataIndex: 'id', width: 90, render: (v) => <b className="mono" style={{ color: 'var(--text)', fontSize: 12.5 }}>{v}</b> },
     { title: 'Name', dataIndex: 'name', render: (v, c) => <div>{v}<div className="card-sub" style={{ fontSize: 11 }}>{c.streamUrl}</div></div> },
     { title: 'Zone', dataIndex: 'zoneId', width: 90, render: zoneName },
+    ...(USE_MOCK_DATA ? [] : [{ title: 'Gate', dataIndex: 'gateId', width: 130, render: (v, c) => (v ? <div>{gates.data?.find((g) => g.id === v)?.name}<div className="card-sub" style={{ fontSize: 11 }}>{DIRECTIONS[c.gateDirection]}</div></div> : <span className="card-sub">–</span>) }]),
     { title: 'IP', dataIndex: 'ip', width: 130 },
     { title: 'Status', dataIndex: 'status', width: 150, render: (v, c) => <div><CameraStatusTag status={v} /><div className="card-sub" style={{ fontSize: 11, marginTop: 3 }}>{v !== 'offline' ? `${c.fps} fps · ${timeAgo(c.lastSeen)}`
       : USE_MOCK_DATA ? <span style={{ color: 'var(--primary)' }}><CloudSyncOutlined /> {c.edgeCache} cached</span>
@@ -115,8 +128,9 @@ const Zones = () => {
         if (USE_MOCK_DATA) message[on ? 'success' : 'warning'](on ? `${c.id} back online. Cached events synced.` : `${c.id} is offline. Edge caching started.`);
         else message[on ? 'success' : 'warning'](on ? `${c.id} enabled. It shows online once its camera worker connects.` : `${c.id} disabled. Its detections are no longer accepted.`);
       }} aria-label={`${USE_MOCK_DATA ? 'Toggle' : 'Enable or disable'} ${c.id}`} />) },
-    { title: '', width: 100, render: (_, c) => (
+    { title: '', width: 140, render: (_, c) => (
       <Space size={4}>
+        {!USE_MOCK_DATA && <Tooltip title="Device keys"><Button size="small" icon={<KeyOutlined />} onClick={() => setKeysFor(c)} aria-label={`Device keys for ${c.id}`} /></Tooltip>}
         <Button size="small" icon={<EditOutlined />} onClick={() => openCam(c)} aria-label={`Edit ${c.id}`} />
         <Popconfirm title={`Remove ${c.id}?`} onConfirm={() => run(() => cameraService.remove(c.id), { success: 'Camera removed' })}><Button size="small" danger icon={<DeleteOutlined />} aria-label={`Remove ${c.id}`} /></Popconfirm>
       </Space>) },
@@ -142,11 +156,14 @@ const Zones = () => {
         ]} />
       </Card>
 
+      {keysFor && <DeviceKeysModal camera={keysFor} onClose={() => setKeysFor(null)} />}
+
       <Modal open={!!zoneEdit} onCancel={() => setZoneEdit(null)} onOk={() => zf.submit()} title={zoneEdit === 'new' ? 'Create zone' : `Edit ${zoneEdit?.name}`} okText="Save zone" confirmLoading={busy === 'zone'} width={720} destroyOnHidden>
         <Form form={zf} layout="vertical" initialValues={zoneInitial} onFinish={saveZone} requiredMark={false} style={{ marginTop: 14 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', columnGap: 14 }}>
             <Form.Item name="name" label="Zone name" rules={[{ required: true, message: 'Name is required' }]}><Input placeholder="Zone E" /></Form.Item>
             <Form.Item name="area" label="Area / description" rules={[{ required: true, message: 'Describe the area' }]}><Input placeholder="Multan - Cantt" /></Form.Item>
+            {!USE_MOCK_DATA && owner && <Form.Item name="societyId" label="Society" extra="A zone needs a society before it can have gates."><Select placeholder="None" options={(societies.data || []).map((s) => ({ value: s.id, label: s.name }))} /></Form.Item>}
             <Form.Item name="speedLimit" label="Speed limit (km/h)" rules={[{ required: true }]}><InputNumber min={20} max={160} style={{ width: '100%' }} /></Form.Item>
             <Form.Item name="minConfidence" label="Minimum plate confidence (%)" rules={[{ required: true }]}><InputNumber min={40} max={99} style={{ width: '100%' }} /></Form.Item>
             <Form.Item name="cloneWindowMin" label="Clone-detection window (min)" rules={[{ required: true }]}><InputNumber min={1} max={120} style={{ width: '100%' }} /></Form.Item>
@@ -163,11 +180,16 @@ const Zones = () => {
       <Modal open={!!camEdit} onCancel={() => setCamEdit(null)} onOk={() => cf.submit()} title={camEdit === 'new' ? 'Register camera' : `Edit ${camEdit?.id}`} okText={camEdit === 'new' ? 'Register camera' : 'Save'} okButtonProps={{ disabled: verify.state !== 'ok' }} confirmLoading={busy === 'cam'} destroyOnHidden>
         <Form form={cf} layout="vertical" initialValues={camInitial} onFinish={saveCam} requiredMark={false} style={{ marginTop: 14 }} onValuesChange={(c) => (c.ip !== undefined || c.streamUrl !== undefined) && setVerify({ state: 'idle' })}>
           <Form.Item name="name" label="Camera name" rules={[{ required: true, message: 'Name is required' }]}><Input placeholder="Canal Road Junction" /></Form.Item>
-          <Form.Item name="zoneId" label="Zone" rules={[{ required: true, message: 'Assign a zone' }]}><Select options={zones.map((z) => ({ value: z.id, label: `${z.name} - ${z.area}` }))} /></Form.Item>
+          <Form.Item name="zoneId" label="Zone" rules={[{ required: true, message: 'Assign a zone' }]}><Select onChange={() => cf.setFieldValue('gateId', undefined)} options={zones.map((z) => ({ value: z.id, label: `${z.name} - ${z.area}` }))} /></Form.Item>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', columnGap: 14 }}>
             <Form.Item name="ip" label="IP address" rules={[{ required: USE_MOCK_DATA, message: 'IP is required' }, { pattern: IP_RE, message: 'Enter a valid IPv4 address' }]}><Input placeholder="192.168.10.40" /></Form.Item>
             <Form.Item name="streamUrl" label="Stream URL" rules={[{ required: true, message: 'Stream URL is required' }, { validator: (_, v) => (!v || STREAM_OK(v) ? Promise.resolve() : Promise.reject(new Error(USE_MOCK_DATA ? 'Use rtsp://, rtmp:// or http(s)://' : 'Use rtsp://, rtmp://, http(s):// or a video file path'))) }]}><Input placeholder="rtsp://192.168.10.40:554/stream1" /></Form.Item>
           </div>
+          {!USE_MOCK_DATA && zoneGates.length > 0 && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', columnGap: 14 }}>
+              <Form.Item name="gateId" label="Gate it watches"><Select allowClear placeholder="Not a gate camera" options={zoneGates.map((g) => ({ value: g.id, label: g.name }))} /></Form.Item>
+              {camGate && <Form.Item name="gateDirection" label="What it sees"><Select options={Object.entries(DIRECTIONS).map(([value, label]) => ({ value, label }))} /></Form.Item>}
+            </div>)}
           <Button icon={verify.state === 'ok' ? <CheckCircleOutlined /> : undefined} loading={verify.state === 'checking'} onClick={runVerify}>Verify connection</Button>
           {verify.state === 'ok' && <Alert style={{ marginTop: 12 }} type="success" showIcon title={verify.msg} />}
           {verify.state === 'fail' && <Alert style={{ marginTop: 12 }} type="error" showIcon title="Connection failed" description={verify.msg} />}
