@@ -37,7 +37,7 @@ const WORKFLOW_VARIANTS = {
   SUBMITTED: { label: 'Submitted', ...pick(WORKFLOW_STATUS_META.SUBMITTED) },
   UNDER_REVIEW: { label: 'Under Review', ...pick(WORKFLOW_STATUS_META.UNDER_REVIEW) },
   RESOLVED: { label: 'Resolved', ...pick(WORKFLOW_STATUS_META.RESOLVED) },
-  REJECTED: { label: 'Rejected', ...pick(WORKFLOW_STATUS_META.REJECTED) },
+  REJECTED: { label: 'Closed', ...pick(WORKFLOW_STATUS_META.REJECTED) },
 };
 
 const SEVERITY_VARIANTS = {

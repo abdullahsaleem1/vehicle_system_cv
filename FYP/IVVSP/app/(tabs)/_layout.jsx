@@ -3,12 +3,13 @@ import { Tabs } from 'expo-router/js-tabs';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Text } from 'react-native-paper';
 
+import useWide from '../../hooks/useWide';
 import { palette, spacing } from '../../constants/colors';
 
 /**
  * Bottom tab navigator (NFR-22 navigation clarity).
  *
- * Five tabs, each mapping to one functional-requirement group, so a citizen
+ * Five tabs on a phone (a sixth, Visitors, on a computer), each mapping to one functional-requirement group, so a citizen
  * can locate any feature in at most one tap from the home screen:
  *
  *   index           FR-01/FR-10..15  Home dashboard + quick actions
@@ -54,16 +55,21 @@ function BrandTitle() {
 }
 
 export default function TabsLayout() {
+  const wide = useWide();
   return (
     <Tabs
       screenOptions={{
+        // On a computer the tabs stand at the side, like any website's menu
+        tabBarPosition: wide ? 'left' : 'bottom',
+        tabBarLabelPosition: wide ? 'beside-icon' : 'below-icon',
         headerStyle: { backgroundColor: palette.white },
         headerTintColor: palette.slate900,
         headerTitleStyle: { fontWeight: '700', fontSize: 17 },
         headerShadowVisible: false,
         tabBarActiveTintColor: palette.blue600,
+        tabBarActiveBackgroundColor: wide ? palette.blue100 : undefined,
         tabBarInactiveTintColor: palette.slate500,
-        tabBarStyle: {
+        tabBarStyle: wide ? styles.sidebar : {
           backgroundColor: palette.white,
           borderTopColor: palette.slate200,
           // Clear the Android gesture bar now that edge-to-edge is enabled.
@@ -71,7 +77,7 @@ export default function TabsLayout() {
           paddingBottom: 8,
           paddingTop: 6,
         },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+        tabBarLabelStyle: { fontSize: wide ? 14 : 11, fontWeight: '600' },
         sceneStyle: { backgroundColor: palette.white },
       }}
     >
@@ -123,11 +129,22 @@ export default function TabsLayout() {
           tabBarAccessibilityLabel: 'My registered vehicles',
         }}
       />
+      <Tabs.Screen
+        name="visitors"
+        options={{
+          title: 'Visitors',
+          // Six tabs do not fit on a phone: there it opens from the Home screen
+          tabBarItemStyle: wide ? undefined : { display: 'none' },
+          tabBarIcon: tabIcon('account-clock', 'account-clock-outline'),
+          tabBarAccessibilityLabel: 'Visitor passes for your home',
+        }}
+      />
     </Tabs>
   );
 }
 
 const styles = StyleSheet.create({
+  sidebar: { backgroundColor: palette.white, borderRightColor: palette.slate200, minWidth: 220, paddingTop: 12 },
   brandTitle: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   brandMark: {
     width: 26,

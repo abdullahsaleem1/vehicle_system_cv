@@ -12,10 +12,9 @@ import MediaPicker from '../../components/common/MediaPicker';
 import AudioRecorder from '../../components/common/AudioRecorder';
 import LocationCapture from '../../components/common/LocationCapture';
 import { InlineError } from '../../components/common/States';
-import { useSubmitComplaint } from '../../hooks/queries';
+import { useSubmitComplaint, useZoneOptions } from '../../hooks/queries';
 import {
   CITIES,
-  ZONES_BY_CITY,
   COMPLAINT_CATEGORIES,
   palette,
   spacing,
@@ -24,7 +23,7 @@ import { validateDescription } from '../../utils/validation';
 import { appendAssets, appendIfPresent, locationFields } from '../../utils/upload';
 
 /**
- * Public traffic complaint (FR-15).
+ * Traffic complaint (FR-15).
  *
  * The distinguishing feature of this flow is that either typed text **or** a
  * voice note counts as the description. A citizen reporting reckless driving
@@ -57,10 +56,7 @@ export default function NewComplaintScreen() {
     if (formError) setFormError(null);
   };
 
-  const zones = (ZONES_BY_CITY[values.city] ?? []).map((name) => ({
-    value: name,
-    label: name,
-  }));
+  const zones = useZoneOptions(values.city);
 
   const handleSubmit = async () => {
     // The voice note substitutes for the text, so the description validator is
@@ -111,7 +107,7 @@ export default function NewComplaintScreen() {
           type: 'TRAFFIC_COMPLAINT',
           plate: values.plate.trim().toUpperCase() || undefined,
           nextSteps:
-            'Your complaint is added to the public traffic log.|The traffic police review it within two working days.|Use your reference number if you want to follow up.',
+            'Staff in your zone review your complaint.|You get a message at each step.|Follow it any time under Report, Track reports.',
         },
       });
     } catch (error) {
@@ -126,7 +122,7 @@ export default function NewComplaintScreen() {
       <FormIntro
         icon="bullhorn"
         title="File a traffic complaint"
-        body="Reckless driving, illegal parking, signal violations and road hazards go to the traffic police."
+        body="Reckless driving, illegal parking, signal violations and road hazards go to the staff of your zone."
       />
 
       {formError ? <InlineError message={formError} /> : null}
@@ -196,7 +192,7 @@ export default function NewComplaintScreen() {
         options={zones}
         placeholder="Select a zone"
         disabled={!zones.length}
-        helperText={zones.length ? undefined : 'Choose a city first.'}
+        helperText={zones.length ? undefined : values.city ? 'No IVVSP zones in this city yet.' : 'Choose a city first.'}
         testID="complaint-zone"
       />
 
@@ -205,7 +201,7 @@ export default function NewComplaintScreen() {
         value={values.landmark}
         onChangeText={setField('landmark')}
         placeholder="e.g. Shahrah-e-Faisal, near Liaquatabad Flyover"
-        helperText="Optional. Included in the public log, so do not add your address."
+        helperText="Optional. Staff see this, so do not add your home address."
         containerStyle={styles.field}
         testID="complaint-landmark"
       />

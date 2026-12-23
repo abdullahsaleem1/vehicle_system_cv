@@ -19,7 +19,7 @@ import { palette, radius, spacing } from '../../constants/colors';
  *
  *   Suspicious vehicle  — a sighting report; evidence + location matter most
  *   Lost / stolen plate — triggers a watchlist entry; ownership proof matters
- *   Traffic complaint   — public log; description or voice note is the evidence
+ *   Traffic complaint   — description or voice note is the evidence
  *
  * A citizen who picks the wrong one loses time, so each card states what it
  * is for and what happens next.
@@ -51,7 +51,7 @@ const FLOWS = [
     icon: 'bullhorn',
     tone: 'blue',
     title: 'Traffic complaint',
-    body: 'Reckless driving, illegal parking, a signal violation or a road hazard. Logged publicly and forwarded to the traffic police.',
+    body: 'Reckless driving, illegal parking, a signal violation or a road hazard. It goes to the staff of your zone and is not published.',
     cta: 'File a complaint',
     requirement: 'What happened, and where',
   },
@@ -138,7 +138,7 @@ export default function ReportHubScreen() {
 
           {reports.isSuccess && list.length > 0 ? (
             <Text style={styles.trackingCount}>
-              {list.length} report{list.length === 1 ? '' : 's'} · pull down to refresh
+              {list.length} report{list.length === 1 ? '' : 's'}
             </Text>
           ) : null}
 

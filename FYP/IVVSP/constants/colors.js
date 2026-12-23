@@ -132,7 +132,7 @@ export const WORKFLOW_STATUS_META = {
   SUBMITTED: { label: 'Submitted', color: palette.blue600, surface: palette.blue100 },
   UNDER_REVIEW: { label: 'Under Review', color: palette.amber600, surface: palette.amber100 },
   RESOLVED: { label: 'Resolved', color: palette.green600, surface: palette.green100 },
-  REJECTED: { label: 'Rejected', color: palette.red600, surface: palette.red100 },
+  REJECTED: { label: 'Closed', color: palette.red600, surface: palette.red100 },
 };
 
 /** Advisory severity (FR-11). */
@@ -151,7 +151,7 @@ export const COMPLAINT_CATEGORIES = [
   { value: 'ROAD_HAZARD', label: 'Road Hazard', icon: 'road-variant' },
 ];
 
-/** Cities + zones used by the FR-11 filters. */
+/** Cities for the filters and forms. Their zones come from the server (`useZoneOptions`). */
 export const CITIES = [
   { code: 'LHE', label: 'Lahore' },
   { code: 'KHI', label: 'Karachi' },
@@ -162,18 +162,6 @@ export const CITIES = [
   { code: 'PSH', label: 'Peshawar' },
   { code: 'QTM', label: 'Quetta' },
 ];
-
-export const ZONES_BY_CITY = {
-  KHI: ['Gulshan-e-Iqbal', 'DHA Phase 6', 'North Nazimabad', 'Korangi', 'Malir'],
-  // Lahore: the IVVSP zones that have cameras (names must match the server's zones)
-  LHE: ['Gulberg', 'Model Town & Kalma Chowk', 'DHA & Cantt', 'Mall Road & Old City', 'Johar Town & Thokar'],
-  ISB: ['F-7 Markaz', 'F-10 Markaz', 'Blue Area', 'DHA Phase 2'],
-  RWP: ['Bahria Town Phase 4', 'Satellite Town', 'PWD', 'Bahria Town Phase 7'],
-  FSD: ['Madina Town', 'D Ground', 'Jaranwala Road'],
-  MUL: ['Cantt', 'Shah Rukn-e-Alam', 'Multan Cantt'],
-  PSH: ['University Town', 'Hayatabad', 'Khyber Road'],
-  QTM: ['Jinnah Road', 'Askari Ville', 'Zarghoon Road'],
-};
 
 /** Radius + spacing scale. */
 export const spacing = {

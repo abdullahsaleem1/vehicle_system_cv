@@ -2,6 +2,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Icon, Text } from 'react-native-paper';
 
 import StatusBadge from '../common/StatusBadge';
+import ReportTimeline from './ReportTimeline';
 import { palette, radius, spacing } from '../../constants/colors';
 import { formatRelative, humanizeEnum } from '../../utils/format';
 
@@ -13,8 +14,8 @@ import { formatRelative, humanizeEnum } from '../../utils/format';
  * same report three different ways. This is now the single implementation:
  *
  *   compact  — Home "recent reports": type, reference, age, status
- *   full     — Tracking list: adds plate, description, IVVSP reviewer note,
- *              evidence chips and the "updated" timestamp
+ *   full     — Tracking list: adds plate, description, evidence chips and
+ *              the timeline with staff's messages
  *
  * The reference number is always visible and selectable because it is what the
  * citizen quotes to the help desk.
@@ -59,16 +60,6 @@ export default function ReportCard({ report, compact = false, onPress, testID })
         </Text>
       ) : null}
 
-      {!compact && report.reviewerNote ? (
-        <View style={styles.noteBox}>
-          <Icon source="message-reply-text-outline" size={15} color={palette.blue800} />
-          <View style={styles.noteText}>
-            <Text style={styles.noteLabel}>Update from IVVSP</Text>
-            <Text style={styles.noteBody}>{report.reviewerNote}</Text>
-          </View>
-        </View>
-      ) : null}
-
       {!compact && report.evidence?.length ? (
         <ScrollView
           horizontal
@@ -83,6 +74,8 @@ export default function ReportCard({ report, compact = false, onPress, testID })
           ))}
         </ScrollView>
       ) : null}
+
+      {!compact ? <ReportTimeline steps={report.timeline} /> : null}
     </>
   );
 
@@ -185,17 +178,6 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     marginTop: spacing.sm,
   },
-  noteBox: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    backgroundColor: palette.blue50,
-    borderRadius: radius.sm,
-    padding: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  noteText: { flex: 1 },
-  noteLabel: { fontSize: 11, fontWeight: '700', color: palette.blue800 },
-  noteBody: { fontSize: 13, color: palette.slate700, marginTop: 2, lineHeight: 18 },
   evidenceStrip: { gap: spacing.sm, paddingTop: spacing.sm },
   evidenceTag: {
     flexDirection: 'row',

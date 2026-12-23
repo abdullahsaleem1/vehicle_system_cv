@@ -13,10 +13,9 @@ import LocationCapture from '../../components/common/LocationCapture';
 import DocumentPicker from '../../components/common/DocumentPicker';
 import StatusBadge from '../../components/common/StatusBadge';
 import { InlineError } from '../../components/common/States';
-import { useSubmitLostPlateReport, useVehicleStatus } from '../../hooks/queries';
+import { useSubmitLostPlateReport, useVehicleStatus, useZoneOptions } from '../../hooks/queries';
 import {
   CITIES,
-  ZONES_BY_CITY,
   VEHICLE_STATUS_META,
   palette,
   spacing,
@@ -65,10 +64,7 @@ export default function LostPlateScreen() {
     enabled: Boolean(normalizedPlate) && values.plate.length >= 5,
   });
 
-  const zones = (ZONES_BY_CITY[values.lastSeenCity] ?? []).map((name) => ({
-    value: name,
-    label: name,
-  }));
+  const zones = useZoneOptions(values.lastSeenCity);
 
   const statusMeta = status.isSuccess ? VEHICLE_STATUS_META[status.data?.status] : null;
 
@@ -199,7 +195,7 @@ export default function LostPlateScreen() {
         options={zones}
         placeholder="Select a zone"
         disabled={!zones.length}
-        helperText={zones.length ? undefined : 'Choose a city first.'}
+        helperText={zones.length ? undefined : values.lastSeenCity ? 'No IVVSP zones in this city yet.' : 'Choose a city first.'}
         testID="lost-zone"
       />
 

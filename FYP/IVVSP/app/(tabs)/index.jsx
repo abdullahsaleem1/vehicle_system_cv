@@ -253,6 +253,20 @@ export default function HomeScreen() {
           onPress={() => router.push('/(tabs)/vehicles')}
           testID="home-action-vehicles"
         />
+        <ActionTile
+          icon="account-clock-outline"
+          label="Visitor passes"
+          tone="green"
+          onPress={() => router.push('/(tabs)/visitors')}
+          testID="home-action-visitors"
+        />
+        <ActionTile
+          icon="clipboard-check-outline"
+          label="Track my reports"
+          tone="blue"
+          onPress={openTracking}
+          testID="home-action-track"
+        />
       </View>
 
       {/* --- Recent reports ------------------------------------------------ */}
