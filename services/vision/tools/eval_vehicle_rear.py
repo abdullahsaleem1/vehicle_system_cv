@@ -80,7 +80,7 @@ def eval_pipeline(video: str, labels: list[dict], engine: str, device: str | int
     from ivvsp_vision.pipeline import PipelineConfig, VehiclePipeline
 
     sent: list[dict] = []
-    pipe = VehiclePipeline("eval", sent.append, PipelineConfig(lost_after=int(fps * 2)), device=device)
+    pipe = VehiclePipeline("eval", sent.append, PipelineConfig(), device=device)
     cap = cv2.VideoCapture(video)
     rate = cap.get(cv2.CAP_PROP_FPS)
     first, step = int(start * rate), max(1, round(rate / fps))

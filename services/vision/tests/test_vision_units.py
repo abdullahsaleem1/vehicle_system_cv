@@ -253,6 +253,28 @@ def test_plate_is_read_on_a_car_driving_away_from_a_slow_camera(monkeypatch):
     assert len(looks) == 6                                    # three matching reads, then it stops looking
 
 
+def test_the_next_car_at_the_same_spot_is_a_new_vehicle_on_a_slow_camera(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    from ivvsp_vision.anpr import PlateRead
+
+    def read(crop, min_aspect=None):                          # each car is one flat grey, which stands for its plate
+        text = {50: "LEA1856", 200: "MND464"}[int(crop[0, 0, 0])]
+        return PlateRead(text, "", 0.8, 0.95, (0, 0, 90, 30), crop[:30, :90])
+
+    pictures = []
+    pipe, sent = _pipeline(monkeypatch, [(0, 0, 400, 400)] * 4 + [(0, 0, 300, 300)] * 4, read)
+    monkeypatch.setattr(pipe.reader, "read", lambda crop, cls, was=pipe.reader.read: (
+        pictures.append(int(crop[0, 0, 0])), was(crop, cls))[1])
+    t0 = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    # At 4 frames a second the tracker still remembers the first car 4 seconds later and gives its id to the second.
+    for grey, start in ((50, 0), (200, 5)):
+        for i in range(4):
+            pipe.process(np.full((420, 420, 3), grey, np.uint8), t0 + timedelta(seconds=start + i / 4))
+    assert [p["plate"] for p in sent] == ["LEA1856", "MND464"]
+    assert pictures == [50, 200]
+
+
 def test_a_parked_car_without_a_plate_in_view_is_checked_less_often(monkeypatch):
     from datetime import datetime, timedelta, timezone
 

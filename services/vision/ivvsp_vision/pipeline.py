@@ -71,6 +71,7 @@ class TrackInfo:
     read_area: float = 0.0          # largest size at which the plate was read
     frames_since_check: int = 0
     last_seen_frame: int = 0
+    last_seen: datetime | None = None
     frames: int = 0
     reported: bool = False
 
@@ -91,7 +92,8 @@ class PipelineConfig:
     confident_votes: float = 2.0    # report at once when reads of exactly this plate add up to this confidence
     confident_single: float = 0.9   # ... or one read this confident
     min_vehicle_px: int = 80        # ignore tiny/far vehicles (no readable plate, poor attributes)
-    lost_after: int = 30            # frames without a sighting before a track is finalised
+    lost_after: int = 30            # frames without a sighting before a track is finalised ...
+    lost_seconds: float = 2.0       # ... or this long. At 4 frames a second, 30 frames are enough for the next car to arrive
     min_track_frames: int = 3       # drop flickers
     report_without_plate: bool = True
     bike_plate_aspect: float = 0.7  # motorcycle plates are two-line and nearly square (cars keep the reader's 1.2)
@@ -253,6 +255,14 @@ class VehiclePipeline:
         except Exception as exc:
             log.warning("sink failed: %s", exc)
 
+    def _gone(self, t: TrackInfo, when: datetime) -> bool:
+        return (self.frame_idx - t.last_seen_frame > self.cfg.lost_after
+                or (when - t.last_seen).total_seconds() > self.cfg.lost_seconds)
+
+    def _finish(self, t: TrackInfo, when: datetime) -> None:
+        if t.frames >= self.cfg.min_track_frames:
+            self._report(t, when)
+
     def _incident(self, found: dict, frame: np.ndarray, when: datetime) -> None:
         picture = frame.copy()
         for x1, y1, x2, y2 in found["boxes"]:
@@ -300,17 +310,20 @@ class VehiclePipeline:
                     continue
                 seen.append((tid, (float(x1), float(y1), float(x2), float(y2)), conf, cls, VEHICLE_CLASSES.get(cls, str(cls))))
                 t = self.tracks.get(tid)
+                if t is not None and self._gone(t, when):
+                    # out of sight too long: the tracker gave this id to the next vehicle at the same spot
+                    self._finish(t, when)
+                    t = None
                 big_enough = min(x2 - x1, y2 - y1) >= self.cfg.min_vehicle_px
                 if t is not None and t.plate and big_enough and self._switched(t, frame[y1:y2, x1:x2], cls):
                     # the tracker kept this id but it is now on another vehicle: close the first, start a new one
-                    if not t.reported and t.frames >= self.cfg.min_track_frames:
-                        self._report(t, when)
+                    self._finish(t, when)
                     t = None
                 if t is None:
                     t = self.tracks[tid] = TrackInfo(track_id=tid, first_seen=when)
                     self.stats["tracks"] += 1
                 t.frames += 1
-                t.last_seen_frame = self.frame_idx
+                t.last_seen_frame, t.last_seen = self.frame_idx, when
                 t.class_votes[cls] = t.class_votes.get(cls, 0) + 1
                 score = (x2 - x1) * (y2 - y1) * conf
                 if big_enough and score > t.best_score:
@@ -348,18 +361,15 @@ class VehiclePipeline:
                 self._incident(incident, frame, when)
 
         # finalise tracks that left the view
-        for tid in [k for k, t in self.tracks.items() if self.frame_idx - t.last_seen_frame > self.cfg.lost_after]:
-            t = self.tracks.pop(tid)
-            if t.frames >= self.cfg.min_track_frames:
-                self._report(t, when)
+        for tid in [k for k, t in self.tracks.items() if self._gone(t, when)]:
+            self._finish(self.tracks.pop(tid), when)
         self.last_annotated = annotated
         return annotated
 
     def flush(self) -> None:
         now = datetime.now(timezone.utc)
         for t in list(self.tracks.values()):
-            if t.frames >= self.cfg.min_track_frames:
-                self._report(t, now)
+            self._finish(t, now)
         self.tracks.clear()
 
     def reset_tracker(self) -> None:

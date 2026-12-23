@@ -95,7 +95,9 @@ The Alert Management page (Figure {fig+1}) counts new, acknowledged, escalated a
 
 ![Alert Management](../../screens/dash_alerts.png){w=150}
 
-Click an alert to open its details: the picture, plate, vehicle, camera, time, reason and history. The buttons at the bottom acknowledge it, escalate it, link it to a case, or dismiss it with a reason. Figure {fig+1} shows a mismatch: the plate belongs to a silver Corolla, but the camera saw a black Suzuki Alto. Compare the picture with the plate's record. If the plate was misread, correct it on the sighting and the alert closes by itself.
+Click an alert to open its details: the picture, plate, vehicle, camera, time, reason and history. The buttons at the bottom acknowledge it, escalate it, link it to a case, or dismiss it with a reason. Figure {fig+1} shows a mismatch: the plate belongs to a silver Corolla, but the camera saw a Daihatsu Cuore. Compare the picture with the plate's record. If the plate was misread, correct it on the sighting and the alert closes by itself.
+
+In this report the number plates in photographs are blurred. The system shows them clearly to signed-in staff.
 
 ![A plate on the wrong vehicle](../../screens/dash_alert_mismatch.png){w=150}
 
