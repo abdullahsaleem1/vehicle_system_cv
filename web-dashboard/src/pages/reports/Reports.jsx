@@ -46,7 +46,7 @@ const Reports = () => {
   const xref = r && r.plate ? {
     seen: detections.filter((d) => d.plate === r.plate && d.zoneId === r.zoneId),
     alerts: alerts.filter((a) => a.plate === r.plate && a.zoneId === r.zoneId),
-    watch: watchlist.find((w) => w.plate === r.plate && w.status === 'Active'),
+    watch: watchlist.find((w) => w.plate === r.plate && ['Active', 'Pending'].includes(w.status)),
   } : null;
 
   const doPrompt = async () => {
@@ -67,7 +67,7 @@ const Reports = () => {
 
   return (
     <div>
-      <PageTop title="Citizen Reports" sub="Suspicious-vehicle reports, lost or stolen plates and traffic complaints submitted from the mobile app. Reports are cross-referenced with surveillance data automatically." />
+      <PageTop title="Citizen Reports" sub="Suspicious-vehicle reports, lost or stolen plates and traffic complaints sent from the citizen app and website. Reports are cross-referenced with surveillance data automatically." />
       <StatusStrip active={f.status} onSelect={(st) => setF({ ...f, status: f.status === st ? 'open' : st })}
         items={REPORT_STATUSES.map((st) => ({ key: st, label: st, color: REPORT_STATUS_STYLE[st].solid, value: reports.filter((x) => x.status === st).length }))} />
       <Card>
@@ -107,8 +107,8 @@ const Reports = () => {
 
             {r.kind === 'lost_stolen' && (
               <Alert style={{ marginTop: 16 }} type={xref?.watch ? 'warning' : 'info'} showIcon
-                title={xref?.watch ? `${r.plate} is flagged on the watchlist (${xref.watch.id})` : 'Plate is not on the watchlist'}
-                description="Lost and stolen claims flag the plate automatically. Rejecting an unverified claim removes the flag." />
+                title={!xref?.watch ? 'Plate is not on the watchlist' : xref.watch.status === 'Pending' ? `${r.plate} is waiting for your ownership check` : `${r.plate} is on the watchlist`}
+                description="The plate goes on the watchlist only after you check the proof of ownership and press Verify & resolve. Rejecting the claim removes it." />
             )}
 
             {xref && (

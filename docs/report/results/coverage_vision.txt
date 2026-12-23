@@ -1,13 +1,19 @@
-Name                            Stmts   Miss Branch BrPart  Cover
------------------------------------------------------------------
-ivvsp_vision\__init__.py            0      0      0      0   100%
-ivvsp_vision\anpr.py              186     99     88      4    47%
-ivvsp_vision\attributes.py         43      3      8      3    88%
-ivvsp_vision\client.py             63     43     16      0    25%
-ivvsp_vision\edge.py              158    113     36      1    24%
-ivvsp_vision\model2_bridge.py      81     46     24      5    40%
-ivvsp_vision\pipeline.py          250    176     76      0    23%
-ivvsp_vision\plate_ocr.py          63     12      4      0    79%
-ivvsp_vision\worker.py            150    133     40      1     9%
------------------------------------------------------------------
-TOTAL                             994    625    292     14    33%
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.13.18-final-0 _______________
+
+Name                             Stmts   Miss Branch BrPart  Cover
+------------------------------------------------------------------
+ivvsp_vision/__init__.py             0      0      0      0   100%
+ivvsp_vision/anpr.py               212    111    100      4    48%
+ivvsp_vision/behaviour.py           68      0     18      2    98%
+ivvsp_vision/client.py              65     40     18      2    33%
+ivvsp_vision/edge.py               187     97     52      4    46%
+ivvsp_vision/fleet.py               81     27     28      1    65%
+ivvsp_vision/global_ocr.py          49      9     14      1    78%
+ivvsp_vision/model2_bridge.py       81     46     24      5    40%
+ivvsp_vision/pipeline.py           307     71     88     16    70%
+ivvsp_vision/plate_ocr.py           63     12      4      0    79%
+ivvsp_vision/vehicle_reader.py      97      2     14      2    96%
+ivvsp_vision/worker.py             180    112     48      5    34%
+------------------------------------------------------------------
+TOTAL                             1390    527    408     42    58%

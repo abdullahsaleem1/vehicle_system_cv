@@ -9,6 +9,7 @@ import CaseFormModal from '../../components/common/CaseFormModal';
 import { useScoped, useLookups, useNow, useAction } from '../../hooks/useData';
 import { alertService } from '../../services/dataService';
 import { mediaUrl } from '../../services/backend';
+import { codeOf } from '../../services/backend';
 import { ALERT_TYPES, ROLE_BASE, ALERT_STATUS_STYLE } from '../../data/constants';
 import { fmtDateTime, timeAgo } from '../../utils/format';
 
@@ -36,6 +37,8 @@ const Alerts = () => {
   ), [alerts, f]);
   const count = (s) => alerts.filter((a) => a.status === s).length;
   const live = sel ? alerts.find((a) => a.id === sel) : null;
+  // an alert can load before its case, whose number is only known once the cases are here
+  const caseName = (id) => { const code = codeOf(id); return code.length < 30 ? code : 'Open the case'; };
   const openCases = cases.filter((c) => c.status !== 'Closed');
 
   const doAck = (a) => run(() => alertService.acknowledge(a.id), { success: `${a.id} acknowledged`, key: `ack-${a.id}` });
@@ -59,7 +62,7 @@ const Alerts = () => {
     { title: 'Reason', dataIndex: 'reason', render: (v, a) => <div style={{ maxWidth: 280 }}><div style={{ color: 'var(--text)', fontSize: 13 }}>{v}</div><div className="card-sub" style={{ fontSize: 11 }}>{ALERT_TYPES[a.type]}</div></div> },
     { title: 'Zone', dataIndex: 'zoneId', width: 90, render: (v, a) => <div>{zoneName(v)}<div className="card-sub" style={{ fontSize: 11 }}>{a.cameraId}</div></div> },
     { title: 'Raised', dataIndex: 'ts', width: 100, sorter: (a, b) => a.ts - b.ts, defaultSortOrder: 'descend', render: (v) => <span style={{ color: 'var(--muted)', fontSize: 12.5 }}>{timeAgo(v)}</span> },
-    { title: 'Status', dataIndex: 'status', width: 120, render: (v, a) => <div><AlertStatusTag status={v} />{a.caseId && <div className="card-sub" style={{ fontSize: 11, marginTop: 3 }}>{a.caseId}</div>}</div> },
+    { title: 'Status', dataIndex: 'status', width: 120, render: (v, a) => <div><AlertStatusTag status={v} />{a.caseId && <div className="card-sub" style={{ fontSize: 11, marginTop: 3 }}>{caseName(a.caseId)}</div>}</div> },
     { title: 'Actions', width: 150, render: (_, a) => actions(a) },
   ];
 
@@ -95,7 +98,7 @@ const Alerts = () => {
               <Descriptions.Item label="Location">{[zoneName(live.zoneId), live.cameraName || live.cameraId].filter(Boolean).join(' · ')}</Descriptions.Item>
               {live.details?.registered && <Descriptions.Item label="Plate's record">{live.details.registered.color} {live.details.registered.make} {live.details.registered.model} ({live.details.registered.type})<div className="card-sub">Demo registry data</div></Descriptions.Item>}
               <Descriptions.Item label="Raised">{fmtDateTime(live.ts)}</Descriptions.Item>
-              <Descriptions.Item label="Linked case">{live.caseId ? <a onClick={() => nav(`${base}/cases/${live.caseId}`)}>{live.caseId}</a> : 'None'}</Descriptions.Item>
+              <Descriptions.Item label="Linked case">{live.caseId ? <a onClick={() => nav(`${base}/cases/${live.caseId}`)}>{caseName(live.caseId)}</a> : 'None'}</Descriptions.Item>
               {live.closedReason && <Descriptions.Item label="Closed because">{live.closedReason}</Descriptions.Item>}
             </Descriptions>
             <div className="card-title" style={{ fontSize: 15, margin: '22px 0 10px' }}>History</div>

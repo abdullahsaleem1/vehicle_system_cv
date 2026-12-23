@@ -1,4 +1,6 @@
-"""The 19 functional requirements of IVVSP, written once and used everywhere.
+"""The 23 functional requirements of IVVSP, written once and used everywhere.
+
+FR-01 to FR-19 come from Phase 1. FR-20 to FR-23 were added when the platform was extended to gated towns.
 
 Chapter 2 (FR tables), Chapter 3 (use case diagrams and descriptions) and Chapter 4 (activity, sequence and
 collaboration diagrams) are all generated from this file, so FR-n, UC-n, AD-n, SD-n and CD-n always say the
@@ -9,19 +11,21 @@ Activity steps:   "text"                     an action
 Sequence:         (from, to, "message")      a call; (from, to, "message", "r") a reply (dashed)
 """
 
-SA, ZA, OF, CI, AI, ED, SY = ("Super Admin", "Zone Admin", "Officer", "Citizen", "AI Engine", "Edge Device", "System")
+SA, ZA, OF, CI, AI, ED = ("Super Admin", "Zone Admin", "Officer", "Citizen", "AI Engine", "Edge Device")
+SO, OP, GU, AU = ("Society Admin", "Operator", "Guard", "Auditor")
+HUMANS = {SA, SO, ZA, OP, GU, OF, AU, CI}
 
 FRS = [
     dict(
         id="01", name="User Registration & Authentication",
         actors=[CI, SA, ZA, OF],
-        description="Citizens register themselves in the mobile app; staff accounts are created by a super admin. "
-                    "Everyone signs in with email and password and a second step: citizens enter a code emailed to "
-                    "them, super and zone admins enter a code from an authenticator app. Role-based access control "
-                    "decides what each user may do.",
+        description="Citizens register themselves in the app or on the website; staff accounts are created by an admin, "
+                    "who cannot create an account stronger than their own. Citizens confirm each sign-in with a code "
+                    "emailed to them. Super, society and zone admins must also enter a code from an authenticator app, "
+                    "and other staff may turn this on. The role's permissions decide what each user may do.",
         inputs="Name, email, password, CNIC, phone, privacy consent; sign-in code",
         outputs="Account created; access, refresh and media tokens; role-specific home screen",
-        workflow=["User opens Register (citizen) or the super admin creates a staff account.",
+        workflow=["User opens Register (citizen) or an admin creates a staff account.",
                   "System validates the fields and the password rule (8+ characters, letters and digits).",
                   "System emails a 6-digit code (citizens) or asks staff to scan a QR code for their authenticator app.",
                   "User enters the code; the system verifies it.",
@@ -31,7 +35,7 @@ FRS = [
                   "Create staff account"],
         uc_links={CI: [0, 1, 2, 4], SA: [1, 3, 5], ZA: [1, 3], OF: [1, 4]},
         uc_include=[(1, 2, "include"), (1, 3, "extend")],
-        pre="The user has the mobile app or the dashboard open and an email address that is not yet registered.",
+        pre="The user has the app, the citizen website or the dashboard open and an email address that is not yet registered.",
         main=["The citizen fills in name, email, CNIC, phone and password and accepts the privacy notice.",
               "The system validates the fields, stores the CNIC and phone encrypted and emails a 6-digit code.",
               "The citizen enters the code; the system marks the account verified and signs the citizen in.",
@@ -56,9 +60,10 @@ FRS = [
     dict(
         id="02", name="Monitor Vehicle Detections in Real Time",
         actors=[SA, ZA, OF, AI],
-        description="The dashboard shows each vehicle the cameras detect as it happens: plate, type, colour, camera, "
+        description="The dashboard shows each vehicle the cameras detect as it happens: plate, type, colour, make, camera, "
                     "zone and snapshot, on a live list and a map. Events are pushed over a WebSocket, and operators "
-                    "can search past detections and follow a plate's path across cameras.",
+                    "can search past detections and follow a plate's path across cameras. Every search for one plate is "
+                    "written to the audit log, and operators must give a reason.",
         inputs="Detections from the vision workers; search filters (plate, zone, camera, type, colour, time)",
         outputs="Live detection feed and map; search results; cross-camera travel path",
         workflow=["The vision worker publishes a detection to the API.",
@@ -74,7 +79,8 @@ FRS = [
               "Each new detection appears with plate, type, colour, camera, time and snapshot.",
               "The operator selects a detection to see details and the snapshot.",
               "The operator searches by plate and views the cross-camera path."],
-        alt=["A zone admin or officer only sees detections from the zones they may access."],
+        alt=["Staff see only detections from the zones they work in.",
+             "The operator corrects a misread plate; the alerts and the gate log follow the new plate."],
         exc=["The WebSocket drops: the dashboard reconnects and reloads the latest detections.",
              "No result for a search: an empty state is shown."],
         post="The operator has seen current activity; nothing is changed.",
@@ -82,8 +88,8 @@ FRS = [
             "Store detection", "Run alert rules", "Push event over WebSocket", "Show row and map marker",
             ("?", "Operator searches?", "Keep watching"), "Show results and travel path"],
         sd_parts=["Vision Worker", "Ingest API", "Database", "Event Hub", "Dashboard"],
-        sd=[("Vision Worker", "Ingest API", "POST /ingest/detections"), ("Ingest API", "Database", "Insert detection"),
-            ("Ingest API", "Database", "Run watchlist + clone rules"), ("Ingest API", "Event Hub", "NOTIFY detection"),
+        sd=[("Vision Worker", "Ingest API", "POST /ingest/detections (device key)"), ("Ingest API", "Database", "Insert detection"),
+            ("Ingest API", "Database", "Run alert rules"), ("Ingest API", "Event Hub", "NOTIFY detection"),
             ("Ingest API", "Vision Worker", "201 Created", "r"), ("Event Hub", "Dashboard", "WebSocket event"),
             ("Dashboard", "Ingest API", "GET /vehicles/{plate}/path"), ("Ingest API", "Dashboard", "Sightings", "r")],
     ),
@@ -91,14 +97,15 @@ FRS = [
         id="03", name="Configure System Zones & Connected Devices",
         actors=[SA, ZA, AI],
         description="The super admin draws zones on a map (GeoJSON polygons) and registers cameras in them with a "
-                    "stream URL. The stream is checked before it is saved, and each camera's health (online, offline, "
-                    "frames per second) is updated by heartbeats from its worker.",
-        inputs="Zone name, city, polygon, alert thresholds; camera name, stream URL, location",
-        outputs="Zone and camera saved; stream check result; camera health status",
+                    "stream URL. The stream is checked before it is saved. Each camera gets its own device key, can be "
+                    "tied to a gate and can have lanes drawn on its picture for the behaviour rules. Heartbeats from its "
+                    "worker keep its health (online, offline, frames per second) current.",
+        inputs="Zone name, city, polygon, alert thresholds; camera name, stream URL, location, gate and lanes",
+        outputs="Zone and camera saved; stream check result; device key (shown once); camera health status",
         workflow=["Super admin draws a zone on the map and sets its thresholds.",
                   "Super admin adds a camera with name, stream URL and map position.",
                   "System checks that the stream can be opened.",
-                  "System saves the camera; the vision worker picks it up.",
+                  "System saves the camera; a device key is made for its worker.",
                   "Heartbeats keep the camera's health and frame rate current."],
         uc_cases=["Manage zones", "Register camera", "Check stream URL", "View camera health", "Send heartbeat"],
         uc_links={SA: [0, 1, 3], ZA: [3], AI: [4]},
@@ -108,7 +115,8 @@ FRS = [
               "The super admin opens Cameras, enters the stream URL and places the camera on the map.",
               "The system verifies the stream and saves the camera.",
               "The camera's worker starts and its heartbeat shows the camera online."],
-        alt=["The super admin edits a zone's boundary or alert thresholds."],
+        alt=["The super admin edits a zone's boundary or alert thresholds.",
+             "A society admin does the same for the zones and cameras of their own society."],
         exc=["The stream cannot be opened: the camera is not saved and the error is shown.",
              "The polygon is invalid: the zone is rejected."],
         post="The zone and camera exist and the camera reports its health.",
@@ -125,32 +133,36 @@ FRS = [
         id="04", name="Manage Alerts Generated by the System",
         actors=[SA, ZA, OF, AI],
         description="The system raises alerts automatically: a watchlisted plate is seen, the same plate appears at two "
-                    "places too far apart to drive between (a clone), or the behaviour engine reports an anomaly. "
-                    "Operators acknowledge, escalate, resolve or dismiss each alert, or open a case from it.",
+                    "places too far apart to drive between (a clone), a vehicle does not match its plate's record, a "
+                    "speed limit is passed between two cameras, a visit at a gate is unusual, or the behaviour rules see "
+                    "wrong-way driving or stopping. Repeat sightings are added to the open alert. Staff acknowledge, "
+                    "escalate, close or dismiss each alert, or open a case from it. An alert that nobody acknowledges "
+                    "within 30 minutes is escalated automatically.",
         inputs="Detections and anomalies; operator action and note",
         outputs="Alert with severity and evidence; updated alert status; notifications",
         workflow=["A rule fires on a detection or an anomaly arrives.",
                   "System creates the alert with severity, zone and snapshot.",
                   "System notifies the zone's managers and pushes the alert to dashboards.",
-                  "Operator acknowledges, escalates, resolves or dismisses it with a note.",
+                  "Operator acknowledges, escalates, closes or dismisses it with a note; after 30 minutes without an answer the system escalates it.",
                   "System records the action in the alert history and the audit log."],
-        uc_cases=["Raise alert", "View alerts", "Acknowledge alert", "Resolve or dismiss alert", "Open case from alert"],
+        uc_cases=["Raise alert", "View alerts", "Acknowledge alert", "Close or dismiss alert", "Open case from alert"],
         uc_links={AI: [0], SA: [1, 2, 3, 4], ZA: [1, 2, 3, 4], OF: [1, 2]},
         uc_include=[(4, 2, "extend")],
         pre="Alert rules are active; the operator is signed in.",
         main=["A watchlisted plate is detected; the system raises a high-severity alert.",
               "The alert appears with a sound and a badge count on the dashboard.",
               "The operator opens the alert and checks the snapshot and details.",
-              "The operator acknowledges it, then resolves it with a note.",
+              "The operator acknowledges it, then closes it with a note.",
               "The system stores the action and the time taken."],
-        alt=["The operator opens a case directly from the alert.", "A clone-plate alert shows both sightings."],
+        alt=["The operator opens a case directly from the alert.", "A clone-plate alert shows both sightings.",
+             "Nobody acknowledges the alert for 30 minutes: it becomes escalated and senior staff are told."],
         exc=["The alert was already closed by someone else: the action is refused and the list refreshes."],
         post="The alert has a final status and its full action history.",
         ad=["Detection or anomaly arrives", ("?", "Rule matched?", "No alert"), "Create alert with severity",
             "Notify zone managers", "Operator opens alert", ("?", "Genuine?", "Dismiss with note"),
-            "Acknowledge", "Resolve or open case", "Record action in audit log"],
+            "Acknowledge", "Close or open case", "Record action in audit log"],
         sd_parts=["Rule Engine", "Alerts API", "Database", "Dashboard", "Zone Admin"],
-        sd=[("Rule Engine", "Database", "Insert alert"), ("Rule Engine", "Alerts API", "Notify managers"),
+        sd=[("Rule Engine", "Database", "Insert or update alert"), ("Rule Engine", "Alerts API", "Notify managers"),
             ("Alerts API", "Dashboard", "WebSocket alert event"), ("Zone Admin", "Dashboard", "Open alert"),
             ("Dashboard", "Alerts API", "POST /alerts/{id}/actions (acknowledge)"),
             ("Alerts API", "Database", "Update status + history"), ("Alerts API", "Dashboard", "Updated alert", "r")],
@@ -178,7 +190,8 @@ FRS = [
               "The officer adds notes and evidence and sets the stage to in progress.",
               "The officer sends the case for review and the admin closes it."],
         alt=["The admin reassigns the case to another officer.", "The admin returns a reviewed case to in progress, or re-opens a closed case."],
-        exc=["A stage change that skips review (for example in progress straight to closed) is refused.",
+        exc=["The case has been archived after its retention period: it can be read but not changed.",
+             "A stage change that skips review (for example in progress straight to closed) is refused.",
              "An evidence file of a type that is not allowed is rejected."],
         post="The case is closed with a complete timeline.",
         ad=["Open case", "Link alerts and reports", "Assign officer", "Officer investigates",
@@ -195,14 +208,14 @@ FRS = [
         actors=[ZA, OF, SA],
         description="Citizen reports and complaints arrive in a review queue already cross-checked against system data: "
                     "recent sightings of the plate, watchlist status and registry status. Reviewers update their "
-                    "status and link them, with their photos and recordings, to cases.",
+                    "status, write back to the citizen and link reports, with their photos and recordings, to cases.",
         inputs="Citizen report or complaint; reviewer decision; case to link",
         outputs="Cross-reference summary; report status; link on the case timeline",
         workflow=["A citizen report arrives with photos, video or audio.",
                   "System cross-checks the plate: sightings in 30 days, watchlist, registry.",
                   "Reviewer opens the report in the review queue.",
                   "Reviewer sets the status and links it to a case.",
-                  "The citizen sees the new status in the app."],
+                  "The citizen sees each step on the report's timeline."],
         uc_cases=["Review report", "View cross-reference", "Link to case", "Update status"],
         uc_links={ZA: [0, 1, 2, 3], OF: [0, 1, 3], SA: [0, 2]},
         uc_include=[(0, 1, "include")],
@@ -224,39 +237,40 @@ FRS = [
     dict(
         id="07", name="Define and Manage Privacy Settings",
         actors=[SA, CI],
-        description="The super admin sets how long detections are kept, whether exports are anonymised, and can preview "
-                    "and run the retention purge. Personal data (CNIC, phone) is encrypted at rest, masked in every "
-                    "response, and citizens' consent is recorded.",
+        description="The super admin sets how long detections, reports and closed cases are kept and which fields are "
+                    "masked in exports, and can preview and run the clean-up, which also runs every day. A closed case is "
+                    "moved to an archive file when its period ends. Personal data (CNIC, phone) is encrypted at rest and "
+                    "masked in every response, and citizens' consent is recorded.",
         inputs="Retention days, anonymisation switches; purge request",
         outputs="Saved settings; purge preview and result; consent records",
         workflow=["Super admin opens Privacy settings.",
                   "Super admin changes the retention period or anonymisation.",
-                  "System previews how many records the purge would delete.",
-                  "Super admin runs the purge; linked case evidence is kept.",
+                  "System previews how many records would be deleted or archived.",
+                  "Super admin runs the clean-up; anything linked to a live case is kept.",
                   "System logs the change and the purge count."],
         uc_cases=["Set retention period", "Preview purge", "Run purge", "Give privacy consent", "Export anonymised data"],
         uc_links={SA: [0, 1, 2, 4], CI: [3]},
         uc_include=[(2, 1, "include")],
         pre="The user is a super admin.",
         main=["The super admin opens Privacy.", "The system shows the current retention days and switches.",
-              "The super admin sets retention to 90 days and saves.", "The super admin previews the purge.",
-              "The super admin runs the purge and sees the number of deleted records."],
+              "The super admin sets detections to 90 days and saves.", "The super admin previews the purge.",
+              "The super admin runs it and sees how many records were deleted and cases archived."],
         alt=["The super admin exports citizen data as CSV with fields anonymised."],
         exc=["A retention period below the allowed minimum is rejected."],
         post="Settings are saved and the purge result is in the audit log.",
         ad=["Open Privacy settings", "Edit retention and anonymisation", ("?", "Values valid?", "Show error"),
-            "Save settings", "Preview purge", ("?", "Confirm purge?", "Cancel"), "Delete expired unlinked detections",
+            "Save settings", "Preview purge", ("?", "Confirm purge?", "Cancel"), "Delete expired records, archive closed cases",
             "Log purge in audit trail"],
         sd_parts=["Super Admin", "Dashboard", "Governance API", "Database"],
         sd=[("Super Admin", "Dashboard", "Edit retention"), ("Dashboard", "Governance API", "PUT /settings/privacy"),
             ("Governance API", "Database", "Save settings"), ("Dashboard", "Governance API", "GET purge/preview"),
-            ("Governance API", "Dashboard", "Count to delete", "r"), ("Dashboard", "Governance API", "POST purge"),
-            ("Governance API", "Database", "Delete expired rows"), ("Governance API", "Dashboard", "Deleted count", "r")],
+            ("Governance API", "Dashboard", "Counts to delete and archive", "r"), ("Dashboard", "Governance API", "POST purge"),
+            ("Governance API", "Database", "Delete expired rows, archive cases"), ("Governance API", "Dashboard", "Counts", "r")],
     ),
     dict(
         id="08", name="Maintain Activity Logs for Accountability",
         actors=[SA, ZA],
-        description="Every significant action (sign-in, alert action, case change, setting change, export) is written to "
+        description="Every significant action (sign-in, plate search, alert action, case change, setting change, export) is written to "
                     "an append-only audit log. Each entry carries the hash of the previous one, so any edit or deletion "
                     "breaks the chain and is detected by the verify function.",
         inputs="Actions by users and services; search filters",
@@ -288,12 +302,12 @@ FRS = [
     dict(
         id="09", name="Manage Watchlists for Flagged Vehicles",
         actors=[SA, ZA, AI],
-        description="Admins flag plates (stolen, wanted, suspicious) with a reason and priority. Every detection is "
-                    "checked against the active watchlist and a match raises an alert at once. Citizen stolen-plate "
-                    "reports add entries after review.",
-        inputs="Plate, reason, priority, notes, expiry",
+        description="Admins flag plates (stolen, wanted, suspect) with a reason and an optional end date. Every detection "
+                    "is checked against the active watchlist and a match raises an alert at once. A plate that a citizen "
+                    "reports stolen joins the active list only after staff confirm the report.",
+        inputs="Plate, reason, notes, responsible officer, expiry",
         outputs="Watchlist entry; alerts on matching detections",
-        workflow=["Admin adds a plate with reason and priority.",
+        workflow=["Admin adds a plate with a reason.",
                   "System normalises and stores the plate.",
                   "Each new detection is compared with active entries.",
                   "A match raises a watchlist alert.",
@@ -302,7 +316,7 @@ FRS = [
         uc_links={SA: [0, 1], ZA: [0, 1], AI: [2]},
         uc_include=[(2, 3, "include")],
         pre="The admin is signed in.",
-        main=["The admin opens Watchlist and adds a plate as stolen with high priority.",
+        main=["The admin opens Watchlist and adds a plate as stolen.",
               "The system stores the entry.", "A camera later reads the plate.",
               "The system matches it and raises a high-severity alert.", "The operator responds to the alert."],
         alt=["The admin deactivates an entry once the vehicle is recovered."],
@@ -319,7 +333,7 @@ FRS = [
     dict(
         id="10", name="Check Vehicle Status Using Number Plate",
         actors=[CI],
-        description="A citizen enters a plate (or scans it with the camera) and sees only public-safe information: "
+        description="A citizen enters a plate in the app or on the website (or scans it with the camera) and sees only public-safe information: "
                     "registered, unregistered or reported stolen, with make, model and colour from the (simulated) "
                     "registry. No owner details are ever shown.",
         inputs="Number plate",
@@ -415,32 +429,34 @@ FRS = [
         id="13", name="Report Lost or Stolen Number Plates",
         actors=[CI, ZA],
         description="A citizen reports a lost or stolen plate (or stolen vehicle) with proof of ownership. The plate "
-                    "is put on the watchlist at once, so a cloned plate cannot be misused meanwhile, and a reviewer then "
-                    "verifies ownership: the entry is confirmed, or removed if the claim is false.",
+                    "waits on the watchlist as unconfirmed, so a sighting raises only a low alert. Staff check the proof "
+                    "and then confirm the entry, or remove it if the claim is false. This stops a false claim from "
+                    "turning cameras and guards against an innocent driver.",
         inputs="Plate, incident type, description, last-seen place, ownership document",
         outputs="Reference number; verification result; watchlist entry",
         workflow=["Citizen fills the lost/stolen form and attaches the registration document.",
                   "System stores the report with a reference.",
-                  "System flags the plate on the watchlist and notifies the zone admins.",
+                  "System adds the plate as unconfirmed and notifies the zone admins.",
                   "Reviewer checks the document and confirms or removes the entry.",
-                  "Any later sighting raises an alert."],
-        uc_cases=["Report lost or stolen plate", "Attach ownership proof", "Flag plate on watchlist", "Verify ownership"],
+                  "Once it is confirmed, any sighting raises a high alert."],
+        uc_cases=["Report lost or stolen plate", "Attach ownership proof", "Hold plate as unconfirmed", "Verify ownership"],
         uc_links={CI: [0, 1], ZA: [3]},
         uc_include=[(0, 1, "include"), (0, 2, "include")],
         pre="The citizen is signed in and has the registration document.",
         main=["The citizen selects Lost or stolen plate.", "The citizen enters the plate, incident and last-seen place.",
               "The citizen attaches the registration document.",
-              "The system stores the report and flags the plate on the watchlist.",
+              "The system stores the report and adds the plate as unconfirmed.",
               "The reviewer verifies ownership and confirms the watchlist entry."],
-        alt=["The reviewer rejects the claim; the watchlist entry is removed and the citizen is told why."],
+        alt=["The reviewer rejects the claim; the entry is removed and the citizen is told why.",
+             "A camera sees the plate before it is confirmed: a low alert marked unconfirmed is raised."],
         exc=["No ownership document attached: the report is refused."],
-        post="The plate is on the watchlist and the citizen is informed.",
+        post="The plate is on the active watchlist and the citizen is informed.",
         ad=["Open lost/stolen form", "Enter plate and incident", "Attach ownership document", ("?", "Document attached?", "Refuse report"),
-            "Store report", "Flag plate on watchlist", "Reviewer checks ownership",
+            "Store report", "Add plate as unconfirmed", "Reviewer checks ownership",
             ("?", "Ownership verified?", "Remove entry, reject"), "Confirm watchlist entry", "Notify citizen"],
         sd_parts=["Citizen", "Mobile App", "Citizen API", "Review API", "Database"],
         sd=[("Citizen", "Mobile App", "Lost/stolen form"), ("Mobile App", "Citizen API", "POST /citizen/reports"),
-            ("Citizen API", "Database", "Store report"), ("Citizen API", "Database", "Insert watchlist entry"),
+            ("Citizen API", "Database", "Store report"), ("Citizen API", "Database", "Insert unconfirmed watchlist entry"),
             ("Citizen API", "Review API", "Notify zone admins"), ("Review API", "Database", "Confirm entry (ownership verified)"),
             ("Review API", "Mobile App", "Status update", "r")],
     ),
@@ -509,15 +525,15 @@ FRS = [
         id="16", name="Detect and Read Number Plates (ANPR Engine)",
         actors=[AI],
         description="For every video frame the vision worker detects vehicles with YOLO11 and tracks them with "
-                    "ByteTrack. A fine-tuned Pakistani plate detector finds the plate on each vehicle, two readers "
-                    "(EasyOCR and the project's own trained plate recogniser) read it, and votes over several frames "
-                    "decide the final plate.",
+                    "ByteTrack. A fine-tuned Pakistani plate detector finds the plate on each vehicle, three readers "
+                    "(the project's own trained recogniser, a recogniser trained on plates of many countries, and "
+                    "EasyOCR) vote on the text, and votes over several frames decide the final plate.",
         inputs="Camera stream or video frames",
         outputs="Detection with plate text, confidence, snapshot",
         workflow=["Read a frame from the camera.",
                   "Detect and track vehicles.",
                   "Detect the plate in the vehicle crop.",
-                  "Read the plate with both readers and keep valid formats.",
+                  "Let the readers vote on the text and keep valid formats.",
                   "Vote across frames and publish the detection."],
         uc_cases=["Read camera frame", "Detect and track vehicle", "Detect plate", "Read plate text", "Publish detection"],
         uc_links={AI: [0, 1, 2, 3, 4]},
@@ -525,13 +541,13 @@ FRS = [
         pre="The camera stream is reachable and the models are loaded.",
         main=["The worker reads the next frame.", "YOLO11 detects vehicles; ByteTrack keeps their identities.",
               "The plate detector finds the plate in the vehicle crop.",
-              "EasyOCR and the trained recogniser read it; only valid Pakistani formats count.",
+              "The two recognisers read it, and EasyOCR when they differ; only valid Pakistani formats count.",
               "When the reads agree, the plate is published with the snapshot."],
         alt=["No confident plate: the vehicle is still published, without a plate, when it leaves the view."],
         exc=["The stream drops: the worker reconnects and reports the camera offline meanwhile."],
-        post="A detection with plate, type, colour and Re-ID vector is in the database.",
+        post="A detection with plate, vehicle details and appearance signature is in the database.",
         ad=["Read frame", "Detect and track vehicles", "Crop each vehicle", "Detect plate", ("?", "Plate found?", "Try again on later frames"),
-            "Read with two readers", ("?", "Valid format and agreed?", "Wait for more votes"), "Publish detection"],
+            "Readers vote on the text", ("?", "Valid format and agreed?", "Wait for more votes"), "Publish detection"],
         sd_parts=["Camera", "Vision Worker", "Plate Detector", "Plate Readers", "Ingest API"],
         sd=[("Camera", "Vision Worker", "Frame"), ("Vision Worker", "Vision Worker", "YOLO11 + ByteTrack"),
             ("Vision Worker", "Plate Detector", "Vehicle crop"), ("Plate Detector", "Vision Worker", "Plate box", "r"),
@@ -539,63 +555,68 @@ FRS = [
             ("Vision Worker", "Ingest API", "POST /ingest/detections")],
     ),
     dict(
-        id="17", name="Identify Vehicle Attributes (Color & Type)",
+        id="17", name="Identify Vehicle Attributes (Color, Type, Make & Model)",
         actors=[AI, ZA],
         description="Each detection also records the vehicle type (car, motorcycle, bus, truck) from the detector's "
-                    "class votes over the track, and the colour from a calibrated colour vote over the body pixels. "
-                    "Operators can search by type and colour when the plate is unreadable.",
+                    "class votes over the track. An image model (OpenCLIP) with small heads trained by the team reads the "
+                    "colour, the body type, and the make and model for 33 models common in Pakistan. A model it is not "
+                    "sure of stays unknown. Staff can search by these details, or describe the vehicle in words.",
         inputs="Vehicle crop and detector classes",
-        outputs="Type and colour with confidence; attribute search results",
+        outputs="Type, colour, body, make and model with confidence; attribute search results",
         workflow=["Collect the detector's class over the track's frames.",
                   "Choose the type with the most votes.",
-                  "Take the central body region of the best crop.",
-                  "Vote the colour over the body pixels.",
-                  "Store type and colour; operators search by them."],
-        uc_cases=["Classify vehicle type", "Classify colour", "Search by attributes"],
-        uc_links={AI: [0, 1], ZA: [2]},
+                  "Turn the best picture of the vehicle into 512 numbers with the image model.",
+                  "Read colour, body type, make and model from those numbers.",
+                  "Store the details; staff search by them or by a description."],
+        uc_cases=["Classify vehicle type", "Read colour and body type", "Read make and model", "Search by details",
+                  "Search by description"],
+        uc_links={AI: [0, 1, 2], ZA: [3, 4]},
         uc_include=[],
         pre="A vehicle track has at least one good crop.",
         main=["The pipeline counts class votes for the track.", "The type with most votes is chosen.",
-              "The colour is voted over the body region.", "Both are stored with the detection.",
-              "An operator searches for red buses and gets matching detections."],
-        alt=["Too few body pixels: colour is left empty rather than guessed."],
+              "The image model reads the best picture; the heads give colour, body, make and model.",
+              "The details are stored with the detection.",
+              "An operator writes \"red Mehran near Gate 2 last night\" and gets matching detections."],
+        alt=["The model is less than 80% sure of the make and model: they are left empty rather than guessed.",
+             "Words that the search cannot use are shown to the operator."],
         exc=["The crop is empty: no attributes are recorded."],
-        post="The detection is searchable by type and colour.",
-        ad=["Collect class votes", "Pick majority type", "Take body region", ("?", "Enough pixels?", "Leave colour empty"),
-            "Vote colour", "Store attributes", "Search by type and colour"],
+        post="The detection is searchable by its details.",
+        ad=["Collect class votes", "Pick majority type", "Read best picture with image model", "Read colour and body type",
+            ("?", "Sure of the model?", "Leave make and model empty"), "Store details", "Search by details or description"],
         sd_parts=["Vision Worker", "Attribute Module", "Ingest API", "Database", "Dashboard"],
-        sd=[("Vision Worker", "Attribute Module", "Track crop + class votes"), ("Attribute Module", "Vision Worker", "Type, colour", "r"),
+        sd=[("Vision Worker", "Attribute Module", "Best picture + class votes"), ("Attribute Module", "Vision Worker", "Type, colour, body, make", "r"),
             ("Vision Worker", "Ingest API", "Detection with attributes"), ("Ingest API", "Database", "Store"),
-            ("Dashboard", "Ingest API", "GET /detections?type&color"), ("Ingest API", "Dashboard", "Results", "r")],
+            ("Dashboard", "Ingest API", "GET /detections/describe?text="), ("Ingest API", "Dashboard", "Results", "r")],
     ),
     dict(
         id="18", name="Match Vehicles via Re-Identification (Re-ID Engine)",
         actors=[AI, ZA, OF],
-        description="Each detection stores a 512-value appearance vector from the vehicle detector's backbone. "
+        description="Each detection stores a 512-value appearance signature made by the image model and turned so "
+                    "that pictures of one vehicle from two cameras come close together. "
                     "From any detection an operator can ask for the same physical vehicle on other cameras; the "
                     "system ranks detections by cosine similarity, which works even when the plate was not read.",
         inputs="A detection; time window",
         outputs="Ranked list of similar detections on other cameras",
-        workflow=["Pipeline computes a normalised 512-d embedding for the vehicle.",
-                  "Embedding is stored with the detection.",
+        workflow=["Pipeline computes a 512-value signature for the vehicle.",
+                  "The signature is stored with the detection.",
                   "Operator opens a detection and asks for similar vehicles.",
                   "System ranks other cameras' detections by cosine similarity.",
                   "Operator reviews the matches and their snapshots."],
-        uc_cases=["Compute appearance embedding", "Find similar vehicles", "Review matches"],
+        uc_cases=["Compute appearance signature", "Find similar vehicles", "Review matches"],
         uc_links={AI: [0], ZA: [1, 2], OF: [1, 2]},
         uc_include=[(1, 2, "include")],
-        pre="The detection has an embedding.",
+        pre="The detection has an appearance signature.",
         main=["The operator opens a detection without a plate.", "The operator selects Find similar.",
-              "The system compares embeddings from other cameras.", "The system returns the best matches with scores.",
+              "The system compares signatures from other cameras.", "The system returns the best matches with scores.",
               "The operator compares the snapshots."],
         alt=["The operator narrows the time window."],
-        exc=["The detection has no embedding: the system says Re-ID is not available for it."],
+        exc=["The detection has no signature, or one made by an older image model: the system says matching is not available for it."],
         post="The operator has candidate sightings of the same vehicle.",
-        ad=["Compute embedding", "Store with detection", "Operator selects Find similar", ("?", "Embedding present?", "Show not available"),
+        ad=["Compute signature", "Store with detection", "Operator selects Find similar", ("?", "Signature present?", "Show not available"),
             "Rank by cosine similarity", "Show top matches"],
         sd_parts=["Officer", "Dashboard", "Detections API", "Database"],
         sd=[("Officer", "Dashboard", "Find similar"), ("Dashboard", "Detections API", "GET /detections/{id}/similar"),
-            ("Detections API", "Database", "Nearest embeddings (other cameras)"), ("Database", "Detections API", "Candidates", "r"),
+            ("Detections API", "Database", "Signatures of other cameras"), ("Database", "Detections API", "Candidates", "r"),
             ("Detections API", "Dashboard", "Ranked matches", "r")],
     ),
     dict(
@@ -628,6 +649,139 @@ FRS = [
             ("Edge Agent", "Edge Sync API", "POST /edge/sync"), ("Edge Sync API", "Database", "Insert new, skip duplicates"),
             ("Edge Sync API", "Edge Agent", "Accepted ids", "r"), ("Edge Agent", "SQLite Queue", "Delete acknowledged")],
     ),
+    # ------------------------------------------------------------------ added for gated towns
+    dict(
+        id="20", name="Record Gate Entries, Exits & Visits",
+        actors=[GU, SO, OP, AI],
+        description="A society has several gates, and each gate camera sees vehicles entering, leaving or both. The system "
+                    "turns their readings into a gate log and joins them into visits: a car that enters at one gate and "
+                    "leaves at another is one visit. It shows who is inside now and raises an alert for an unusual visit "
+                    "(wrong gate, night entry without a pass, overstay, circling).",
+        inputs="Plate readings at gate cameras; entries typed by a guard",
+        outputs="Gate log; list of vehicles inside; unusual-visit alerts",
+        workflow=["A gate camera reads a plate.",
+                  "System ignores a repeat reading of the same passage.",
+                  "System opens a visit on entry and closes it on exit, whichever gate is used.",
+                  "System marks the vehicle as resident, visitor with a pass, or unknown.",
+                  "An unusual visit raises an alert."],
+        uc_cases=["Record passage", "Join passages into a visit", "Add passage by hand", "View vehicles inside",
+                  "Raise unusual-visit alert"],
+        uc_links={AI: [0], GU: [2, 3], SO: [3], OP: [3]},
+        uc_include=[(0, 1, "include"), (1, 4, "extend")],
+        pre="The society has gates, and each gate camera is tied to a gate and a direction.",
+        main=["A car arrives at Gate 1 and the camera reads its plate.", "The system opens a visit with the entry time.",
+              "The guard sees the car in the gate log with its pass or resident status.",
+              "The car leaves at Gate 3 and the camera reads its plate.",
+              "The system closes the same visit with the exit time."],
+        alt=["The plate could not be read: the guard adds the passage by hand with a note.",
+             "The exit was never seen: after the time set for the society the visit is marked exit not seen.",
+             "An offline gate sends its events later: each is placed by its own time."],
+        exc=["The guard tries to add a passage at a gate that is not theirs: refused (403)."],
+        post="The passage is in the gate log and belongs to one visit.",
+        ad=["Gate camera reads plate", ("?", "New passage?", "Ignore repeat reading"), "Find pass or resident",
+            "Open or close the visit", "Add to gate log", ("?", "Visit unusual?", "No alert"), "Raise alert"],
+        sd_parts=["Vision Worker", "Ingest API", "Gate Module", "Database", "Guard"],
+        sd=[("Vision Worker", "Ingest API", "POST /ingest/detections"), ("Ingest API", "Gate Module", "Record passage"),
+            ("Gate Module", "Database", "Find pass, resident, open visit"), ("Gate Module", "Database", "Insert event, update visit"),
+            ("Gate Module", "Guard", "WebSocket gate.passage"), ("Guard", "Gate Module", "GET /visits/summary"),
+            ("Gate Module", "Guard", "Vehicles inside", "r")],
+    ),
+    dict(
+        id="21", name="Manage Residents & Visitor Passes",
+        actors=[CI, SO, GU],
+        description="A citizen asks to be listed as a resident of a house. After the society approves, the resident can "
+                    "make visitor passes for a plate, a time and chosen gates, and is told when the visitor arrives. Staff "
+                    "can make and cancel passes too.",
+        inputs="Society and house; visitor's name and plate, times, gates",
+        outputs="Approved resident; pass; arrival notification",
+        workflow=["Citizen asks to join a society with their house number.",
+                  "Society admin approves or turns down the request.",
+                  "Resident makes a pass for a visitor's plate.",
+                  "The gate camera reads the plate and the pass is found.",
+                  "Resident is told that the visitor has arrived."],
+        uc_cases=["Ask to join a society", "Approve resident", "Make visitor pass", "Cancel pass", "Receive arrival notice"],
+        uc_links={CI: [0, 2, 4], SO: [1, 3], GU: [2]},
+        uc_include=[],
+        pre="The citizen is signed in and the society is registered.",
+        main=["The citizen chooses the society and enters the house number.", "The society admin approves the request.",
+              "The resident enters the visitor's name, plate, times and gates.", "The system stores the pass.",
+              "The visitor arrives; the guard sees the pass and the resident gets a notification."],
+        alt=["The guard makes a pass at the gate after calling the house.", "The resident or staff cancel the pass."],
+        exc=["The citizen is not an approved resident: no pass can be made (403).",
+             "The visitor uses a gate that the pass does not cover: entry is logged and an alert is raised."],
+        post="The visitor's visit is linked to the pass.",
+        ad=["Ask to join society", ("?", "Society approves?", "Tell the citizen"), "Make visitor pass", "Visitor arrives at gate",
+            ("?", "Pass covers gate and time?", "Alert the guard"), "Log visit with pass", "Notify resident"],
+        sd_parts=["Citizen", "Mobile App", "Citizen API", "Database", "Society Admin"],
+        sd=[("Citizen", "Mobile App", "Choose society, enter house"), ("Mobile App", "Citizen API", "POST /citizen/memberships"),
+            ("Citizen API", "Database", "Store request"), ("Society Admin", "Citizen API", "POST /residents/{id}?approve=true"),
+            ("Citizen API", "Mobile App", "Approved", "r"), ("Mobile App", "Citizen API", "POST /citizen/passes"),
+            ("Citizen API", "Database", "Insert pass"), ("Citizen API", "Mobile App", "Visitor arrived")],
+    ),
+    dict(
+        id="22", name="Manage Staff Roles & Permissions",
+        actors=[SA, SO],
+        description="There are seven staff roles: super admin, society admin, zone admin, operator, guard, officer and "
+                    "auditor. Each has a list of permissions that the super admin can change on one page. The server checks "
+                    "the permission and the place of work (society, zones or gates) on every request.",
+        inputs="Role and permissions; staff account with role and place of work",
+        outputs="Saved permissions; menus and access that follow them",
+        workflow=["Super admin opens Roles & Permissions.",
+                  "Super admin ticks or unticks a permission for a role.",
+                  "System saves it and applies it to every request at once.",
+                  "Admin creates staff with a role and a place of work.",
+                  "Staff see only the pages and records they may use."],
+        uc_cases=["View role permissions", "Change role permissions", "Create staff account", "Set place of work"],
+        uc_links={SA: [0, 1, 2], SO: [2]},
+        uc_include=[(2, 3, "include")],
+        pre="The user is a super admin (society admins may manage staff of their own society).",
+        main=["The super admin opens the permissions page.", "The super admin gives guards permission to see alerts.",
+              "The system saves the change and writes it to the audit log.", "A guard reloads the page and sees Alerts in the menu.",
+              "Only alerts of the guard's own zone are listed."],
+        alt=["A society admin creates a guard and chooses the gates the guard works at."],
+        exc=["A permission that reaches beyond one society is ticked for another role: it is not given.",
+             "A user tries to create an account stronger than their own: refused (403)."],
+        post="Access follows the new permissions at once.",
+        ad=["Open Roles & Permissions", "Tick or untick permission", ("?", "Allowed for this role?", "Do not give it"),
+            "Save and log the change", "Staff member sends request", ("?", "Permission and place fit?", "Refuse (403)"), "Answer request"],
+        sd_parts=["Super Admin", "Dashboard", "Users API", "Database", "Guard"],
+        sd=[("Super Admin", "Dashboard", "Change permission"), ("Dashboard", "Users API", "PUT /roles"),
+            ("Users API", "Database", "Save + audit entry"), ("Users API", "Dashboard", "Saved", "r"),
+            ("Guard", "Users API", "GET /alerts"), ("Users API", "Database", "Read permissions of role"),
+            ("Users API", "Guard", "Alerts of own zone", "r")],
+    ),
+    dict(
+        id="23", name="Send Events to Other Systems (Webhooks)",
+        actors=[SA],
+        description="Other systems, such as a barrier controller or a society's own software, can receive events (new and "
+                    "escalated alerts, gate passages and complaints) as signed messages. A message that fails is tried "
+                    "again five times over about seven hours, and the history shows what arrived.",
+        inputs="Address of the other system; events to send; society",
+        outputs="Signed messages; delivery history",
+        workflow=["Super admin adds an address and chooses the events.",
+                  "System shows the signing secret once.",
+                  "An event happens and is placed in the outbox.",
+                  "System sends it, signed with the secret and the time.",
+                  "A failed message is tried again later."],
+        uc_cases=["Add webhook", "Choose events", "Send test message", "View delivery history"],
+        uc_links={SA: [0, 2, 3]},
+        uc_include=[(0, 1, "include")],
+        pre="The user is a super admin and the other system has a public https address.",
+        main=["The super admin adds the address of the other system.", "The super admin copies the signing secret.",
+              "An alert is raised; the system sends it to the address.", "The other system checks the signature and answers.",
+              "The history shows the message as delivered."],
+        alt=["The super admin sends a test message first."],
+        exc=["The address is private or not https: refused, unless the installation allows it for a local device.",
+             "The other system does not answer: the message is sent again after 30 seconds, 2 and 10 minutes, 1 and 6 hours."],
+        post="The other system has received the event at least once.",
+        ad=["Event happens", ("?", "Webhook wants it?", "Nothing to send"), "Put message in outbox", "Sign message", "Send message",
+            ("?", "Answer is 2xx?", "Try again later"), "Mark as delivered"],
+        sd_parts=["Super Admin", "Webhooks API", "Database", "Outbox", "Other System"],
+        sd=[("Super Admin", "Webhooks API", "POST /webhooks"), ("Webhooks API", "Super Admin", "Signing secret (once)", "r"),
+            ("Webhooks API", "Database", "Save webhook"), ("Outbox", "Database", "Read waiting messages"),
+            ("Outbox", "Other System", "POST signed event"), ("Other System", "Outbox", "200 OK", "r"),
+            ("Outbox", "Database", "Mark delivered")],
+    ),
 ]
 
-assert len(FRS) == 19 and [f["id"] for f in FRS] == [f"{i:02d}" for i in range(1, 20)]
+assert [f["id"] for f in FRS] == [f"{i:02d}" for i in range(1, 24)]

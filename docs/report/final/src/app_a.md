@@ -1,6 +1,10 @@
 # [Appendix A] References
 > The works cited in this report, listed alphabetically in APA (7th edition) style.
 
+^ Ali, M. (2022). *Vehicle images dataset for make and model recognition* (Version 1) [Data set]. Mendeley Data. https://doi.org/10.17632/hj3vvx5946.1 (CC BY 4.0)
+^ Ankandrew. (n.d.). *fast-plate-ocr* [Computer software]. GitHub. https://github.com/ankandrew/fast-plate-ocr
+^ Cherti, M., Beaumont, R., Wightman, R., Wortsman, M., Ilharco, G., Gordon, C., Schuhmann, C., Schmidt, L., & Jitsev, J. (2023). Reproducible scaling laws for contrastive language-image learning. In *Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition* (pp. 2818–2829). IEEE.
+^ de Oliveira, I. O., Laroca, R., Menotti, D., Fonseca, K. V. O., & Minetto, R. (2021). Vehicle-Rear: A new dataset to explore feature fusion for vehicle identification using convolutional neural networks. *IEEE Access, 9*, 101065–101077. https://doi.org/10.1109/ACCESS.2021.3097964
 ^ Dworkin, M. (2007). *Recommendation for block cipher modes of operation: Galois/Counter Mode (GCM) and GMAC* (NIST Special Publication 800-38D). National Institute of Standards and Technology. https://doi.org/10.6028/NIST.SP.800-38D
 ^ JaidedAI. (2020). *EasyOCR: Ready-to-use OCR with 80+ supported languages* [Computer software]. GitHub. https://github.com/JaidedAI/EasyOCR
 ^ Jocher, G., & Qiu, J. (2024). *Ultralytics YOLO11* (Version 11.0.0) [Computer software]. GitHub. https://github.com/ultralytics/ultralytics
@@ -19,6 +23,6 @@
 ^ Radford, A., Kim, J. W., Xu, T., Brockman, G., McLeavey, C., & Sutskever, I. (2023). Robust speech recognition via large-scale weak supervision. In *Proceedings of the 40th International Conference on Machine Learning* (pp. 28492–28518). PMLR.
 ^ Ramírez, S. (2024). *FastAPI* [Computer software and documentation]. https://fastapi.tiangolo.com
 ^ Redmon, J., Divvala, S., Girshick, R., & Farhadi, A. (2016). You only look once: Unified, real-time object detection. In *Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition* (pp. 779–788). IEEE. https://doi.org/10.1109/CVPR.2016.91
-^ Rekor Systems. (2024). *Rekor Scout: Vehicle recognition software*. https://www.rekor.ai
+^ Rekor Systems. (2026). *Rekor Scout documentation: Vehicle characteristics supported*. Retrieved December 23, 2026, from https://docs.rekor.ai/scout/getting-started/vehicle-characteristics-supported
 ^ Sommerville, I. (2016). *Software engineering* (10th ed.). Pearson.
 ^ Zhang, Y., Sun, P., Jiang, Y., Yu, D., Weng, F., Yuan, Z., Luo, P., Liu, W., & Wang, X. (2022). ByteTrack: Multi-object tracking by associating every detection box. In *Computer Vision – ECCV 2022* (pp. 1–21). Springer. https://doi.org/10.1007/978-3-031-20047-2_1

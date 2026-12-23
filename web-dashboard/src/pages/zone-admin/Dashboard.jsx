@@ -54,7 +54,7 @@ const ZoneAdminDashboard = () => {
         <Col xs={12} md={8} xxl={4}><StatCard title="Active Alerts" value={active.length} icon={<AlertOutlined />} tone="danger" hint={`${awaiting.length} awaiting acknowledgement`} hintTone={awaiting.length ? 'danger' : undefined} onClick={() => nav('alerts')} /></Col>
         <Col xs={12} md={8} xxl={4}><StatCard title="Escalated Alerts" value={escalated.length} icon={<RiseOutlined />} tone="warning" hint="sent to the super admin" onClick={() => nav('alerts')} /></Col>
         <Col xs={12} md={8} xxl={4}><StatCard title="Pending Cases" value={openCases.length} icon={<FileOutlined />} tone="purple" hint={`${openCases.filter((c) => !c.assignedTo).length} unassigned`} onClick={() => nav('cases')} /></Col>
-        <Col xs={12} md={8} xxl={4}><StatCard title="New Citizen Reports" value={newReports.length} icon={<InboxOutlined />} tone="neutral" hint="from the mobile app" onClick={() => nav('reports')} /></Col>
+        <Col xs={12} md={8} xxl={4}><StatCard title="New Citizen Reports" value={newReports.length} icon={<InboxOutlined />} tone="neutral" hint="from the app and website" onClick={() => nav('reports')} /></Col>
       </Row>
 
       <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>

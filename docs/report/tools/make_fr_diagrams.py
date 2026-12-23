@@ -23,7 +23,7 @@ from matplotlib.patches import Circle, Ellipse, FancyArrowPatch, FancyBboxPatch,
 
 sys.path.insert(0, str(Path(__file__).parent))
 from diagram_kit import EDGE, FILL, INK, LINE, MUTED  # noqa: E402
-from fr_spec import FRS  # noqa: E402
+from fr_spec import FRS, HUMANS  # noqa: E402
 
 OUT = Path(__file__).resolve().parents[1] / "diagrams" / "fr"
 plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 10, "savefig.dpi": 170})
@@ -85,7 +85,7 @@ def use_case(fr):
     ax.add_patch(Rectangle((bx, 0.2), bw, h - 0.45, fc="#fbfcfe", ec=INK, lw=1.3, zorder=0))
     ax.text(bx + bw / 2, h - 0.42, f"IVVSP  (UC-{fr['id']})", ha="center", va="center", fontsize=9.5,
             fontweight="bold", color=INK)
-    ys = [h - 1.15 - i * (h - 1.6) / max(n - 1, 1) for i in range(n)] if n > 1 else [h / 2]
+    ys = [h - 1.15 - i * (h - 1.9) / max(n - 1, 1) for i in range(n)] if n > 1 else [h / 2]
     cx = bx + bw / 2
     pos = []
     for i, (c, y) in enumerate(zip(cases, ys)):
@@ -192,7 +192,7 @@ def sequence(fr):
     xs = {p: 1.2 + i * gap for i, p in enumerate(parts)}
     top = h - 0.65
     for p, x in xs.items():
-        human = p in ("Citizen", "Super Admin", "Zone Admin", "Officer")
+        human = p in HUMANS
         ax.add_patch(FancyBboxPatch((x - 1.0, top - 0.28), 2.0, 0.56, boxstyle="round,pad=0,rounding_size=0.06",
                                     fc=FILL["client"] if human else FILL["api"], ec=EDGE["client"] if human else EDGE["api"],
                                     lw=1.2, zorder=3))
@@ -257,7 +257,7 @@ def collaboration(fr):
         ax.text(mx, my, "\n".join(wrap(l, 34) for l in lines), ha="center", va="center", fontsize=7.2, color=INK,
                 zorder=4, bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="#c3cad3", lw=0.6, alpha=0.96))
     for p, (x, y) in pos.items():
-        human = p in ("Citizen", "Super Admin", "Zone Admin", "Officer")
+        human = p in HUMANS
         ax.add_patch(FancyBboxPatch((x - 0.95, y - 0.28), 1.9, 0.56, boxstyle="round,pad=0,rounding_size=0.06",
                                     fc=FILL["client"] if human else FILL["api"], ec=EDGE["client"] if human else EDGE["api"],
                                     lw=1.2, zorder=3))
@@ -267,7 +267,8 @@ def collaboration(fr):
 
 # =================================================================================== aggregated
 def aggregated():
-    w, h = 15, 13.2
+    staff_side = [fr for fr in FRS if fr["id"] <= "09" or fr["id"] in ("20", "22", "23")]
+    w, h = 15, 16.0
     fig, ax = plt.subplots(figsize=(w * 0.72, h * 0.72))
     ax.set_xlim(0, w), ax.set_ylim(0, h), ax.axis("off")
     bx, bw = 3.0, 9.0
@@ -276,25 +277,26 @@ def aggregated():
             ha="center", fontsize=10, fontweight="bold", color=INK)
     cols = [bx + 2.3, bx + bw - 2.3]
     pos = {}
-    for i, fr in enumerate(FRS):
-        col = 0 if i < 9 else 1
-        row = i if i < 9 else i - 9
+    for fr in FRS:
+        col = 0 if fr in staff_side else 1
+        row = staff_side.index(fr) if fr in staff_side else [f for f in FRS if f not in staff_side].index(fr)
         y = h - 1.45 - row * 1.2
         x = cols[col]
         ax.add_patch(Ellipse((x, y), 4.1, 0.85, fc="white", ec=EDGE["api"], lw=1.2, zorder=2))
         ax.text(x, y, wrap(f"UC-{fr['id']} {fr['name']}", 30), ha="center", va="center", fontsize=7.4, color=INK, zorder=3)
         pos[fr["id"]] = (x, y)
-    actors = {"Super Admin": (1.2, 10.3), "Zone Admin": (1.2, 7.3), "Officer": (1.2, 4.3),
-              "Citizen": (13.8, 9.6), "AI Engine": (13.8, 4.6), "Edge Device": (13.8, 1.8)}
+    actors = {"Super Admin": (1.2, 13.6), "Zone Admin": (1.2, 11.0), "Officer": (1.2, 8.4), "Society Admin": (1.2, 5.8),
+              "Guard": (1.2, 3.6), "Operator": (1.2, 1.4),
+              "Citizen": (13.8, 11.5), "AI Engine": (13.8, 6.2), "Edge Device": (13.8, 3.4)}
     for a, (x, y) in actors.items():
         stick(ax, x, y, a, system=a in SYSTEM_ACTORS)
-    for i, fr in enumerate(FRS):
+    for fr in FRS:
         for a in fr["actors"]:
             if a not in actors:
                 continue
             ax0, ay0 = actors[a]
             ex, ey = pos[fr["id"]]
-            if (ax0 < ex) != (i < 9):      # keep each column linked to its own side (secondary actors: UC-nn diagrams)
+            if (ax0 < ex) != (fr in staff_side):      # keep each column linked to its own side (secondary actors: UC-nn diagrams)
                 continue
             tx = ex - 2.05 if ax0 < ex else ex + 2.05
             ax.plot([ax0 + (0.3 if ax0 < ex else -0.6), tx], [ay0 + 0.1, ey], color=LINE, lw=0.6, alpha=0.75, zorder=1)

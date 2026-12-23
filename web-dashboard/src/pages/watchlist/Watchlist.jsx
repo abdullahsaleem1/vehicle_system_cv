@@ -62,7 +62,7 @@ const Watchlist = () => {
 
   return (
     <div>
-      <PageTop title="Watchlist" sub="Plates of investigative interest. A detection of any active plate raises an immediate high-severity alert. Plates reported lost or stolen by citizens are added automatically."
+      <PageTop title="Watchlist" sub="Plates of investigative interest. A detection of any active plate raises an immediate high-severity alert. Plates reported lost or stolen by citizens join it once staff have checked the proof of ownership."
         right={<Button type="primary" icon={<PlusOutlined />} onClick={() => open('new')}>Add plate</Button>} />
       <StatusStrip active={f.status} onSelect={(st) => setF({ ...f, status: f.status === st ? 'all' : st })}
         items={[['Active', 'var(--success)'], ['Expired', 'var(--warning)'], ['Removed', 'var(--subtle)']].map(([st, color]) => ({ key: st, label: st, color, value: watchlist.filter((w) => w.status === st).length }))} />

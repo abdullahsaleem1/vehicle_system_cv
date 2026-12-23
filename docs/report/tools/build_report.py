@@ -5,7 +5,8 @@
 The .docx is written directly as Office Open XML: real heading styles (so Word builds the table of contents),
 SEQ caption fields (lists of figures and tables), roman page numbers for the preliminary pages and arabic from
 Chapter 1, the project header on every page, and the per-requirement tables and diagrams generated from
-fr_spec.py. update_and_export.ps1 then lets Word refresh every field and save the PDF.
+fr_spec.py. Then finish_report.py (LibreOffice, any system) or update_and_export.ps1 (Word) fills in the table of contents, the
+lists and the index, and saves the final .docx and .pdf.
 
 Source markup (one block per blank-line-separated paragraph):
     # Title  /  > overview        chapter (separator page with the overview, then the chapter heading)
@@ -111,6 +112,12 @@ def xe_field(entry: str) -> str:
 PAGE_BREAK = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>'
 
 
+def marked(kind: str, n: int, content: str) -> str:
+    """A bookmark that finish_report.py links from the table of contents and the lists."""
+    i = {"H": 10000, "Figure": 20000, "Table": 30000}[kind] + n
+    return f'<w:bookmarkStart w:id="{i}" w:name="_Toc_{kind}_{n}"/>{content}<w:bookmarkEnd w:id="{i}"/>'
+
+
 # ------------------------------------------------------------------------------------------------ document state
 class Doc:
     def __init__(self):
@@ -119,6 +126,7 @@ class Doc:
         self.fig = 0
         self.tab = 0
         self.eq = 0
+        self.heads = 0
         self.chapter = 0
         self.sec = 0
         self.sub = 0
@@ -164,7 +172,7 @@ class Doc:
             self.tab += 1
             n = self.tab
         keep = "<w:keepNext/>" if kind == "Table" else ""
-        self.add(para(run(f"{kind} ", size=None) + field(f"SEQ {kind} \\* ARABIC", str(n)) + run(f": {text}"),
+        self.add(para(marked(kind, n, run(f"{kind} ", size=None) + field(f"SEQ {kind} \\* ARABIC", str(n)) + run(f": {text}")),
                       "Caption", extra_ppr=keep))
         return n
 
@@ -253,16 +261,20 @@ class Doc:
             self.add(para(self.with_index(runs(it), it), "ListPara",
                           extra_ppr=f'<w:numPr><w:ilvl w:val="0"/><w:numId w:val="{nid}"/></w:numPr>'))
 
+    def mark(self, content: str) -> str:
+        self.heads += 1
+        return marked("H", self.heads, content)
+
     def heading(self, level: int, text: str):
         if level == 2:
             self.sec += 1
             self.sub = 0
             num = f"{self.chapter}.{self.sec} " if not self.appendix else ""
-            self.add(para(run(num + text), "Heading2"))
+            self.add(para(self.mark(run(num + text)), "Heading2"))
         else:
             self.sub += 1
             num = f"{self.chapter}.{self.sec}.{self.sub} " if not self.appendix else ""
-            self.add(para(run(num + text), "Heading3"))
+            self.add(para(self.mark(run(num + text)), "Heading3"))
 
     def chapter_start(self, title: str, overview: str, appendix_letter: str | None = None):
         self.sec = self.sub = 0
@@ -272,16 +284,14 @@ class Doc:
         else:
             self.chapter += 1
             label = f"Chapter {self.chapter}"
-        if self.body:
-            self.add(PAGE_BREAK)
         # separator page
-        self.add(para("", "SepSpace"))
+        self.add(para("", "SepSpace", extra_ppr="<w:pageBreakBefore/>" if self.body else ""))
         self.add(para(run(label.upper()), "SepLabel"))
         self.add(para(run(title), "SepTitle"))
         if overview:
             self.add(para(runs(overview), "SepOverview"))
-        self.add(PAGE_BREAK)
-        self.add(para(run(label, underline=True) + run(title, underline=True, br_before=True), "Heading1"))
+        self.add(para(self.mark(run(label, underline=True) + run(title, underline=True, br_before=True)), "Heading1",
+                      extra_ppr="<w:pageBreakBefore/>"))
 
     def equation(self, formula: str):
         self.eq += 1
@@ -357,7 +367,8 @@ def id_sync(d: Doc, _arg):
     d.table(rows, "ID synchronisation across requirements and design diagrams", widths=[9, 11, 11, 11, 14, 44], size=19)
 
 
-DD_TABLES = ["users", "zones", "cameras", "detections", "alerts", "watchlist", "cases", "case_links", "case_notes",
+DD_TABLES = ["users", "societies", "zones", "gates", "cameras", "device_keys", "detections", "visits", "gate_events",
+             "visitor_passes", "society_memberships", "alerts", "watchlist", "cases", "case_links", "case_notes",
              "evidence", "reports", "complaints", "citizen_vehicles", "registry_vehicles", "audit_logs",
              "edge_sync_batches", "notifications", "system_settings"]
 
@@ -531,6 +542,7 @@ def styles_xml() -> str:
             + st("TOC3", "toc 3", '<w:tabs><w:tab w:val="right" w:leader="dot" w:pos="8494"/></w:tabs><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:ind w:left="480"/><w:jc w:val="left"/>', '<w:sz w:val="22"/>')
             + st("TableofFigures", "table of figures", '<w:tabs><w:tab w:val="right" w:leader="dot" w:pos="8494"/></w:tabs><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="left"/>', '<w:sz w:val="24"/>')
             + st("Index1", "index 1", single + '<w:ind w:left="240" w:hanging="240"/><w:jc w:val="left"/>', '<w:sz w:val="22"/>')
+            + st("Index2", "index 2", single + '<w:ind w:left="600" w:hanging="240"/><w:jc w:val="left"/>', '<w:sz w:val="22"/>')
             + st("RefEntry", "Reference", '<w:spacing w:after="120" w:line="276" w:lineRule="auto"/><w:ind w:left="567" w:hanging="567"/><w:jc w:val="left"/>')
             + '<w:style w:type="table" w:styleId="ReportTable"><w:name w:val="Report Table"/><w:tblPr>'
               '<w:tblBorders><w:top w:val="single" w:sz="4" w:color="7F7F7F"/><w:left w:val="single" w:sz="4" w:color="7F7F7F"/>'
@@ -702,9 +714,9 @@ def result_vars() -> dict:
     rows.append(f"| **Total (all modules)** | **{t['num_statements']:,}** | **{v['STMT']}%** | **{t['num_branches']}** | "
                 f"**{t['percent_covered']:.0f}%** |")
     v["COVTABLE"] = "\n".join(rows)
-    suites = [("junit_api.xml", "API integration and black-box design", "Back end: all routers, rules, security"),
-              ("junit_vision.xml", "Vision units", "Plate normalisation, colour, recogniser, edge queue"),
-              ("junit_model2.xml", "Behaviour model (Model 2)", "Wrong-way, stopped and braking rules")]
+    suites = [("junit_api.xml", "API integration and black-box design", "Back end: all routers, rules, gates, security, retention"),
+              ("junit_vision.xml", "Vision units", "Plate reading, vehicle details, lanes, edge queue, camera programs"),
+              ("junit_model2.xml", "Behaviour model (Model 2)", "Wrong-way, stopping, braking and collision rules, geometry")]
     total = 0
     rr = []
     for f, name, scope in suites:
@@ -726,11 +738,11 @@ def main():
             if ln.strip() and not ln.startswith("#"):
                 term, _, entry = ln.partition("=")
                 d.index_terms[term.strip()] = (entry or term).strip()
-    title, prelim = prelim_pages(d, (SRC / "front.md").read_text(encoding="utf-8"), SRC)
     rv = result_vars()
+    fill = lambda t: re.sub(r"<<(\w+)>>", lambda m: rv[m.group(1)], t)  # noqa: E731
+    title, prelim = prelim_pages(d, fill((SRC / "front.md").read_text(encoding="utf-8")), SRC)
     for f in sorted(SRC.glob("ch*.md")) + sorted(SRC.glob("app*.md")):
-        text = re.sub(r"<<(\w+)>>", lambda m: rv[m.group(1)], f.read_text(encoding="utf-8"))
-        parse(d, text, SRC)
+        parse(d, fill(f.read_text(encoding="utf-8")), SRC)
     write_docx(d, prelim, title)
     print(f"wrote {OUT}  figures={d.fig} tables={d.tab} images={len(d.images)}")
 

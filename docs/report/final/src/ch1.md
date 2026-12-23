@@ -12,7 +12,7 @@ The public side of road safety is also weak. A citizen who sees a suspicious car
 
 Computer vision has matured enough to change this. Single-stage detectors such as YOLO find vehicles and plates in real time (Redmon et al., 2016; Jocher & Qiu, 2024), multi-object trackers follow each vehicle through a scene (Zhang et al., 2022), and appearance features allow the same vehicle to be recognised again in another camera (Liu et al., 2016). Combined in one platform, these techniques can identify a vehicle by more than its plate.
 
-The Intelligent Vehicle Verification, Surveillance & Public Safety Platform using AI (IVVSP) was built in response to these problems. It joins AI-based vehicle identification, live monitoring, citizen reporting and case management into one system designed for Pakistani cities.
+The Intelligent Vehicle Verification, Surveillance & Public Safety Platform using AI (IVVSP) was built in response to these problems. It joins AI-based vehicle identification, live monitoring, gate control, citizen reporting and case management into one system. It was planned for cities and then extended for gated towns, which own their gates and cameras and can therefore adopt it first.
 
 ### Background
 Lahore, Karachi, Islamabad and Rawalpindi have all seen rising population and vehicle density over the last two decades, while traffic and policing work still rests heavily on manual effort. The Punjab Safe Cities Authority (PSCA) has installed thousands of cameras in Lahore with plate reading at chosen points (Punjab Safe Cities Authority, 2024). This was an important step, but its intelligence is mostly limited to reading plates. It does not re-identify vehicles by appearance, connect citizens to the surveillance data or manage investigations, and it stops working where the network fails.
@@ -21,37 +21,44 @@ Other countries show what is technically possible. The United Kingdom has run a 
 
 IVVSP takes the useful ideas from these systems and adapts them to local needs: mixed and non-standard plate formats, many motorcycles and rickshaws, poor night lighting, unreliable networks and a public that mostly owns smartphones but varies widely in reading and writing skill.
 
+### Gated Towns
+A growing share of city families live in gated housing societies. A large society has several gates, thousands of houses and its own security staff, but the gates often work separately: a guard writes visitors in a register or gives out a card, another gate cannot see that entry, and nobody can say quickly which visitors are still inside. A society is also a place where a platform like IVVSP can really be installed, because one owner controls the gates, the cameras and the staff. For this reason the final phase of the project added societies, gates, visits, residents, visitor passes and the staff roles that a society needs. All towns, people and vehicles in the demonstration are invented.
+
 ## Executive Summary
-IVVSP is a complete, working platform made of five parts. A vision service reads camera video, detects and tracks vehicles with YOLO11 and ByteTrack, finds plates with a detector fine-tuned on Pakistani plates and reads them with an ensemble of EasyOCR and a recogniser trained by the team. It also records the type and colour of every vehicle and a 512-value appearance signature for re-identification. A FastAPI back end stores everything in PostgreSQL, runs the alert rules (watchlist hit, cloned plate, behaviour anomaly, suspicious citizen report) and exposes 89 documented API paths and a WebSocket feed.
+IVVSP is a complete, working platform made of six parts. A vision service reads camera video, detects and tracks vehicles with YOLO11 and ByteTrack, finds plates with a detector fine-tuned on Pakistani plates and lets three readers vote on the text. It also records the type, colour, body, make and model of a vehicle and a 512-value appearance signature for matching, and watches the lanes for wrong-way driving and stopping. A FastAPI back end stores everything in PostgreSQL, runs the alert rules (watchlist, cloned plate, plate on the wrong vehicle, speed, unusual gate visit, behaviour, citizen report) and offers 123 documented API paths and a WebSocket feed.
 
-Staff use a React dashboard: super admins manage zones, cameras, users and privacy settings; zone admins handle alerts, citizen reports, watchlists and cases in their own zone; officers investigate the cases assigned to them. Citizens use an Expo mobile app to check a plate, report suspicious vehicles and stolen plates, file traffic complaints by text or voice, register their vehicles and follow their reports. An edge agent queues detections locally when the network fails and uploads them when it returns.
+Staff use a React dashboard with seven roles: super admins run the platform; society admins run one society; zone admins handle alerts, citizen reports, watchlists and cases in their zones; operators watch the control room; guards run the gate log and visitor passes; officers investigate the cases assigned to them; and auditors read the records. Citizens use an app or a website, in English or Urdu, to check a plate, report suspicious vehicles and stolen plates, file traffic complaints by text or voice, register their vehicles, make visitor passes and follow their reports. A public site presents the platform and links to both. An edge agent queues detections at the gate when the network fails and uploads them when it returns.
 
-Security was treated as a requirement, not an extra: two-factor sign-in for staff, emailed codes for citizens, account lockout, encrypted personal data, a hash-chained audit log, rate limiting and configurable retention. The system was tested with 518 automated tests and measured on real Lahore video, a set of plate photographs and a database of ten million detections. The key results are summarised in Table {tab+1}.
+Security was treated as a requirement, not an extra: two-factor sign-in for admins, emailed codes for citizens, account lockout, a separate key for every camera, encrypted personal data, a hash-chained audit log, rate limiting and configurable retention. The system was tested with <<TOTAL>> automated tests and measured on real traffic video, a set of plate photographs and a database of ten million detections. The key results are summarised in Table {tab+1}.
 
 Table: Key results of the delivered system {w=45,55}
 | Measure | Result |
-| Exact plate reads on 46 real plate photographs | 44 of 46 (95.7%); 99.1% of characters correct |
-| Vision pipeline speed, 1080p video, 4 GB laptop GPU | 22.4 frames per second (44.7 ms per frame) |
-| API under 500 simulated users | 205 requests/s, 95th percentile 69 ms, 0% errors |
-| Exact plate search over 10 million detections | 48.4 s before indexing, 50.6 ms after |
+| Exact plate reads on 46 photographs of Pakistani plates | 43 of 46 (93.5%); 96.9% of characters correct |
+| Plates of passing vehicles in live video, two fixed cameras | 59 of 65 (90.8%), on video not used for tuning |
+| Same vehicle found at the second camera by its look alone | Right answer first in 105 of 108 searches |
+| Vision pipeline speed, 1080p video, four-core processor, no graphics card | 6.2 frames per second (161 ms per frame) |
+| API under 500 simulated users | 216 requests/s, 95th percentile 41 ms, 0% errors |
+| Exact plate search over 10 million detections | 16.7 ms (48.4 s before indexing) |
 | Voice complaint transcription | 92.7% word accuracy; 86.7% correct category |
-| Automated tests | 518 tests, all passing |
+| Offline gate computer | 72 hours of events (6,000 vehicles) kept and sent with no loss and no duplicates |
+| Automated tests | <<TOTAL>> tests, all passing |
 
 ## Purpose of the System
-The purpose of IVVSP is to give Pakistani cities a dependable and secure way to verify vehicles and act on vehicle-related incidents. It serves two groups: the authorities, who need one operational dashboard for monitoring, alerts, watchlists and investigations, and citizens, who need a simple, private and accountable channel for checking vehicles and reporting incidents.
+The purpose of IVVSP is to give Pakistani cities a dependable and secure way to verify vehicles and act on vehicle-related incidents. It serves two groups: the authorities and the security staff of societies, who need one operational dashboard for monitoring, alerts, watchlists and investigations, and citizens, who need a simple, private and accountable channel for checking vehicles and reporting incidents.
 
-The purpose can be broken into five parts:
+The purpose can be broken into six parts:
 
-- **Better identification.** Identify vehicles by plate, type, colour and appearance together, follow them between cameras and detect plates that appear in two places at once.
+- **Better identification.** Identify vehicles by plate, type, colour, make and appearance together, follow them between cameras and detect plates that appear in two places at once.
 - **Citizen participation.** Let the public report suspicious vehicles, lost or stolen plates and traffic problems from their phones, with photographs and voice notes, and see what happened to each report.
 - **Efficient administration.** Carry every incident from the first alert through assignment, investigation and review to a recorded closure, with less paperwork and faster response.
 - **Evidence for decisions.** Turn the detection data into trends, hotspots and statistics that help authorities decide where to place people and cameras.
+- **Safer gates.** Know who enters and leaves a society through any of its gates, welcome expected visitors quickly and notice unusual visits.
 - **Resilience.** Keep detecting during network outages and upload the backlog without loss when the connection returns.
 
 ## Objectives
-The project had eight objectives. Each one is measurable and maps to requirements in Chapter 2; Chapter 7 reports how far each was met.
+The project had eight objectives, set in Phase 1. Each one is measurable and maps to requirements in Chapter 2; Chapter 7 reports how far each was met.
 
-1. **Multi-signal vehicle identification.** Combine plate reading with vehicle type and colour and appearance-based re-identification so that vehicles can be followed when plates are unreadable, damaged or altered.
+1. **Multi-signal vehicle identification.** Combine plate reading with vehicle type, colour, make and model and appearance-based re-identification so that vehicles can be followed when plates are unreadable, damaged or altered.
 2. **Real-time surveillance dashboard.** Provide a role-based web dashboard with a live detection feed, alerts, watchlists, maps and statistics that update within seconds.
 3. **Citizen mobile application.** Let citizens check a plate, report suspicious vehicles with evidence, report lost or stolen plates, register their vehicles and file traffic complaints.
 4. **Suspicious activity and clone detection.** Raise alerts automatically for watchlist matches, plates seen at two places too far apart for the time between them, unusual driving behaviour and suspicious-vehicle reports from citizens.
@@ -59,6 +66,8 @@ The project had eight objectives. Each one is measurable and maps to requirement
 6. **Offline and edge operation.** Keep detecting when the network is down and synchronise all queued events, without duplicates, when it returns.
 7. **Secure and scalable architecture.** Build a back end with role-based access, two-factor sign-in, encrypted personal data, audit logging and indexes that keep queries fast at millions of records.
 8. **Voice-based complaints.** Let citizens describe an incident by speaking; transcribe the recording and suggest a complaint category automatically.
+
+The final phase added a ninth goal: make the platform ready for gated towns, with several gates for each society, visits, residents, visitor passes, seven staff roles, a public website and an installation that runs on one server.
 
 ## Problem Statement
 The problem can be stated in one sentence: the vehicle surveillance used in Pakistani cities identifies vehicles only by their plates, works in isolation from citizens and investigators, and fails when the plate or the network fails. This general statement breaks down into four specific problems.
@@ -86,59 +95,68 @@ The United Kingdom's national ANPR network is one of the most mature in the worl
 China's Skynet and Sharp Eyes programmes combine plate reading, attribute recognition, face recognition and cross-camera tracking over millions of cameras. They show what large-scale computer vision can do. They also raise serious civil liberty and privacy concerns, and their cost and infrastructure needs are far beyond what a Pakistani municipality could deploy, so they serve as a technical reference rather than a model.
 
 ### OpenALPR and Rekor Scout
-OpenALPR, now sold as Rekor Scout, is a widely used commercial plate reader. It offers plate reading through a cloud API, recognises vehicle make and model and can send basic alerts (Rekor Systems, 2024). It has no re-identification across cameras, no citizen features, no case management and limited offline use, and because it is a foreign software-as-a-service product, vehicle data would leave the country.
+OpenALPR, now sold as Rekor Scout, is a widely used commercial product with strong plate and vehicle recognition. According to its documentation it reads plates and recognises body type, colour, about 120 makes, more than 2,000 models and the direction of travel. It searches by these details, alerts on hot lists and sends webhooks to other systems. Its results can be hosted in the cloud or, with the enterprise plan, on the customer's own server (Rekor Systems, 2026). It served as the reference product for the final phase of this project. Its documentation describes no visitor passes, no app or website for citizens, no case management and no matching of a vehicle without a plate between cameras. With its smaller plans, vehicle data is stored in a foreign cloud.
 
 ## Competitive Analysis
-Table {tab+1} compares the five systems with IVVSP on the ten capabilities that the problem statement requires. "Partial" means the capability exists in a limited form, for example a web complaint form without camera integration.
+Table {tab+1} compares the five systems with IVVSP on twelve capabilities. "Partial" means the capability exists in a limited form, for example a web complaint form without camera integration. The entries rest on public documents of each system, so a "No" means that no such feature is described there.
 
 Table: Competitive analysis of existing solutions and IVVSP {w=25,12,12,12,12,12,15}
 | Capability | PSCA | PIPS | UK NAIRI | Skynet | Rekor Scout | IVVSP |
 | Plate reading (ANPR) | Yes | No | Yes | Yes | Yes | Yes |
 | Vehicle type and colour | No | No | No | Yes | Yes | Yes |
+| Make and model | No | No | No | Yes | Yes (2,000+ models) | Partial (33 models) |
 | Re-identification across cameras | No | No | No | Yes | No | Yes |
 | Cloned plate detection | No | No | Partial | Yes | No | Yes |
 | Citizen mobile app | Partial | Partial | No | No | No | Yes |
+| Gate visits, residents and visitor passes | No | No | No | No | No | Yes |
 | Voice reporting | No | No | No | No | No | Yes |
 | Case management | No | Partial | No | Yes | No | Yes |
 | Watchlist management | Yes | No | Yes | Yes | Yes | Yes |
 | Offline / edge operation | No | No | No | Partial | Partial | Yes |
-| Data kept under local control | Yes | Yes | Yes | Yes | No | Yes |
+| Data kept under local control | Yes | Yes | Yes | Yes | Partial | Yes |
 
-No reviewed system covers all ten capabilities. The systems with the broadest technical coverage either lack public participation and privacy controls or cannot realistically be deployed in Pakistan, while the local systems lack the AI and workflow features. IVVSP is designed to bring these capabilities together in one affordable platform.
+No reviewed system covers all twelve capabilities, and IVVSP recognises far fewer models than Rekor Scout. The systems with the broadest technical coverage either lack public participation and privacy controls or cannot realistically be deployed in Pakistan, while the local systems lack the AI and workflow features. IVVSP is designed to bring these capabilities together in one affordable platform.
 
 ## Gap Analysis
-Table {tab+1} turns the review into eight specific gaps and records how IVVSP addresses each one. The gaps are numbered G-01 to G-08 so that later chapters can refer to them.
+Table {tab+1} turns the review into nine specific gaps and records how IVVSP addresses each one. The gaps are numbered G-01 to G-09 so that later chapters can refer to them.
 
 Table: Gap analysis of existing solutions and the IVVSP resolution {w=8,22,35,35}
 | ID | Gap | Limitation in existing systems | IVVSP resolution |
-| G-01 | Identification depends only on a readable plate | PSCA, NAIRI and Rekor Scout lose a vehicle whose plate is hidden, damaged or cloned. | Plate reading is combined with vehicle type, colour and a 512-value appearance signature, so similar sightings can still be found. |
-| G-02 | No cloned plate detection | No deployed Pakistani system notices the same plate at two places too far apart for the time between them. | Every detection is checked against the plate's previous sighting; an impossible journey raises a clone alert. |
-| G-03 | Citizens are not connected to surveillance data | PIPS handles complaints separately; PSCA and NAIRI have no public interface. | Citizen reports are stored with the detections and automatically cross-checked against recent sightings of the same plate. |
+| G-01 | Identification depends only on a readable plate | PSCA, NAIRI and Rekor Scout lose a vehicle whose plate is hidden, damaged or cloned. | Plate reading is combined with vehicle type, colour, make and model and a 512-value appearance signature, so a vehicle can be found by its look or by a description in words. |
+| G-02 | No cloned plate detection | No deployed Pakistani system notices the same plate at two places too far apart for the time between them. | Every detection is checked against the plate's previous sighting and its registration record; an impossible journey or a different vehicle raises an alert. |
+| G-03 | Citizens are not connected to surveillance data | PIPS handles complaints separately; PSCA and NAIRI have no public interface. | Citizen reports are stored with the detections, automatically cross-checked against recent sightings of the same plate, and followed by the citizen on a timeline. |
 | G-04 | No voice reporting | Every system requires typed input, which excludes people with limited literacy. | The app records a voice note; the server transcribes it and suggests a complaint category. |
 | G-05 | No managed case life cycle | Alerts are raised but not carried through investigation and closure. | Cases move through open, in progress, under review and closed, with assignment, notes, evidence and a timeline. |
 | G-06 | No offline operation | Detection and alerting stop when the network fails. | An edge agent queues detections locally and uploads them in de-duplicated batches when the link returns. |
-| G-07 | Data sovereignty and privacy risk | Commercial cloud services store vehicle data abroad. | The platform is self-hosted; personal data is encrypted, retention is configurable and every action is audited. |
+| G-07 | Data sovereignty and privacy risk | Cloud plans of commercial services store vehicle data abroad. | The platform is self-hosted; personal data is encrypted, retention is configurable and every action is audited. |
 | G-08 | No analytics for decisions | Existing local systems give no trends or hotspots. | The dashboard shows detection trends, alert summaries, hotspots and travel paths. |
+| G-09 | Gates work separately | None of the reviewed systems describes joining several gates of a society into one record of visits. | Entries and exits at any gate form one visit; residents make visitor passes, and an unusual visit raises an alert. |
 
-These eight gaps define the scope of the platform and connect the problem described in this chapter to the requirements in Chapter 2.
+These nine gaps define the scope of the platform and connect the problem described in this chapter to the requirements in Chapter 2.
 
 ## Proposed Solution
 IVVSP is organised in three tiers. The AI tier turns video into structured detections, the service tier stores and reasons about them, and the presentation tier gives staff and citizens their own interfaces. An edge component extends the AI tier to sites with unreliable networks. The subsections below describe each part as it was built.
 
 ### AI and Machine Learning Tier
-The vision service processes each camera stream frame by frame. YOLO11 (medium) detects cars, motorcycles, buses and trucks, and ByteTrack assigns each vehicle a track so it is counted once. For every track, a plate detector fine-tuned on Pakistani plates finds the plate, and two readers read it: EasyOCR and a compact recogniser trained by the team on Pakistani plates, which handles one-line and two-line layouts. Readings from several frames are combined by voting, and the result must match a Pakistani plate pattern before it is accepted. The same track also gives the vehicle's type (by class votes) and colour (by a vote over the body region), and a 512-value appearance signature is taken from the detector for re-identification.
+The vision service processes each camera stream frame by frame. YOLO11 (medium) detects cars, motorcycles, buses and trucks, and ByteTrack assigns each vehicle a track so it is counted once. For every track, a plate detector fine-tuned on Pakistani plates finds the plate, and up to three readers vote on its text: a compact recogniser trained by the team on Pakistani plates, a recogniser trained on plates of many countries, and EasyOCR when the first two differ. Readings from several frames are combined, and the result must match a Pakistani plate pattern before it is accepted. The best picture of the vehicle goes to an image model (OpenCLIP), whose output is read by small heads trained by the team: colour, body type, make and model, and a 512-value signature for finding the same vehicle at another camera. The behaviour model watches the same tracks on lanes that staff draw on the picture, and reports wrong-way driving and stopping where it is not allowed.
 
 ### Back-End Services Tier
-The back end is a FastAPI application backed by PostgreSQL 17. It offers 89 documented REST paths and a WebSocket channel that pushes new detections, alerts and notifications to the dashboard as they happen. Every incoming detection is checked against the rules: active watchlist entries, cloned-plate journeys and citizens' registered vehicles, whose owners are notified of each sighting. Anomalies from the behaviour model (wrong-way driving, sudden stops, hard braking) arrive through their own endpoint and also raise alerts. Role-based access control limits each staff member to their zone, and every significant action is written to a hash-chained audit log.
+The back end is a FastAPI application backed by PostgreSQL 17. It offers 123 documented REST paths and a WebSocket channel that pushes new detections, alerts and gate passages to the dashboard as they happen. Every incoming detection is checked against the rules: active watchlist entries, cloned-plate journeys, vehicles that do not match their plate's record, the zone's speed limit, and citizens' registered vehicles, whose owners are notified of each sighting. At gates it also updates the visit of the vehicle. Repeated sightings join the open alert instead of filling the queue, and an alert that nobody acknowledges within 30 minutes is escalated. Permissions limit each staff member to their society, zones or gates, and every significant action is written to a hash-chained audit log. Notifications also go to phones, and signed webhooks pass events to other systems such as a barrier controller.
 
 ### Web Administrative Dashboard
-The React dashboard is the operations centre. It provides a live camera wall and detection stream, an alert queue with acknowledgement and escalation, citizen report review, watchlist management, vehicle tracking on a map, case management, zone and camera configuration, user management, audit logs, privacy settings and a built-in help guide. Each role sees only the modules that the privacy matrix allows.
+The React dashboard is the operations centre. It provides a live camera wall and detection stream, an alert queue with acknowledgement and automatic escalation, a patrol page for phones, a gate log with the vehicles inside, visitor passes and residents, citizen report review, watchlist management, vehicle tracking by plate or by description, case management, society, gate, zone and camera configuration, user management, roles and permissions, webhooks, audit logs, privacy settings and a help guide that opens from every page. Each role sees only the modules that its permissions allow.
 
-### Citizen Mobile Application
-The citizen app is built with Expo (React Native), so the same code runs on Android, iOS and the web. Citizens register with consent and confirm their email, and every sign-in is confirmed with an emailed code. They can check a plate, report a suspicious vehicle with photos, report a lost or stolen plate with proof of ownership, file a traffic complaint by text or voice, register their own vehicle for monitoring, read area advisories and follow the status of everything they have submitted.
+### Citizen App and Website
+The citizen app is built with Expo (React Native), so the same code runs on Android and iOS and as a website, in English and Urdu. Citizens register with consent and confirm their email, and every sign-in is confirmed with an emailed code. They can check a plate, report a suspicious vehicle with photos, report a lost or stolen plate with proof of ownership, file a traffic complaint by text or voice, register their own vehicle for monitoring, make visitor passes as a resident, read area advisories and follow each report on a timeline.
+
+### Public Website
+A separate public site presents the platform in English and Urdu, takes requests for a demonstration and for deletion of data, and links to the citizen website and the staff dashboard. It is plain HTML, so it loads quickly and has very little that can be attacked.
 
 ### Edge and Offline Operation
 At sites with unreliable connectivity, the vision worker runs with an edge agent that writes each detection to a local SQLite queue before trying to send it. When the central API cannot be reached, the queue keeps growing; when the link returns, the agent uploads it in batches of up to 200, and the server ignores any event it has already received. No detection is lost and none is counted twice.
 
+### Installation
+The whole platform installs on one server with Docker: the database, the API, the three websites with HTTPS certificates and, if wanted, the camera programs. A set-up script writes the settings and a check script confirms that everything answers.
+
 ## Chapter Summary
-This chapter described the problem that IVVSP addresses: plate-only surveillance that fails when plates or networks fail, and that leaves citizens and investigators disconnected from the data. It summarised the delivered platform, stated its purpose and eight objectives, reviewed five existing systems, compared them on ten capabilities and identified eight gaps. The proposed solution, a vision service, a FastAPI and PostgreSQL back end, a React dashboard, an Expo citizen app and an edge agent, addresses each gap. Chapter 2 turns this solution into precise requirements.
+This chapter described the problem that IVVSP addresses: plate-only surveillance that fails when plates or networks fail, and that leaves citizens and investigators disconnected from the data. It summarised the delivered platform, stated its purpose and objectives, reviewed five existing systems, compared them on twelve capabilities and identified nine gaps. The proposed solution, a vision service, a FastAPI and PostgreSQL back end, a React dashboard, a citizen app and website, a public site and an edge agent, addresses each gap. Chapter 2 turns this solution into precise requirements.

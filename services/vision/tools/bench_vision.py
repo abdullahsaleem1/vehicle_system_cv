@@ -1,11 +1,11 @@
 """Vision timing benchmark (NFR-01): per-stage latency on real 1080p footage.
 
-Measures, on the GPU of this machine:
+Measures, on the GPU of this machine (or its processor, if it has none):
   * vehicle detection + ByteTrack per frame (YOLO11m, imgsz 640)
   * plate detection per call (fine-tuned plate YOLO on a vehicle crop)
   * plate detection on the whole 1080p frame (the NFR-01 definition)
   * OCR per plate (EasyOCR, two passes)
-  * Re-ID embedding per vehicle
+  * colour, make, body type and signature per vehicle
   * the full worker pipeline per frame (everything above, as it really runs)
 Writes docs/report/results/vision_timing.json.
 
@@ -51,10 +51,13 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--video", default=str(REPO / "demo" / "videos" / "lahore_chowk_a.mp4"))
     ap.add_argument("--frames", type=int, default=600)
+    ap.add_argument("--start", type=float, default=0, help="seconds into the video")
+    ap.add_argument("--out", default=str(REPO / "docs" / "report" / "results" / "vision_timing.json"))
     args = ap.parse_args()
 
     frames = []
     cap = cv2.VideoCapture(args.video)
+    cap.set(cv2.CAP_PROP_POS_MSEC, args.start * 1000)
     while len(frames) < args.frames:
         ok, f = cap.read()
         if not ok:
@@ -116,7 +119,7 @@ def main() -> None:
         "video": Path(args.video).name, "resolution": f"{w}x{h}", "frames": len(frames),
         "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu",
         "gpu_peak_memory_mb": round(torch.cuda.max_memory_allocated() / 1e6) if torch.cuda.is_available() else None,
-        "machine": platform.processor(),
+        "machine": f"{platform.processor()}, {torch.get_num_threads()} threads",
         "full_pipeline_per_frame": stats(full),
         "full_pipeline_fps": round(1000 / statistics.fmean(full), 1),
         "vehicle_detection_tracking_per_frame": stats(det),
@@ -126,7 +129,7 @@ def main() -> None:
         "vehicle_details_per_vehicle": stats(emb),
         "pipeline_stats": pipe.stats,
     }
-    dst = REPO / "docs" / "report" / "results" / "vision_timing.json"
+    dst = Path(args.out)
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_text(json.dumps(out, indent=2), encoding="utf-8")
     print(json.dumps(out, indent=2))

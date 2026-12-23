@@ -18,11 +18,11 @@ const lower = (s) => (s == null ? s : String(s).trim().toLowerCase().replace(/[\
 const invert = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [v, k]));
 
 // ---------------------------------------------------------------- plates
-// API stores LEA1856; the dashboard shows LEA-1856.
+// API stores LEA1856; the dashboard shows LEA-1856. Five or six digits are a year and a number: LEA-21-1234.
 export const fmtPlate = (p) => {
   if (!p) return '';
-  const m = /^([A-Z]+)(\d+)$/.exec(p);
-  return m ? `${m[1]}-${m[2]}` : p;
+  const m = /^([A-Z]+)(?:(\d\d)(?=\d{3,4}$))?(\d+)$/.exec(p);
+  return m ? m.slice(1).filter(Boolean).join('-') : p;
 };
 export const apiPlate = (p) => String(p || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 

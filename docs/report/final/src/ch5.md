@@ -1,7 +1,7 @@
 # Testing
 > This chapter shows how the quality of IVVSP was checked and what the checks found. It describes the quality assurance approach, specifies the test cases, applies black-box techniques (equivalence partitioning, boundary values, a decision table, state transitions and use cases) and white-box techniques (cyclomatic complexity, statement, decision and path coverage), and reports the performance, stress, system and regression results.
 
-Testing was planned alongside development rather than after it. Every requirement in Chapter 2 has automated tests, every bug that was fixed received a test that reproduces it, and the measurements in this chapter were taken on the same laptop used for the demonstration, with the scripts kept in the project repository so that they can be repeated.
+Testing was planned alongside development rather than after it. Every requirement in Chapter 2 has automated tests, bugs that were fixed received a test that reproduces them where one could be written, and every measurement was made with a script kept in the project repository, so that it can be repeated. The project was measured twice: during development on the team's laptop, and again in its final version on a server without a graphics card. Each table says which machine it comes from.
 
 ## Introduction to Software Quality Assurance
 Software quality assurance (SQA) is the set of activities that gives confidence that software meets its requirements and is fit for use (Pressman & Maxim, 2020). It covers the process (how the software is built and reviewed) as well as the product (what is tested and measured). This section explains the approach taken in IVVSP, the levels of testing used and the environment in which the tests ran.
@@ -10,7 +10,7 @@ Software quality assurance (SQA) is the set of activities that gives confidence 
 Four practices were followed throughout the project:
 
 - **Requirements traceability.** Every test case refers to a functional requirement (FR-nn) or a system requirement (SR-nn), so coverage of the specification can be checked.
-- **Automated tests first.** Business rules, security controls and data validation are tested automatically with pytest; the suites run in under a minute and were run before every commit.
+- **Automated tests first.** Business rules, security controls and data validation are tested automatically with pytest; the suites run in under a minute and were run before every change was merged. GitHub also runs the API tests, builds the three websites and starts the whole server once for every pull request.
 - **Measured quality.** Performance, accuracy and scalability were measured with repeatable scripts whose raw results are stored as JSON files in docs/report/results.
 - **Review and regression.** Each defect found was fixed together with a new test, so it cannot silently return.
 
@@ -19,24 +19,24 @@ Testing was carried out at the four levels usually distinguished in software eng
 
 Table: Levels of testing used {w=18,47,35}
 | Level | What was tested | How |
-| Unit | Plate normalisation, colour classification, the plate recogniser, edge queue, TOTP, rate limiter, behaviour rules | pytest unit tests (vision and behaviour suites) |
+| Unit | Plate normalisation and voting, vehicle details, the plate recognisers, edge queue, TOTP, rate limiter, behaviour rules | pytest unit tests (vision and behaviour suites) |
 | Integration | Each API endpoint with a real PostgreSQL database, including access control and the rule engine | pytest with the FastAPI test client against a test database |
-| System | Complete user journeys in the dashboard and the citizen app, connected to the real API | Manual and scripted runs in Chrome; end-to-end video processing |
+| System | Complete user journeys in the dashboard and the citizen app, connected to the real API | Manual and scripted runs in Chrome; end-to-end video processing; a fresh installation with Docker |
 | Acceptance | The system requirements SR-01 to SR-31 | Measurements and demonstrations, Section 5.9 |
 
 ### Test Environment
-All tests and measurements used the environment in Table {tab+1}.
+Table {tab+1} describes the two machines and the test data.
 
 Table: Test environment {w=30,70}
 | Item | Specification |
-| Machine | Laptop, Intel Xeon W-10885M (8 cores, 2.4 GHz), 32 GB RAM, Windows 11 |
-| GPU | NVIDIA Quadro T2000 with Max-Q design, 4 GB |
-| Software | Python 3.12, PostgreSQL 17, Node.js for the clients, Chrome for the web interfaces |
-| Test tools | pytest, coverage.py, the project's load generator (scripts/bench_api.py), database benchmark (bench_db.py) and backup benchmark (bench_backup.py) |
-| Test data | Seeded zones, cameras, users and registry vehicles; recorded Lahore traffic video; 46 photographs of Pakistani plates; 30 voice clips; a generated table of 10 million detections |
+| Laptop | Intel Xeon W-10885M (8 cores, 2.4 GHz), 32 GB RAM, NVIDIA Quadro T2000 (4 GB), Windows 11; used during development |
+| Server | Cloud machine with 4 processor cores (Intel Xeon, 2.3 GHz), 16 GB RAM, no graphics card, Linux; used for the final version |
+| Software | Python 3.12 (laptop) and 3.13 (server), PostgreSQL, Node.js for the clients, Chrome for the web interfaces |
+| Test tools | pytest, coverage.py, the project's load generator (scripts/bench_api.py), database benchmark (bench_db.py), backup benchmark (bench_backup.py) and the evaluation tools in services/vision/tools |
+| Test data | An invented town with four gates, its staff, residents and 5,000 registry vehicles; recorded Lahore traffic video; the Vehicle-Rear set, video of two fixed roadside cameras in Brazil with labelled plates, makes and colours (de Oliveira et al., 2021); pictures of vehicles in Karachi (Ali, 2022); 46 photographs of Pakistani plates; 30 voice clips; generated tables of 10 million detections, 1 million reports and 500,000 cases |
 
 ## Test Case Specifications
-Table {tab+1} specifies twenty representative test cases, one or more for each group of requirements. Each is implemented as an automated test (named in the last column) and was run against the final code; all passed.
+Table {tab+1} specifies thirty representative test cases, one or more for each group of requirements. Each is implemented as an automated test (named in the last column) and was run against the final code; all passed.
 
 Table: Test case specifications {w=9,9,20,20,19,23}
 | TC | FR | Test case | Input / steps | Expected result | Status (test) |
@@ -54,12 +54,22 @@ Table: Test case specifications {w=9,9,20,20,19,23}
 | TC-12 | FR-09 | Watchlist hit raises a high alert | Ingest a plate on the active watchlist | High-severity alert created and pushed | Pass (test_watchlist_hit_raises_high_alert) |
 | TC-13 | FR-10 | Plate status shows public fields only | Citizen checks a registered plate | Status, make, colour; no owner data | Pass (test_vehicle_status_public_fields_only) |
 | TC-14 | FR-12 | Suspicious report is cross-referenced | Report a plate that cameras saw recently | Report shows recent sightings to reviewers | Pass (test_suspicious_report_cross_references) |
-| TC-15 | FR-13 | Stolen plate goes on the watchlist | Citizen reports a stolen plate with proof | Active watchlist entry linked to the report | Pass (test_stolen_plate_report_auto_watchlists) |
+| TC-15 | FR-13 | Stolen plate waits for staff | Citizen reports a stolen plate with proof; staff confirm it | Entry is unconfirmed first, active after the confirmation | Pass (test_stolen_plate_report_waits_for_staff) |
 | TC-16 | FR-14 | Owner notified of a sighting | Verified vehicle is detected by a camera | Owner receives a notification | Pass (test_register_own_vehicle_and_sighting_notification) |
 | TC-17 | FR-15 | Voice complaint is stored and categorised | Upload an audio complaint | Transcript and suggested category saved | Pass (test_voice_complaint_stored) |
 | TC-18 | FR-16 | Low-confidence plates do not alert | Ingest a watchlisted plate with confidence below the zone threshold | Detection stored, no alert | Pass (test_low_confidence_plate_does_not_trigger) |
 | TC-19 | FR-18 | Re-ID similarity search | Ingest three detections with known signatures | Most similar sighting ranked first | Pass (test_reid_similarity_search) |
 | TC-20 | FR-19 | Edge sync is idempotent | Send the same batch twice | Second batch reports all duplicates; no new rows | Pass (test_edge_sync_is_idempotent) |
+| TC-21 | FR-20 | In by one gate, out by another | A plate enters at Gate 1 and leaves at Gate 3 | One visit with both times | Pass (test_in_by_one_gate_out_by_another_is_one_visit) |
+| TC-22 | FR-20 | Late readings from an offline gate | The entry is delivered after the exit | The two are joined into one visit | Pass (test_late_readings_from_an_offline_gate_complete_the_visit) |
+| TC-23 | FR-21 | Visitor pass | Visitor with a pass arrives and stays too long | Resident notified on arrival; overstay alert | Pass (test_resident_pass_notifies_host_and_overstay_alerts) |
+| TC-24 | FR-22 | Permissions can be edited | Super admin takes a permission away from a role | The next request of that role is refused | Pass (test_permissions_can_be_edited_and_are_enforced) |
+| TC-25 | FR-23 | Webhook is signed and scoped | An alert is raised in one society | Signed message only to the webhooks that cover it | Pass (test_webhook_is_signed_and_scoped) |
+| TC-26 | FR-04 | Automatic escalation | One alert older than 30 minutes, one newer | Only the older one is escalated; senior staff told | Pass (test_only_late_unacknowledged_alerts_escalate) |
+| TC-27 | FR-04 | Plate on the wrong vehicle | The camera sees another make than the record | Mismatch alert that names the difference | Pass (test_mismatch_alert) |
+| TC-28 | FR-02 | Correct a misread plate | Operator corrects the plate of a false alert | Alert closed, gate log moved, rules run again | Pass (test_correction_moves_alerts_and_gate_log) |
+| TC-29 | FR-17 | Search by description | "red Mehran" with a time and a place | Matching vehicles first, near matches marked | Pass (test_search in test_describe.py) |
+| TC-30 | FR-07 | Closed case is archived | The clean-up runs after the retention period | Archive file with case and files; no more changes | Pass (test_case_moves_to_the_archive) |
 
 ## Black Box Testing
 Black-box testing checks behaviour against the specification without looking at the code (Myers et al., 2011). Five techniques were applied. The cases in Sections 5.3.1 to 5.3.4 are implemented in the test file tests/test_design_techniques.py, one automated test per table row, and all 50 of them pass.
@@ -121,7 +131,7 @@ Table: State transition test results for a case {w=20,20,20,20,20}
 The alert life cycle was tested in the same way by test_alert_lifecycle_and_zone_scope, which takes alerts through acknowledgement, escalation and resolution and checks that an admin of another zone cannot change them.
 
 ### Use Case Testing
-Use case testing runs each use case's main flow and then its alternative and exception flows. Table {tab+1} shows this for four of the most important use cases; the other use cases were covered in the same way by the automated suites and by the system tests in Section 5.7.
+Use case testing runs each use case's main flow and then its alternative and exception flows. Table {tab+1} shows this for five of the most important use cases; the other use cases were covered in the same way by the automated suites and by the system tests in Section 5.7.
 
 Table: Use case test results {w=12,22,48,18}
 | Use case | Flow | Scenario and observed behaviour | Result |
@@ -132,8 +142,10 @@ Table: Use case test results {w=12,22,48,18}
 | UC-05 | Exception | Officer tries to close a case: refused; closing without notes: refused | Pass |
 | UC-12 | Main | Citizen reports a suspicious vehicle with photos and location; reference number shown | Pass |
 | UC-12 | Exception | Report without location refused; a sixth photo is refused | Pass |
-| UC-13 | Main | Citizen reports a stolen plate with proof; plate appears on the watchlist at once | Pass |
-| UC-13 | Alternative | Admin rejects the report after review; the automatic watchlist entry is removed | Pass |
+| UC-13 | Main | Citizen reports a stolen plate with proof; the plate waits as unconfirmed; staff confirm it and it becomes active | Pass |
+| UC-13 | Alternative | Admin rejects the report after review; the watchlist entry is removed | Pass |
+| UC-20 | Main | A car enters at one gate and leaves at another; the gate log shows one finished visit | Pass |
+| UC-20 | Alternative | The plate was not read; the guard adds the passage by hand | Pass |
 
 ## White Box Testing
 White-box testing uses knowledge of the code to choose tests that exercise its internal structure. Three measures were used: cyclomatic complexity to decide how many independent paths need testing, coverage measured by coverage.py while the automated suites ran, and basis path testing of a security-critical function.
@@ -147,16 +159,17 @@ For a single function it also equals the number of decisions plus one. Table {ta
 
 Table: Cyclomatic complexity of the most complex API functions {w=34,26,16,24}
 | Function | Module | V(G) | Main reason |
-| create_report | routers/citizen.py | 17 | Report type rules, files, location, auto-watchlist |
-| create_complaint | routers/citizen.py | 17 | Text or voice, files, transcription, category |
-| add_vehicle | routers/citizen.py | 14 | Duplicates, ownership check, document |
-| change_status | routers/cases.py | 14 | Transition, role, notes, closing side effects |
-| run_detection_rules | logic.py | 13 | Watchlist, clone check, owner notification |
-| similar_detections | routers/detections.py | 13 | Re-ID filters and ranking |
-| login | routers/auth.py | 13 | Lockout, verification, second factor |
-| vehicle_status | routers/citizen.py | 12 | Registry, watchlist and report states |
+| staff_may_open | logic.py | 29 | Which stored files a person may open: detections, alerts, gates, cases, reports |
+| _place | routers/users.py | 19 | Society, zones and gates of a staff account |
+| act_on_alert | routers/alerts.py | 18 | Six actions, each with its own rules |
+| vehicle_differences | logic.py | 17 | Type, make and colour against the record |
+| update_user | routers/users.py | 17 | Which fields may change, and by whom |
+| search | describe.py | 17 | Search by description with near matches |
+| run_detection_rules | logic.py | 16 | Watchlist, clone, speed, mismatch, owner notification |
+| create_report | routers/citizen.py | 16 | Report type rules, files, location |
+| change_status | routers/cases.py | 16 | Transition, role, notes, closing side effects |
 
-All functions have V(G) of 17 or less, within the range usually considered testable, and each of the functions above has dedicated tests covering its decision outcomes.
+A common guideline asks for a review of functions above about ten. The highest value belongs to the function that decides whether a member of staff may open a stored picture or document. It is a long list of separate permissions rather than nested logic, and because a mistake there would leak personal data, it is tested from both sides: people who may open a file and people who may not. Each of the other functions also has tests of its own.
 
 ### Statement Coverage
 Statement coverage is the share of executable statements run at least once by the tests. It was measured with coverage.py while the complete API suite ran against PostgreSQL. Table {tab+1} gives the figures by module.
@@ -164,7 +177,7 @@ Statement coverage is the share of executable statements run at least once by th
 Table: Statement and branch coverage of the API {w=34,16,16,17,17}
 <<COVTABLE>>
 
-Overall, the API suite executes <<STMT>>% of statements, well above the 70% required by SR-25. The least covered modules are the mailer (which talks to a real SMTP server, replaced by a stub in tests) and the review and notification routers, whose remaining paths are mostly error messages. The vision unit tests cover the logic that can be tested without a GPU: plate normalisation, colour classification, the plate recogniser (79%), attribute estimation (88%) and the edge queue. The frame loop of the worker and pipeline (9% and 23%) is exercised instead by the end-to-end video runs in Section 5.5, which processed 600 to 1,772 frames per video.
+Overall, the API suite executes <<STMT>>% of statements, well above the 70% required by SR-25. The least covered modules are the mailer (which talks to a real SMTP server, replaced by a stub in tests) and the review and alerts routers, whose remaining paths are mostly error messages. The vision unit tests cover 62% of the statements of the vision service: the vehicle reader (98%), the behaviour rules (100%), the pipeline (77%) and the plate recogniser (81%). The programs that connect to cameras and to the network are exercised instead by the video runs in Section 5.5.
 
 ### Decision Coverage
 Decision (branch) coverage is the share of decision outcomes, true and false, taken at least once. coverage.py measured <<BRANCH>>% of the <<NBRANCH>> branches in the API code (Table {tab+0}), with full branch coverage of the two-factor module (mfa.py) and the configuration. Most untaken branches are defensive checks for situations that cannot be produced through the public API, such as a database error during a health check.
@@ -189,78 +202,117 @@ The paths are covered by test_bva_totp_code_length_and_clock_drift, test_totp_ma
 Performance testing measured how fast the system responds under normal conditions and how accurate its AI components are. Each measurement can be repeated with the scripts named in Section 5.1.3.
 
 ### Vision Pipeline Speed
-The full pipeline was timed on 600 frames of a 1080p recording of Lahore traffic (lahore_chowk_a.mp4). Table {tab+1} breaks the time down by stage.
+The final pipeline was timed on 300 frames of 1080p video from a fixed camera (Vehicle-Rear, camera 1) on the server, which has four processor cores and no graphics card. Table {tab+1} breaks the time down by stage.
 
-Table: Vision pipeline timing on a 1080p video (Quadro T2000, 4 GB) {w=52,16,16,16}
+Table: Vision pipeline timing of the final version on 1080p video, four processor cores, no graphics card {w=52,16,16,16}
 | Stage | Mean (ms) | Median (ms) | 95th pct (ms) |
-| Full pipeline per frame | 44.7 | 35.6 | 72.0 |
-| Vehicle detection and tracking (YOLO11m + ByteTrack) | 31.4 | 31.4 | 32.3 |
-| Plate detection on the full frame (1280 pixels) | 21.5 | 21.5 | 22.7 |
-| Plate detection per vehicle crop | 12.6 | – | – |
-| Plate reading per plate (ensemble) | 38.4 | – | – |
-| Re-ID appearance signature per vehicle | 13.7 | – | – |
+| Full pipeline per frame | 161.3 | 122.9 | 365.1 |
+| Vehicle detection and tracking (YOLO11m + ByteTrack) | 115.0 | 114.5 | 121.8 |
+| Plate detection on the full frame (1280 pixels) | 62.8 | 62.6 | 66.4 |
+| Plate detection per vehicle crop | 32.2 | 29.4 | 56.7 |
+| EasyOCR per plate, asked only when the other readers differ | 139.6 | 140.0 | 180.0 |
+| Colour, make, body and signature per vehicle | 105.2 | 104.8 | 109.1 |
 
-The pipeline runs at 22.4 frames per second and uses at most 247 MB of GPU memory, so it meets SR-07 (at most 200 ms per frame) with a wide margin. Plate detection and reading run only on tracks that still need a confident plate, which is why the per-frame mean is far below the sum of the stages.
+The mean of 161 ms per frame, or 6.2 frames per second, meets the target of SR-07 (at most 200 ms per frame) even without a graphics card. Single frames in which several vehicles need reading take longer, up to 365 ms at the 95th percentile. At a gate, where vehicles slow down, six frames per second are enough; the accuracy in Section 5.5.3 was measured at five.
 
-### Plate Reading Accuracy
-Plate reading was the weakest part of the first prototype, so it was measured carefully. Forty-six photographs of Pakistani plates were read by three configurations: the original EasyOCR reader, the team's trained recogniser alone and the final ensemble. Table {tab+1} and Figure {fig+1} show the results.
+An earlier version was timed during development on the laptop with its 4 GB graphics card: 44.7 ms per frame, or 22.4 frames per second, with 247 MB of graphics memory. That version had two plate readers and a simpler colour method. The final version has not been timed again on that card.
 
-Table: Plate reading accuracy on 46 photographs {w=28,18,18,18,18}
-| Reader | Exact plates | Characters correct | Unreadable | ms per image |
-| EasyOCR only (before) | 21 (45.7%) | 68.1% | 12 | 135 |
-| Trained recogniser only | 28 (60.9%) | 71.6% | – | 38.1 |
-| Ensemble (final) | 44 (95.7%) | 99.1% | 0 | 151.9 |
+### Plate Reading Accuracy on Photographs
+Plate reading was the weakest part of the first prototype, so it was measured carefully. Forty-six photographs of Pakistani plates were read by four configurations. Table {tab+1} and Figure {fig+1} show the results.
 
-![Plate reading accuracy before and after the improvement](../../diagrams/results/plates_before_after.png){w=140}
+Table: Plate reading accuracy on 46 photographs {w=36,18,20,14}
+| Reader | Exact plates | Characters correct | Unreadable |
+| EasyOCR only (first version) | 21 (45.7%) | 68.1% | 12 |
+| Trained recogniser only | 28 (60.9%) | 71.6% | – |
+| Two readers that check each other (second version) | 44 (95.7%) | 99.1% | 0 |
+| Three readers with a vote (final version) | 43 (93.5%) | 96.9% | 1 |
 
-The two remaining errors were near misses: LWK5850 was read as LHK5856 on a blurred photo, and LEA8999 as LEA8929. On video, the slideshow test of 20 known plates found 15 (up from 4 before the improvement), and on the two real Lahore junction recordings the system reported 217 and 168 vehicles with 8 and 12 readable plates; most vehicles in those recordings are too far from the camera for their plates to be legible, which is exactly the situation that type, colour and Re-ID are designed to cover.
+![Plate reading accuracy on photographs](../../diagrams/results/plates_before_after.png){w=140}
+
+The third reader costs one photograph here. It was kept because these photographs are clear and close, while a gate camera sees small, tilted and moving plates, and there it makes a very large difference, as the next section shows. Two limits of this test should be stated: the labels were typed from the pictures and are being checked a second time by hand, and two of the 46 plates also occur in other pictures of the training data.
+
+### Plate Reading Accuracy in Live Video
+No labelled video of a Pakistani gate exists, so the live test uses the Vehicle-Rear set: two fixed cameras close to the road, with the plate of every vehicle labelled. The plates are Brazilian, with three letters and four digits like most Pakistani ones. The complete pipeline ran on 150 seconds of each camera at five frames per second. This part of the video was not used while the pipeline was being tuned. Table {tab+1} and Figure {fig+1} show how many vehicles got exactly the right plate.
+
+Table: Plates of passing vehicles read exactly by the live pipeline {w=46,18,18,18}
+| Version | Camera 1 | Camera 2 | Both |
+| Second version (two readers) | 10 of 41 | 7 of 24 | 17 of 65 (26.2%) |
+| Third reader, better tracking and timing of the reads | 37 of 41 | 19 of 24 | 56 of 65 (86.2%) |
+| Final version | 37 of 41 | 22 of 24 | 59 of 65 (90.8%) |
+
+![Plates read in live video](../../diagrams/results/plates_live.png){w=140}
+
+A vehicle counts as right only if exactly its plate was sent within five seconds of its passing. The pipeline also sent 24 plates that match no labelled vehicle: some are vehicles that the data set does not label and some are misreadings, and the labels do not allow the two to be separated. Cars reached 58 of 61. Motorcycles remain weak: one of four, and in single frames about one in four, because their plates are small and have two lines. On the two Lahore junction recordings most vehicles are too far from the camera for their plates to be legible, which is the situation that vehicle details and matching are designed to cover. A camera must therefore be placed to see plates closely.
+
+### Vehicle Details and Matching
+Table {tab+1} shows the results for colour, body type, make and model, and for finding the same vehicle at the other camera by its look alone. The Karachi pictures used for testing were not used for training, but they come from the same collection.
+
+Table: Accuracy of vehicle details and matching {w=34,22,44}
+| Detail | Test set | Result |
+| Colour | 602 vehicles, Vehicle-Rear | 512 right (85.0%); when sure, 349 of 374 (93.3%) |
+| Make and model, 33 known models | 751 pictures, Karachi | 723 right (96.3%); when sure, 597 of 601 (99.3%) |
+| Vehicles of other models | 578 vehicles, Vehicle-Rear | 42 (7.3%) were given the name of a known model; the others stayed unknown |
+| Body type | 751 pictures, Karachi; 413 vehicles, Vehicle-Rear | 729 right (97.1%); 310 right (75.1%) |
+| Same vehicle at the other camera | 108 searches among 133 vehicles | Right vehicle first in 105 (97.2%), in the first five in all 108 |
+
+The colour labels come from registration papers and some are visibly wrong, so the true figure is probably a little higher. Body type is weaker on the second set, which shows vehicles from behind. The threshold for similar vehicles (0.5) keeps 90.7% of the pairs that show the same vehicle and 0.5% of the pairs that show different ones.
+
+### Behaviour Rules
+The rules were tested on 150 seconds of ordinary traffic from each of the two cameras. With the lane drawn in the true direction, wrong-way driving and stopping raised no false alarm among 109 vehicles. Nobody drives the wrong way in this video, so the lane was then drawn in the opposite direction, which makes every vehicle a wrong-way driver: 76 of 109 (69.7%) were caught. Hard braking raised three false alarms and is therefore switched off, as is the rule for collisions, for which no test video was found.
 
 ### Voice Complaint Transcription
-Thirty recorded English complaints were transcribed by faster-whisper (small model, CPU, 8-bit). The word accuracy was 92.7% (word error rate 7.3%), the category suggested from the transcript matched the intended category in 26 of 30 clips (86.7%), and each clip took 4.45 seconds on average. This meets SR-20 (at least 85% word accuracy). The clips were synthesised English speech; testing with recorded Urdu speech is listed as future work.
+On the laptop, thirty English complaints were transcribed by faster-whisper (small model, CPU, 8-bit). The word accuracy was 92.7% (word error rate 7.3%), the category suggested from the transcript matched the intended category in 26 of 30 clips (86.7%), and each clip took 4.45 seconds on average. This meets SR-20 (at least 85% word accuracy). The clips were synthesised English speech; a set of thirty Urdu sentences and the tool to score them are ready in the repository, but recordings by speakers are still needed, so the accuracy for Urdu is not known.
 
 ### Response Times of the Interfaces
-The dashboard's sign-in page, served by the development server with an empty browser cache, showed its first content after a median of 968 ms over five loads (SR-08: at most 3 s). A citizen's plate check through the API took a median of 8.3 ms and at most 17.7 ms over 90 requests (SR-10: at most 5 s).
+On the laptop, the dashboard's sign-in page, served by the development server with an empty browser cache, showed its first content after a median of 968 ms over five loads (SR-08: at most 3 s). A citizen's plate check through the API took a median of 8.3 ms and at most 17.7 ms over 90 requests (SR-10: at most 5 s).
 
 ### API Under Normal Load
-The load generator simulated users who call a realistic mix of dashboard and app endpoints and pause for two seconds between calls. The API and PostgreSQL ran on the same laptop as the generator, which makes the figures conservative. Table {tab+1} and Figure {fig+1} show the results.
+The load generator simulated users who call a realistic mix of dashboard and app endpoints and pause for two seconds between calls. The API, PostgreSQL and the generator ran on the same machine, which makes the figures conservative. Table {tab+1} and Figure {fig+1} show the results.
 
-Table: API under normal load (2 s think time) {w=20,16,16,12,12,12,12}
-| API processes | Users | Requests per s | Median (ms) | 95th pct (ms) | 99th pct (ms) | Errors |
-| 4 | 100 | 41.9 | 14.5 | 28.7 | 40.9 | 0% |
-| 4 | 500 | 205.1 | 29.5 | 69.4 | 97.6 | 0% |
-| 1 | 100 | 42.1 | 16.9 | 45.8 | 72.5 | 0% |
-| 1 | 500 | 143.6 | 911.1 | 1181.1 | 2114.8 | 0% |
+Table: API under normal load (2 s think time) {w=24,12,16,12,12,12,12}
+| Machine, API processes | Users | Requests per s | Median (ms) | 95th pct (ms) | 99th pct (ms) | Errors |
+| Server, 4 (final version) | 100 | 44.1 | 8.8 | 17.9 | 26.2 | 0% |
+| Server, 4 (final version) | 500 | 216.2 | 15.0 | 40.8 | 58.8 | 0% |
+| Laptop, 4 | 100 | 41.9 | 14.5 | 28.7 | 40.9 | 0% |
+| Laptop, 4 | 500 | 205.1 | 29.5 | 69.4 | 97.6 | 0% |
+| Laptop, 1 | 100 | 42.1 | 16.9 | 45.8 | 72.5 | 0% |
+| Laptop, 1 | 500 | 143.6 | 911.1 | 1181.1 | 2114.8 | 0% |
 
 ![API response time under load with one and four worker processes](../../diagrams/results/api_load.png){w=140}
 
-With four worker processes, 500 concurrent users were served at 205 requests per second with a 95th-percentile response of 69 ms and no errors, meeting SR-09. A single process could not keep up at 500 users, which confirms that the design scales out by adding processes (SR-22).
+The final version served 500 concurrent users at 216 requests per second with a 95th-percentile response of 41 ms and no errors, meeting SR-09. A single process could not keep up at 500 users, which confirms that the design scales out by adding processes (SR-22).
 
 ### Database at Scale
-To check SR-23, the detections table was filled with 9,994,006 generated detections (3,874 MB including indexes), and the main queries were timed before and after the indexing work. Table {tab+1} and Figure {fig+1} show the medians of five runs.
+SR-23 asks for answers within 500 ms on ten million detections. The main queries were first timed on the laptop before and after the indexing work. The final version was then timed on the server with 10,000,000 detections, 1,000,000 citizen reports and 500,000 cases (3,915 MB for the detections and their indexes). Table {tab+1} and Figure {fig+1} show the medians of five runs.
 
-Table: Query times on 10 million detections, before and after indexing {w=52,16,16,16}
-| Query | Before (ms) | After (ms) | Within 500 ms |
-| Exact plate search | 48,394 | 50.6 | Yes |
-| Partial plate search (5 characters) | 1,838 | 103.0 | Yes |
-| Newest 25 detections (dashboard default) | 291.6 | 32.8 | Yes |
-| Vehicle type and colour filter | 1,384 | 129.3 | Yes |
-| Zone, last 24 hours | 16.5 | 50.3 | Yes |
-| Vehicle travel path, 30 days | 12.7 | 16.6 | Yes |
-| Overview statistics | 108.8 | 89.6 | Yes |
-| Detections time series, 24 h | 51.3 | 54.3 | Yes |
-| Hotspots | 8.8 | 7.3 | Yes |
-| Breakdown by vehicle type, 7 days | 880.2 | 791.2 | No |
-| Ingest one detection with rules | 11.3 | 9.8 | Yes |
+Table: Query times on 10 million detections {w=43,19,19,19}
+| Query | Laptop, before indexing (ms) | Laptop, after indexing (ms) | Final version, server (ms) |
+| Exact plate search | 48,394 | 50.6 | 16.7 |
+| Partial plate search (5 characters) | 1,838 | 103.0 | 21.2 |
+| Newest 25 detections (dashboard default) | 291.6 | 32.8 | 12.9 |
+| Vehicle type and colour filter | 1,384 | 129.3 | 73.7 |
+| Zone, last 24 hours | 16.5 | 50.3 | 10.5 |
+| Vehicle travel path, 30 days | 12.7 | 16.6 | 10.0 |
+| Overview statistics | 108.8 | 89.6 | 171.3 |
+| Detections time series, 24 h | 51.3 | 54.3 | 28.8 |
+| Hotspots | 8.8 | 7.3 | 4.9 |
+| Breakdown by vehicle type, 7 days | 880.2 | 791.2 | 345.2 |
+| Ingest one detection with rules | 11.3 | 9.8 | 9.0 |
+| Citizen reports, newest 25 | – | – | 43.7 |
+| Cases, search by part of the number | – | – | 274.7 |
 
-![Query times on 10 million detections before and after indexing](../../diagrams/results/db_scale.png){w=145}
+![Query times on 10 million detections](../../diagrams/results/db_scale.png){w=145}
 
-Ten of the eleven operations meet the 500 ms target; the exact plate search, the most frequent investigative query, became almost a thousand times faster. The seven-day breakdown by vehicle type still takes about 0.8 s because it must count every detection in the week; it is shown on the statistics page only, and a pre-computed daily summary is listed as an improvement in Chapter 9.
+All nineteen operations timed on the final version stay below 500 ms; the slowest single run took 348 ms. The exact plate search, the most frequent investigative query, became almost a thousand times faster through indexing. The seven-day breakdown is the slowest statistic, because it must count every detection in the week. It took 0.8 s on the laptop and 0.35 s on the server with the same query, so the target depends on the machine for this one page.
+
+### Three Days Without a Network
+NFR-11 asks a gate to work for 72 hours without a connection. The queue of an edge agent was filled with 6,000 detections with real pictures, spread over 72 hours, which took 0.71 GB of disk. While the agent was sending them, it was killed twice and started again. All 6,000 detections arrived exactly once, in 1.1 minutes, and the queue was empty afterwards. A shorter test with the running pipeline is described as ST-10.
 
 ### Backup and Recovery
-A full backup of the 10-million-row database produced a 648 MB file in 65 seconds, and a restore with four parallel jobs took 130 seconds; the row counts of every table matched afterwards. Recovery therefore takes minutes, far within the four-hour target of SR-18.
+On the laptop, a full backup of the 10-million-row database produced a 648 MB file in 65 seconds, and a restore with four parallel jobs took 130 seconds; the row counts of every table matched afterwards. Recovery therefore takes minutes, far within the four-hour target of SR-18.
 
 ## Stress Testing
-Stress testing pushes the system beyond its expected load to find its breaking point and to see how it fails. The same endpoints were called with no pause between requests, so every simulated user keeps the server permanently busy. Table {tab+1} shows the results.
+Stress testing pushes the system beyond its expected load to find its breaking point and to see how it fails. This test was made on the laptop during development. The same endpoints were called with no pause between requests, so every simulated user keeps the server permanently busy. Table {tab+1} shows the results.
 
 Table: API stress test (no think time) {w=20,16,16,12,12,12,12}
 | API processes | Users | Requests per s | Median (ms) | 95th pct (ms) | 99th pct (ms) | Errors |
@@ -290,8 +342,14 @@ Table: System test scenarios {w=8,52,26,14}
 | ST-10 | The edge camera runs with a simulated 60 s outage: 49 detections were queued locally, uploaded in one batch when the link returned, and all 166 detections of the run arrived with 0 duplicates and 0 errors | Edge agent, sync endpoint | Pass |
 | ST-11 | Database backup is taken and restored on a fresh instance; all row counts match | PostgreSQL tools | Pass |
 | ST-12 | Repeated wrong passwords lock the account; the super admin unlocks it | Auth, users | Pass |
+| ST-13 | A resident makes a visitor pass in the app; the guard sees it; the visitor enters at one gate and leaves at another | App, gates, dashboard | Pass |
+| ST-14 | An operator finds a vehicle by a description, opens a sighting and corrects its plate | Vision, search, alerts | Pass |
+| ST-15 | A case is opened from a citizen's report, worked and closed; each step appears on the citizen's timeline | Dashboard, cases, app | Pass |
+| ST-16 | The clean-up archives a closed case; the archive file is downloaded and holds the case and its pictures | Governance, cases | Pass |
+| ST-17 | The platform is installed on an empty machine with Docker; the check script reaches all four addresses over HTTPS | Deployment | Pass |
+| ST-18 | The citizen app and website are walked through in Urdu, right to left, at phone and desktop widths in a browser | App, website | Pass |
 
-System testing also found real defects, all of which were fixed before this report: photo uploads from the web version of the app arrived empty, adding a vehicle failed when make and model were left blank, a pending vehicle's sightings appeared as an error instead of a status, the System Health card showed a meaningless "updated" time before its first reading, and a dropdown field nested one button inside another on the web build.
+System testing also found real defects, all of which were fixed before this report: photo uploads from the web version of the app arrived empty, adding a vehicle failed when make and model were left blank, a pending vehicle's sightings appeared as an error instead of a status, the System Health card showed a meaningless "updated" time before its first reading, a dropdown field nested one button inside another on the web build, three retention settings had no effect, and a help text on the dashboard could block a click.
 
 ## Regression Testing
 Regression testing re-runs existing tests after every change, to make sure that a fix in one place has not broken something elsewhere. All automated suites were run after every change and again for this report. Table {tab+1} shows the final run.
@@ -300,38 +358,38 @@ Table: Final regression run of all automated suites {w=34,36,10,10,10}
 | Suite | Scope | Tests | Failed | Time (s) |
 <<REGROWS>>
 
-All <<TOTAL>> tests pass. The behaviour suite tests the Model 2 rules (wrong-way driving, stopped vehicles and hard braking) that feed the anomaly alerts.
+All <<TOTAL>> tests pass. The behaviour suite tests the Model 2 rules and their geometry, which feed the behaviour alerts.
 
 ## Results Against the System Requirements
-Table {tab+1} brings the results together and checks each system requirement from Chapter 2. "Met" means it was measured or demonstrated on the test bench; "Deployment" means it depends on how the system is installed at a site and could not be measured on a laptop.
+Table {tab+1} brings the results together and checks each system requirement from Chapter 2. "Met" means it was measured or demonstrated; "Deployment" means it depends on a real installation over time and could not be measured in this project; "Open" means the test needs people or devices and has not been done yet.
 
 Table: Verification of the system requirements {w=9,45,30,16}
 | ID | Requirement (short) | Evidence | Status |
-| SR-07 | Vision ≤ 200 ms per 1080p frame | 44.7 ms mean (Section 5.5.1) | Met |
+| SR-07 | Vision ≤ 200 ms per 1080p frame | 161 ms mean without a graphics card (Section 5.5.1) | Met |
 | SR-08 | Dashboard first view ≤ 3 s | 0.97 s first paint | Met |
-| SR-09 | 500 users, 95th pct ≤ 500 ms | 69.4 ms, 0% errors | Met |
+| SR-09 | 500 users, 95th pct ≤ 500 ms | 40.8 ms, 0% errors | Met |
 | SR-10 | Plate status ≤ 5 s | 8.3 ms median | Met |
-| SR-11 | TLS 1.2+ | Reverse proxy configuration | Deployment |
+| SR-11 | TLS 1.2+ | HTTPS on all four addresses of the installed platform (ST-17) | Met |
 | SR-12 | bcrypt cost ≥ 12 | test_bcrypt_cost_default_is_12 | Met |
 | SR-13 | No cross-role or cross-zone access | Zone isolation and role tests | Met |
 | SR-14 | Token lifetimes, revocation, two-factor | Token and two-factor tests | Met |
 | SR-15 | Rate limit 100 per minute, HTTP 429 | test_rate_limit_middleware_returns_429 | Met |
 | SR-16 | 99.5% uptime | Requires a production host | Deployment |
-| SR-17 | No loss or duplicates after outage | Edge queue and sync tests, ST-10 | Met |
+| SR-17 | No loss or duplicates after outage | 72 h test, edge queue and sync tests, ST-10 | Met |
 | SR-18 | Daily backup; restore ≤ 4 h | Nightly backup job; restore 130 s | Met |
-| SR-19 | New citizen reports within 5 min | Not timed with external users | Not measured |
-| SR-20 | Speech ≥ 85% word accuracy | 92.7% (English clips) | Met |
-| SR-21 | Searchable in-app help | Help & Guide module | Met |
-| SR-22 | Scale out without design changes | 1 to 4 processes, Section 5.5.5 | Met |
-| SR-23 | Queries ≤ 500 ms at 10 M rows | 10 of 11 operations | Partly met |
+| SR-19 | New citizen reports within 5 min | Not yet timed with new users | Open |
+| SR-20 | Speech ≥ 85% word accuracy | 92.7% on English clips; Urdu not yet measured | Met for English |
+| SR-21 | Searchable in-app help | Help & Guide, and help texts on every page | Met |
+| SR-22 | Scale out without design changes | 1 to 4 processes, Section 5.5.8 | Met |
+| SR-23 | Queries ≤ 500 ms at 10 M rows | All 19 operations on the server, slowest 348 ms | Met |
 | SR-24 | New zone from the UI | Zones & Devices screen | Met |
 | SR-25 | ≥ 70% statement coverage | <<STMT>>% (API) | Met |
 | SR-26 | OpenAPI documentation of every endpoint | test_openapi_documents_all_routes | Met |
 | SR-27 | Health metrics every 30 s | System Health card, test_stats_and_health | Met |
-| SR-28 | Android, iOS and web | Expo build; web version tested | Met |
-| SR-29 | Scripted installation | init_env.py, init_db.py, seed.py and start_api.ps1 | Met |
+| SR-28 | Android, iOS and web | Web version tested at phone and desktop sizes; phones not yet tested | Partly met |
+| SR-29 | Scripted installation | Docker Compose with setup.py and check.py (ST-17) | Met |
 | SR-30 | AES-256 for personal data | test_pii_encrypted_at_rest | Met |
-| SR-31 | Scheduled deletion | Purge tests, TC-10 | Met |
+| SR-31 | Scheduled deletion | Retention tests, TC-10, TC-30, ST-16 | Met |
 
 ## Chapter Summary
-IVVSP was tested at unit, integration, system and acceptance level. Twenty specified test cases, 50 black-box design cases and twelve system scenarios all passed, and the final regression run of <<TOTAL>> automated tests had no failures. The API reached <<STMT>>% statement and <<BRANCH>>% branch coverage. Performance testing showed real-time video processing at 22.4 frames per second, 95.7% exact plate reading, 69 ms response at 500 users and sub-second queries over ten million detections, while stress testing located the breaking point in the database connection pool. Twenty-two of the twenty-five measurable system requirements were met, one was partly met and the remaining items depend on the production deployment.
+IVVSP was tested at unit, integration, system and acceptance level. Thirty specified test cases, 50 black-box design cases and eighteen system scenarios passed, and the final regression run of <<TOTAL>> automated tests had no failures. The API reached <<STMT>>% statement and <<BRANCH>>% branch coverage. The final version reads 43 of 46 photographed plates and 59 of 65 plates of passing vehicles, processes 6.2 frames per second without a graphics card, answers 500 users within 41 ms and queries ten million detections within 350 ms. Stress testing located the breaking point in the database connections. Of the 25 non-functional requirements, 21 were met, Urdu speech and the citizen app on phones were met only in part, the five-minute test with new citizens is still open, and availability can only be shown by a real installation.

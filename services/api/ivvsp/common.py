@@ -39,11 +39,11 @@ def validate_plate(raw: str) -> str:
 
 
 def display_plate(plate: str | None) -> str | None:
-    """LEA1856 -> LEA-1856 for human-facing output."""
+    """LEA1856 -> LEA-1856, and with a year in it LEA211234 -> LEA-21-1234, for human-facing output."""
     if not plate:
         return plate
-    m = re.match(r"^([A-Z]+)([0-9]+)$", plate)
-    return f"{m.group(1)}-{m.group(2)}" if m else plate
+    m = re.match(r"^([A-Z]+)(?:(\d\d)(?=\d{3,4}$))?(\d+)$", plate)
+    return "-".join(filter(None, m.groups())) if m else plate
 
 
 def make_reference(prefix: str) -> str:
