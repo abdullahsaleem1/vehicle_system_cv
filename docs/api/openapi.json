@@ -7632,6 +7632,183 @@
         }
       }
     },
+    "/api/v1/public/transparency": {
+      "get": {
+        "tags": [
+          "Public site"
+        ],
+        "summary": "Camera count, retention and totals; no plates, places or people",
+        "operationId": "transparency_api_v1_public_transparency_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransparencyOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/demo-requests": {
+      "post": {
+        "tags": [
+          "Public site"
+        ],
+        "summary": "Ask for a demo (marketing site)",
+        "operationId": "request_demo_api_v1_public_demo_requests_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemoRequestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/citizen/deletion-request": {
+      "post": {
+        "tags": [
+          "Public site",
+          "Citizen"
+        ],
+        "summary": "Ask staff to delete my account and data",
+        "operationId": "request_deletion_api_v1_citizen_deletion_request_post",
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/contact-requests": {
+      "get": {
+        "tags": [
+          "Public site"
+        ],
+        "summary": "Demo and data deletion requests",
+        "operationId": "list_requests_api_v1_contact_requests_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ContactRequestOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Requests Api V1 Contact Requests Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/contact-requests/{request_id}": {
+      "patch": {
+        "tags": [
+          "Public site"
+        ],
+        "summary": "Mark a request as handled",
+        "operationId": "update_request_api_v1_contact_requests__request_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Request Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactRequestUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactRequestOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/media/{path}": {
       "get": {
         "tags": [
@@ -9530,6 +9707,19 @@
               }
             ],
             "title": "Resolution Notes"
+          },
+          "message_to_citizen": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message To Citizen",
+            "description": "Shown to the citizen, unlike the notes"
           }
         },
         "type": "object",
@@ -9669,6 +9859,38 @@
           "consent"
         ],
         "title": "CitizenRegister"
+      },
+      "CitizenStep": {
+        "properties": {
+          "step": {
+            "type": "string",
+            "title": "Step",
+            "description": "received, under_review, assigned, investigating, resolved or dismissed"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message",
+            "description": "Written by staff for the citizen"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step",
+          "at"
+        ],
+        "title": "CitizenStep"
       },
       "CitizenVehicleOut": {
         "properties": {
@@ -9914,6 +10136,14 @@
             "type": "array",
             "title": "Media",
             "default": []
+          },
+          "timeline": {
+            "items": {
+              "$ref": "#/components/schemas/CitizenStep"
+            },
+            "type": "array",
+            "title": "Timeline",
+            "default": []
           }
         },
         "type": "object",
@@ -9951,6 +10181,19 @@
               }
             ],
             "title": "Admin Notes"
+          },
+          "message_to_citizen": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message To Citizen",
+            "description": "Shown to the citizen, unlike the notes"
           }
         },
         "type": "object",
@@ -9958,6 +10201,204 @@
           "status"
         ],
         "title": "ComplaintReview"
+      },
+      "ContactKind": {
+        "type": "string",
+        "enum": [
+          "demo",
+          "deletion"
+        ],
+        "title": "ContactKind"
+      },
+      "ContactRequestOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ContactKind"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "organisation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisation"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "handled_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handled At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "email",
+          "phone",
+          "organisation",
+          "message",
+          "note",
+          "handled_at",
+          "created_at"
+        ],
+        "title": "ContactRequestOut"
+      },
+      "ContactRequestUpdate": {
+        "properties": {
+          "handled": {
+            "type": "boolean",
+            "title": "Handled"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "handled"
+        ],
+        "title": "ContactRequestUpdate"
+      },
+      "DemoRequestIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Name"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "organisation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 150
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisation"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website",
+            "description": "Leave empty (spam trap)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "email"
+        ],
+        "title": "DemoRequestIn"
       },
       "DetectionIngest": {
         "properties": {
@@ -12350,6 +12791,14 @@
             "type": "array",
             "title": "Media",
             "default": []
+          },
+          "timeline": {
+            "items": {
+              "$ref": "#/components/schemas/CitizenStep"
+            },
+            "type": "array",
+            "title": "Timeline",
+            "default": []
           }
         },
         "type": "object",
@@ -12386,6 +12835,19 @@
               }
             ],
             "title": "Admin Notes"
+          },
+          "message_to_citizen": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message To Citizen",
+            "description": "Shown to the citizen, unlike the notes"
           },
           "confirm_watchlist": {
             "anyOf": [
@@ -13318,6 +13780,60 @@
           "suggested_category"
         ],
         "title": "TranscriptionOut"
+      },
+      "TransparencyOut": {
+        "properties": {
+          "societies": {
+            "type": "integer",
+            "title": "Societies"
+          },
+          "gates": {
+            "type": "integer",
+            "title": "Gates"
+          },
+          "cameras": {
+            "type": "integer",
+            "title": "Cameras"
+          },
+          "sightings_last_30_days": {
+            "type": "integer",
+            "title": "Sightings Last 30 Days"
+          },
+          "reports_last_30_days": {
+            "type": "integer",
+            "title": "Reports Last 30 Days"
+          },
+          "reports_answered_last_30_days": {
+            "type": "integer",
+            "title": "Reports Answered Last 30 Days"
+          },
+          "sightings_kept_days": {
+            "type": "integer",
+            "title": "Sightings Kept Days"
+          },
+          "gate_log_kept_days": {
+            "type": "integer",
+            "title": "Gate Log Kept Days"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of"
+          }
+        },
+        "type": "object",
+        "required": [
+          "societies",
+          "gates",
+          "cameras",
+          "sightings_last_30_days",
+          "reports_last_30_days",
+          "reports_answered_last_30_days",
+          "sightings_kept_days",
+          "gate_log_kept_days",
+          "as_of"
+        ],
+        "title": "TransparencyOut"
       },
       "UserOut": {
         "properties": {
@@ -14732,6 +15248,10 @@
     {
       "name": "Societies & Gates",
       "description": "Societies, gates, entry and exit log, visitor passes, residents, roles"
+    },
+    {
+      "name": "Public site",
+      "description": "Marketing site: transparency figures, demo requests"
     },
     {
       "name": "Webhooks",

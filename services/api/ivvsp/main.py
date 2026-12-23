@@ -30,7 +30,7 @@ from .logic import media_root, staff_may_open
 from .metrics import RateLimiter, metrics
 from .models import Evidence, Role
 from .realtime import Client, hub
-from .routers import (alerts, auth, cases, citizen, detections, edge, gates, governance, notifications, review, users,
+from .routers import (alerts, auth, cases, citizen, detections, edge, gates, governance, notifications, public, review, users,
                       watchlist, webhooks, zones)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -123,6 +123,7 @@ TAGS = [
     {"name": "Notifications", "description": "In-app notifications"},
     {"name": "Governance & Analytics", "description": "FR-07 privacy, FR-08 audit, analytics, NFR-21 health"},
     {"name": "Societies & Gates", "description": "Societies, gates, entry and exit log, visitor passes, residents, roles"},
+    {"name": "Public site", "description": "Marketing site: transparency figures, demo requests"},
     {"name": "Webhooks", "description": "Signed events sent to other systems"},
     {"name": "Edge sync", "description": "FR-19 offline cache synchronisation"},
 ]
@@ -178,7 +179,7 @@ async def guard(request: Request, call_next):
 
 
 for r in (auth, users, zones, detections, alerts, watchlist, cases, citizen, review, notifications,
-          governance, edge, gates, webhooks):
+          governance, edge, gates, webhooks, public):
     app.include_router(r.router)
 
 

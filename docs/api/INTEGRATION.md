@@ -263,6 +263,24 @@ timestamp more than 5 minutes old. Answer with any 2xx within 5 seconds. Anythin
 10 min, 1 h and 6 h. A message can arrive twice, so ignore an `id` you have already handled. Addresses must be public
 and use https unless `IVVSP_WEBHOOK_ALLOW_PRIVATE=true` (for a barrier controller on the same network, or a demo).
 
+### Citizen timeline and the public site
+
+Every report and complaint of a citizen has a `timeline`: `[{step, message, at}]` with the steps `received`,
+`under_review`, `assigned`, `investigating`, `resolved` and `dismissed`. Linking it to a case, assigning the case,
+starting it and closing it add steps by themselves. Staff write to the citizen with `message_to_citizen` on
+`POST /review/reports/{id}`, `POST /review/complaints/{id}` and `POST /cases/{id}/status`. `admin_notes`, case notes and
+resolution notes are never sent to citizens.
+
+| Endpoint | Notes |
+|---|---|
+| `GET /public/transparency` | No sign-in. Totals and retention only, counted at most every 10 minutes. |
+| `POST /public/demo-requests` | No sign-in, 5 an hour per address. `website` is a spam trap and must stay empty. |
+| `POST /citizen/deletion-request` | A citizen asks staff to delete their data. One open request each. |
+| `GET`, `PATCH /contact-requests` | Platform owner (`contacts.manage`). |
+
+Behind a reverse proxy, start uvicorn with `--proxy-headers --forwarded-allow-ips <proxy address>`, otherwise every
+visitor shares one rate limit. The marketing site and the citizen portal are described in `marketing-site/README.md`.
+
 ### Phone notifications
 
 The app registers its Expo push token with `PUT /auth/push-token`. The API sends through Expo's push service, so the

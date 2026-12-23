@@ -25,6 +25,7 @@ from ..models import (
     WatchlistEntry,
     WatchStatus,
 )
+from ..progress import STATUS_STEP, add_step
 from ..schemas import AdvisoryIn, AdvisoryOut, CitizenVehicleOut, ComplaintOut, ComplaintReview, ReportOut, ReportReview
 from .citizen import complaint_out, report_out
 
@@ -81,8 +82,8 @@ def review_report(report_id: uuid.UUID, body: ReportReview, request: Request, us
             entry.notes = (entry.notes or "") + (" | ownership verified" if body.confirm_watchlist
                                                  else " | rejected after ownership check")
             entry.added_by = entry.added_by or user.id
-    notify(db, {r.citizen_id}, kind="report_status", title=f"Report {r.reference}: {body.status.value.replace('_', ' ')}",
-           body="The status of your report has changed.", ref_type="report", ref_id=r.id)
+    if body.status in STATUS_STEP:
+        add_step(db, r, STATUS_STEP[body.status], body.message_to_citizen)
     audit.record(db, "report.reviewed", actor=user, resource_type="report", resource_id=r.id,
                  details={"status": body.status.value, "confirm_watchlist": body.confirm_watchlist}, request=request)
     db.commit()
@@ -118,9 +119,8 @@ def review_complaint(complaint_id: uuid.UUID, body: ComplaintReview, request: Re
     c.status = body.status
     if body.admin_notes is not None:
         c.admin_notes = body.admin_notes
-    notify(db, {c.citizen_id}, kind="complaint_status",
-           title=f"Complaint {c.reference}: {body.status.value.replace('_', ' ')}",
-           body="The status of your complaint has changed.", ref_type="complaint", ref_id=c.id)
+    if body.status in STATUS_STEP:
+        add_step(db, c, STATUS_STEP[body.status], body.message_to_citizen)
     audit.record(db, "complaint.reviewed", actor=user, resource_type="complaint", resource_id=c.id,
                  details={"status": body.status.value}, request=request)
     db.commit()

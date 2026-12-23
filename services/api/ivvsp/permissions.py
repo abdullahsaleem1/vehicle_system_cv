@@ -33,6 +33,7 @@ PERMISSIONS: dict[str, str] = {
     "privacy.manage": "Change retention, run purges and export citizens",
     "system.health": "See system health",
     "webhooks.manage": "Send events to other systems (webhooks)",
+    "contacts.manage": "Answer demo and data deletion requests",
     "roles.manage": "Change what each role may do",
 }
 
@@ -56,7 +57,7 @@ DEFAULTS: dict[Role, set[str]] = {
 # The platform owner keeps these, so that nobody can lock everyone out
 LOCKED: dict[Role, set[str]] = {Role.SUPER_ADMIN: {"roles.manage", "users.view", "users.manage", "sites.manage"}}
 # System-wide powers: they reach beyond one society, so only the platform owner can have them
-OWNER_ONLY = {"roles.manage", "privacy.manage", "system.health", "webhooks.manage"}
+OWNER_ONLY = {"roles.manage", "privacy.manage", "system.health", "webhooks.manage", "contacts.manage"}
 
 
 def role_permissions(db: Session, role: Role) -> frozenset[str]:

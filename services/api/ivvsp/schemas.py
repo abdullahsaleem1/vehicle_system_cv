@@ -14,6 +14,7 @@ from .models import (
     CaseStatus,
     CaseType,
     ComplaintCategory,
+    ContactKind,
     GateDirection,
     MembershipStatus,
     NotifyPref,
@@ -557,6 +558,7 @@ class CaseStatusChange(BaseModel):
     status: CaseStatus
     note: str | None = None
     resolution_notes: str | None = None
+    message_to_citizen: str | None = Field(None, max_length=1000, description="Shown to the citizen, unlike the notes")
 
 
 class CaseAssign(BaseModel):
@@ -652,6 +654,12 @@ class VehicleStatusOut(BaseModel):
     message: str
 
 
+class CitizenStep(BaseModel):
+    step: str = Field(description="received, under_review, assigned, investigating, resolved or dismissed")
+    message: str | None = Field(None, description="Written by staff for the citizen")
+    at: datetime
+
+
 class ReportOut(ORM):
     id: uuid.UUID
     reference: str
@@ -670,11 +678,13 @@ class ReportOut(ORM):
     created_at: datetime
     updated_at: datetime
     media: list[EvidenceOut] = []
+    timeline: list[CitizenStep] = []
 
 
 class ReportReview(BaseModel):
     status: ReportStatus
     admin_notes: str | None = None
+    message_to_citizen: str | None = Field(None, max_length=1000, description="Shown to the citizen, unlike the notes")
     confirm_watchlist: bool | None = Field(None, description="For lost/stolen plates: confirm or reject the auto-flag")
 
 
@@ -697,11 +707,13 @@ class ComplaintOut(ORM):
     updated_at: datetime
     has_audio: bool = False
     media: list[EvidenceOut] = []
+    timeline: list[CitizenStep] = []
 
 
 class ComplaintReview(BaseModel):
     status: ReportStatus
     admin_notes: str | None = None
+    message_to_citizen: str | None = Field(None, max_length=1000, description="Shown to the citizen, unlike the notes")
 
 
 class TranscriptionOut(BaseModel):
@@ -1020,6 +1032,47 @@ class RolePermissionsIn(BaseModel):
 TokenPair.model_rebuild()
 
 AnyDict = dict[str, Any]
+
+
+# ------------------------------------------------------------------ public site
+class TransparencyOut(BaseModel):
+    societies: int
+    gates: int
+    cameras: int
+    sightings_last_30_days: int
+    reports_last_30_days: int
+    reports_answered_last_30_days: int
+    sightings_kept_days: int
+    gate_log_kept_days: int
+    as_of: datetime
+
+
+class DemoRequestIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    name: str = Field(min_length=2, max_length=100)
+    email: EmailStr
+    phone: str | None = Field(None, max_length=30)
+    organisation: str | None = Field(None, max_length=150)
+    message: str | None = Field(None, max_length=2000)
+    website: str | None = Field(None, max_length=200, description="Leave empty (spam trap)")
+
+
+class ContactRequestOut(ORM):
+    id: uuid.UUID
+    kind: ContactKind
+    name: str
+    email: str
+    phone: str | None
+    organisation: str | None
+    message: str | None
+    note: str | None
+    handled_at: datetime | None
+    created_at: datetime
+
+
+class ContactRequestUpdate(BaseModel):
+    handled: bool
+    note: str | None = Field(None, max_length=1000)
 
 
 # ------------------------------------------------------------------ webhooks

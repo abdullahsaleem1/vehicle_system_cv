@@ -30,7 +30,11 @@ from ivvsp.logic import run_detection_rules  # noqa: E402
 from ivvsp.models import (  # noqa: E402
     Advisory,
     Camera,
+    CitizenUpdate,
     CitizenVehicle,
+    Complaint,
+    ComplaintCategory,
+    ReportStatus,
     CameraHealth,
     Detection,
     Gate,
@@ -351,6 +355,25 @@ def main() -> int:
             det.camera, det.zone = cam, zone
             gate_rules(db, det, cam, zone, plate)
             run_detection_rules(db, det, cam, zone)
+
+        # ---- the demo citizen's own reports, at three different stages ----
+        for ref, days, category, text, place, steps in [
+                ("CMP-DEMO-1", 6, ComplaintCategory.ILLEGAL_PARKING, "A van is parked on the footpath outside the school every morning.",
+                 "Main Boulevard, near the school", [("under_review", 5.8, None), ("assigned", 5.5, None), ("investigating", 5, None),
+                 ("resolved", 3, "The driver was asked to use the car park. Please tell us if it happens again.")]),
+                ("CMP-DEMO-2", 2, ComplaintCategory.ROAD_HAZARD, "The manhole cover at the corner of Street 9 is missing.",
+                 "Street 9, Sector B", [("under_review", 1.8, None), ("assigned", 1.5, None), ("investigating", 1, None)]),
+                ("CMP-DEMO-3", 0.1, ComplaintCategory.RECKLESS_DRIVING, "Two motorcycles were racing around the park.",
+                 "Park Road, Sector A", [])]:
+            c = Complaint(reference=ref, citizen_id=demo_citizen.id, category=category, description=text, address=place,
+                          zone_id=gates[0].zone_id, created_at=now - timedelta(days=days),
+                          updated_at=now - timedelta(days=steps[-1][1] if steps else days),
+                          status={"resolved": ReportStatus.RESOLVED}.get(steps[-1][0], ReportStatus.UNDER_REVIEW) if steps
+                          else ReportStatus.PENDING)
+            db.add(c)
+            db.flush()
+            for step, ago, message in steps:
+                db.add(CitizenUpdate(complaint_id=c.id, step=step, message=message, created_at=now - timedelta(days=ago)))
 
         # ---- synthetic history for charts (clearly marked source='seed') ----
         plate_list = list(plates)

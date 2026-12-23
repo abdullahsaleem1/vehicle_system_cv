@@ -43,6 +43,7 @@ from ..models import (
     WatchStatus,
     Zone,
 )
+from ..progress import timeline
 from ..schemas import (
     AdvisoryOut,
     CitizenVehicleOut,
@@ -68,6 +69,7 @@ MAX_FILES = 5
 def report_out(db: Session, r: Report) -> dict:
     data = ReportOut.model_validate(r).model_dump()
     data["media"] = [evidence_out(e) for e in db.scalars(select(Evidence).where(Evidence.report_id == r.id))]
+    data["timeline"] = timeline(db, r)
     return data
 
 
@@ -75,6 +77,7 @@ def complaint_out(db: Session, c: Complaint) -> dict:
     data = ComplaintOut.model_validate(c).model_dump()
     data["has_audio"] = bool(c.audio_path)
     data["media"] = [evidence_out(e) for e in db.scalars(select(Evidence).where(Evidence.complaint_id == c.id))]
+    data["timeline"] = timeline(db, c)
     return data
 
 

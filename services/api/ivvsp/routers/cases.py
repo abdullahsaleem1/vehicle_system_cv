@@ -28,6 +28,7 @@ from ..models import (
     ReportStatus,
     User,
 )
+from ..progress import DONE, add_step, case_step
 from ..schemas import (
     CaseAssign,
     CaseDetail,
@@ -96,8 +97,9 @@ def _link(db: Session, user: User, case: Case, target_type: str, target_id: uuid
         target.case_id = case.id
         if target.status == AlertStatus.NEW:
             target.status = AlertStatus.ACKNOWLEDGED
-    if isinstance(target, (Report, Complaint)) and target.status == ReportStatus.PENDING:
+    if isinstance(target, (Report, Complaint)) and target.status not in DONE:
         target.status = ReportStatus.UNDER_REVIEW
+        add_step(db, target, "assigned" if case.assigned_to else "under_review")
     db.add(CaseNote(case_id=case.id, author_id=user.id, kind="link", body=f"Linked {target_type} {target_id}"))
     return link
 
@@ -141,12 +143,12 @@ def create_case(body: CaseIn, request: Request, user: User = Depends(require("ca
     db.add(case)
     db.flush()
     db.add(CaseNote(case_id=case.id, author_id=user.id, kind="status", body="Case opened", to_status="open"))
+    if body.assigned_to:                # before the links, so that a citizen gets one message, not two
+        _assign(db, user, case, body.assigned_to, None)
     for aid in body.alert_ids:
         _link(db, user, case, "alert", aid, None)
     for rid in body.report_ids:
         _link(db, user, case, "report", rid, None)
-    if body.assigned_to:
-        _assign(db, user, case, body.assigned_to, None)
     audit.record(db, "case.created", actor=user, resource_type="case", resource_id=case.id,
                  details={"case_number": case.case_number, "priority": body.priority.value,
                           "alerts": body.alert_ids, "reports": body.report_ids}, request=request)
@@ -219,10 +221,13 @@ def change_status(case_id: uuid.UUID, body: CaseStatusChange, request: Request, 
         c.closed_at = now
         c.resolution_notes = body.resolution_notes
         c.summary = _summary(db, c, user)
+        case_step(db, c, "resolved", body.message_to_citizen)
         for a in db.scalars(select(Alert).where(Alert.case_id == c.id, Alert.status != AlertStatus.CLOSED)):
             a.status, a.resolved_at = AlertStatus.CLOSED, now
     elif prev == CaseStatus.CLOSED:
         c.closed_at = None
+    if body.status == CaseStatus.IN_PROGRESS and prev != CaseStatus.UNDER_REVIEW:
+        case_step(db, c, "investigating", body.message_to_citizen)
     db.add(CaseNote(case_id=c.id, author_id=user.id, kind="status", body=body.note or f"Status -> {body.status.value}",
                     from_status=prev.value, to_status=body.status.value))
     audit.record(db, "case.status_changed", actor=user, resource_type="case", resource_id=c.id,
@@ -259,6 +264,7 @@ def _assign(db: Session, actor: User, case: Case, officer_id: uuid.UUID, note: s
                     body=f"Assigned to {officer.name}" + (f": {note}" if note else "")))
     notify(db, {officer.id}, kind="case_assigned", title=f"Case {case.case_number} assigned to you",
            body=case.title, ref_type="case", ref_id=case.id)
+    case_step(db, case, "assigned")
 
 
 @router.post("/{case_id}/assign", response_model=CaseOut, summary="Assign the case to an officer")
