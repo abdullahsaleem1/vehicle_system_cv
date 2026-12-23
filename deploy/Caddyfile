@@ -1,0 +1,56 @@
+# HTTPS for the four addresses. Caddy gets and renews the certificates itself.
+(site) {
+	tls {$TLS}
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+		-Server
+	}
+}
+
+# Pages of a web app: unknown paths open the app, and only the hashed files are kept by browsers.
+(web_app) {
+	import site
+	root * {args[0]}
+	@hashed path /assets/* /_expo/static/*
+	header Cache-Control "no-cache"
+	header @hashed Cache-Control "public, max-age=31536000, immutable"
+	try_files {path} /index.html
+	file_server
+}
+
+{$DOMAIN} {
+	import site
+	root * /srv/site
+	file_server
+}
+
+app.{$DOMAIN} {
+	import web_app /srv/app
+}
+
+console.{$DOMAIN} {
+	import web_app /srv/console
+}
+
+api.{$DOMAIN} {
+	tls {$TLS}
+	header -Server
+	request_body {
+		max_size 100MB
+	}
+	# Live view: the camera program shows its picture only for a link that the API signed a minute ago or less.
+	@live path_regexp live ^/live/(809[1-9])(/.*)$
+	handle @live {
+		rewrite * {re.live.2}
+		reverse_proxy cameras:{re.live.1} {
+			flush_interval -1
+		}
+	}
+	handle {
+		reverse_proxy api:8080
+	}
+}

@@ -237,7 +237,7 @@ Role rules (NFR-07):
 | Audit trail (FR-08) | `GET /audit-logs?actor_id=&action=&since=&until=`; `GET /audit-logs/export` (CSV, super admin); `GET /audit-logs/verify` (zone or super admin) recomputes the tamper-evident hash chain and returns `{ok, checked, broken_at_id, unchained_legacy_entries}`. Every entry carries `chain_seq`, `prev_hash` and `hash`; changing or deleting an old entry breaks the chain from that point. |
 | Privacy (FR-07) | `GET/PUT /settings/privacy`; `GET /settings/privacy/purge/preview` returns `{detections}` (how many a purge would delete now); `POST /settings/privacy/purge`; `GET /consents?page=` (citizen consent records); `GET /exports/citizens.csv`. All super admin. |
 | System health | `GET /system/health` (super admin): CPU, RAM, GPU, database and camera counts, p50/p95 API latency |
-| Edge sync | `GET /edge/batches` |
+| Edge sync | `GET /edge/batches` lists what edge devices sent after an outage. Everyday events also arrive through `POST /edge/sync` but are not listed, and only a catch-up sends `edge.synced`. |
 
 CSV downloads need the bearer header. Fetch them as a blob, or append `?token=` to the URL.
 
@@ -311,6 +311,10 @@ receive them only in an installed build, not in Expo Go on Android:
 Until then the app shows every message in its own Notifications screen.
 
 ## 7. Running the backend (backend laptop)
+
+The quickest way to have everything running, websites included, is Docker: see [deploy/README.md](../../deploy/README.md). Its API is at
+`https://api.localhost`, and a camera's live view is at `https://api.<domain>/live/<port><path>` with the `port` and `path` from
+`GET /cameras/{id}/preview`. The steps below start only the database and the API, for working on the code.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File infra\db.ps1 start          # PostgreSQL on 127.0.0.1:5433

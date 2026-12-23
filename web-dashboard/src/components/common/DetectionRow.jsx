@@ -15,7 +15,7 @@ const DetectionRow = ({ det, onClick, fresh }) => {
   return (
     <div
       className={`pill-row ${fresh ? 'is-new' : ''}`}
-      style={{ gridTemplateColumns: '34px minmax(0,1fr) minmax(0,1.2fr) minmax(0,0.6fr) minmax(0,64px)', cursor: onClick ? 'pointer' : 'default', borderColor: flagged ? 'var(--danger-border)' : undefined }}
+      style={{ gridTemplateColumns: `34px minmax(0,1fr) minmax(0,1.5fr) ${det.speed != null ? 'minmax(0,0.6fr) ' : ''}minmax(0,64px)`, cursor: onClick ? 'pointer' : 'default', borderColor: flagged ? 'var(--danger-border)' : undefined }}
       onClick={onClick}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
@@ -30,7 +30,7 @@ const DetectionRow = ({ det, onClick, fresh }) => {
           : <><span className="plate-text">{det.plate}</span><div className="card-sub" style={{ fontSize: 11.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{zoneName(det.zoneId)} · {det.cameraId}</div></>}
       </span>
       <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}><VehicleChip color={det.color} type={det.type} name={det.name} /></span>
-      <span className="hide-xs num" style={{ color: 'var(--muted)', fontSize: 12 }}>{det.speed != null ? `${det.speed} km/h` : ''}</span>
+      {det.speed != null && <span className="hide-xs num" style={{ color: 'var(--muted)', fontSize: 12 }}>{det.speed} km/h</span>}
       <span className="num" style={{ color: 'var(--muted)', textAlign: 'right', fontSize: 12 }}>{timeAgo(det.ts)}</span>
     </div>
   );

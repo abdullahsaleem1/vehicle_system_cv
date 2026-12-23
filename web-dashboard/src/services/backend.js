@@ -118,7 +118,9 @@ export const toApiZone = (d) => {
 // ---------------------------------------------------------------- cameras
 const CAM_STATUS = { online: 'online', degraded: 'degraded', offline: 'offline', offline_caching: 'offline' };
 // a viewing link from GET /cameras/:id/preview: signed by the API and valid for a minute, so it is fetched when needed
-export const previewUrl = (link) => `http://${API_HOST}:${link.port}${link.path}`;
+// On a server with HTTPS the web server passes the camera program's port on (deploy/Caddyfile).
+export const previewUrl = (link) => (API_ORIGIN.startsWith('https:') ? `${API_ORIGIN}/live/${link.port}${link.path}`
+  : `http://${API_HOST}:${link.port}${link.path}`);
 // CAM-01, CAM-02, ... in registration order; a camera keeps its code for the whole session
 let camSeq = 0;
 const cameraCode = (uuid) => (toCode.has(String(uuid)) ? toCode.get(String(uuid))

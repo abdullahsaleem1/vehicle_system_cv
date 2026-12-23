@@ -1,0 +1,63 @@
+# The whole platform on one server. See README.md in this folder.
+#   python deploy/setup.py            writes deploy/.env
+#   docker compose -f deploy/compose.yaml up -d --build
+name: ivvsp
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ivvsp
+      POSTGRES_DB: ivvsp
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?run deploy/setup.py first}
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ivvsp -d ivvsp"]
+      interval: 5s
+      retries: 20
+
+  setup:
+    build: &api_build {context: .., dockerfile: deploy/api.Dockerfile}
+    image: ivvsp-api
+    command: ["python", "scripts/init_db.py"]
+    env_file: .env
+    depends_on:
+      db: {condition: service_healthy}
+
+  api:
+    build: *api_build
+    image: ivvsp-api
+    restart: unless-stopped
+    env_file: .env
+    volumes: ["media:/data/media", "models:/data/models", "backups:/data/backups"]
+    depends_on:
+      setup: {condition: service_completed_successfully}
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+      args: {DOMAIN: "${DOMAIN}"}
+    image: ivvsp-web
+    restart: unless-stopped
+    environment: {DOMAIN: "${DOMAIN}", TLS: "${TLS}"}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes: ["certificates:/data"]
+    depends_on:
+      api: {condition: service_healthy}
+
+  # The camera programs. Start them with:  docker compose -f deploy/compose.yaml --profile cameras up -d --build
+  cameras:
+    profiles: ["cameras"]
+    build: {context: .., dockerfile: deploy/vision.Dockerfile}
+    image: ivvsp-vision
+    restart: unless-stopped
+    environment: {IVVSP_API_URL: "http://api:8080", NO_PROXY: api}
+    volumes:
+      - ./cameras:/cameras:ro
+      - queue:/srv/services/edge/cache
+    depends_on:
+      api: {condition: service_healthy}
+
+volumes: {db: {}, media: {}, backups: {}, models: {}, certificates: {}, queue: {}}

@@ -4,6 +4,9 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 import numpy as np
+import pytest
+
+from ivvsp.db import SessionLocal
 
 from conftest import INGEST, box, jpeg_b64
 
@@ -257,3 +260,10 @@ def test_check_stream_url_before_registering(client, h_super, h_zadmin_a):
     assert client.post("/api/v1/cameras/check-url", json=body, headers=h_zadmin_a).status_code == 403
     r = client.post("/api/v1/cameras/check-url", json=body, headers=h_super)
     assert r.status_code == 200 and r.json()["reachable"] is False
+
+
+def test_first_admin_only_once(client, world):
+    from scripts.create_admin import create
+
+    with SessionLocal() as db, pytest.raises(SystemExit, match="super admin already"):
+        create(db, "second@example.com", "Second", "Str0ngPass1")
