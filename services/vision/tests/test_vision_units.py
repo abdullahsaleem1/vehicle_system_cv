@@ -3,19 +3,23 @@ from __future__ import annotations
 
 import json
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 import cv2
 import numpy as np
 import pytest
+import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from ivvsp_vision import fleet  # noqa: E402
 from ivvsp_vision.anpr import normalise_registration  # noqa: E402
 from ivvsp_vision.behaviour import BehaviourWatcher  # noqa: E402
 from ivvsp_vision.global_ocr import vote  # noqa: E402
-from ivvsp_vision.edge import EdgeQueue  # noqa: E402
+from ivvsp_vision.edge import EdgeQueue, Syncer  # noqa: E402
 from ivvsp_vision.model2_bridge import to_payload  # noqa: E402
 from ivvsp_vision.vehicle_reader import VehicleHeads  # noqa: E402
 
@@ -364,3 +368,99 @@ def test_two_line_plates_need_agreement():
     assert vote([("LEB1234", 0.9), ("LEB1234", 0.9), ("LEB1234", 0.9), ("X", 0.99)]) == ("LEB1234", 0.9)
     assert vote([("LEB1234", 0.9), ("LE", 0.9)])[1] == pytest.approx(0.3)      # one look alone is weak
     assert vote([("", 0.0), ("A1", 0.4)]) == ("", 0.0)
+
+
+# ------------------------------------------------------------------ several cameras on one server
+def test_fleet_reads_one_camera_per_line(tmp_path):
+    f = tmp_path / "cameras.txt"
+    f.write_text("# gates\nivd_a   # Gate 1\n\nivd_b --source '/cameras/gate 2.mp4' --loop\n")
+    a, b = fleet.read_file(f)
+    assert (a.key, a.options, a.port) == ("ivd_a", [], 8091)
+    assert (b.key, b.options, b.port) == ("ivd_b", ["--source", "/cameras/gate 2.mp4", "--loop"], 8092)
+    for text in ("", "ivd_a\nivd_a", "\n".join(f"ivd_{n}" for n in range(10))):
+        f.write_text(text)
+        with pytest.raises(SystemExit):
+            fleet.read_file(f)
+
+
+def test_fleet_starts_a_stopped_camera_again_after_a_growing_pause():
+    code, starts = [None], []
+    start = lambda command, env: starts.append(env["IVVSP_INGEST_TOKEN"]) or SimpleNamespace(poll=lambda: code[0])  # noqa: E731
+    p = fleet.Program("ivd_a", [], 8091)
+    fleet.step(p, 0, start)
+    fleet.step(p, 1, start)
+    assert starts == ["ivd_a"]
+    code[0] = 1
+    fleet.step(p, 2, start)
+    fleet.step(p, 6, start)
+    assert len(starts) == 1
+    fleet.step(p, 7, start)
+    assert len(starts) == 2
+    fleet.step(p, 8, start)
+    assert p.next_start == 8 + 15                # it stopped early again
+
+
+def test_one_refused_event_does_not_hold_up_the_queue(tmp_path):
+    q, sent = EdgeQueue(tmp_path / "q.sqlite3"), []
+    for n in range(5):
+        q.put({"client_event_id": str(n), "detected_at": "2026-01-01T00:00:00+00:00"})
+
+    class Api:
+        def edge_sync(self, body):
+            ids = [e["client_event_id"] for e in body["events"]]
+            if "2" in ids:
+                raise requests.HTTPError(response=SimpleNamespace(status_code=422, text="bad"))
+            sent.extend(ids)
+            return {"inserted": len(ids), "duplicates": 0, "errors": 0}
+
+    s = Syncer(Api(), q, "cam")
+    s.start()
+    deadline = time.time() + 5
+    while q.size() and time.time() < deadline:
+        time.sleep(0.02)
+    s.stop_event.set()
+    assert sent == ["0", "1", "3", "4"] and q.size() == 0
+
+
+def test_batches_fit_in_one_request(tmp_path):
+    q = EdgeQueue(tmp_path / "q.sqlite3")
+    for n in range(4):
+        q.put({"client_event_id": str(n), "detected_at": "x", "snapshot_b64": "a" * 1000})
+    assert [i for i, _ in q.peek(200, 2500)] == [1, 2] and len(q.peek(200, 10)) == 1 and len(q.peek(3)) == 3
+
+
+class SlowCamera:
+    """25 frames a second, for ``seconds``."""
+
+    def __init__(self, seconds):
+        self.end, self.n = time.perf_counter() + seconds, 0
+
+    def read(self):
+        time.sleep(0.04)
+        self.n += 1
+        return (True, self.n) if time.perf_counter() < self.end else (False, None)
+
+    def release(self):
+        self.n = -1
+
+
+def test_live_video_never_falls_behind():
+    from ivvsp_vision.pipeline import LiveSource
+
+    cam = SlowCamera(1.0)
+    live, seen = LiveSource(cam), []
+    while True:
+        ok, frame = live.read()
+        if not ok:
+            break
+        seen.append(cam.n - frame)
+        time.sleep(0.2)                              # five a second is all this computer manages
+    live.release()
+    assert 4 <= len(seen) <= 8 and max(seen) <= 1 and cam.n == -1
+
+
+def test_silent_camera_counts_as_ended():
+    from ivvsp_vision.pipeline import LiveSource
+
+    hang = SimpleNamespace(read=lambda: time.sleep(0.3) or (False, None), release=lambda: None)
+    assert LiveSource(hang, timeout=0.05).read() == (False, None)

@@ -30,7 +30,7 @@ import cv2
 import requests
 
 from .client import ApiClient
-from .pipeline import PipelineConfig, VehiclePipeline, fps_meter, open_source
+from .pipeline import LiveSource, PipelineConfig, VehiclePipeline, fps_meter, open_source
 
 log = logging.getLogger("ivvsp.vision.worker")
 
@@ -123,6 +123,8 @@ class Preview:
 
 def resolve_camera(api: ApiClient, camera_id: str | None, camera_name: str | None) -> dict:
     cams = api.cameras()
+    if len(cams) == 1 and not (camera_id or camera_name):
+        return cams[0]                       # a device key belongs to one camera
     for c in cams:
         if (camera_id and c["id"] == camera_id) or (camera_name and c["name"].lower() == camera_name.lower()):
             return c
@@ -183,10 +185,10 @@ def main(argv: list[str] | None = None) -> None:
                 time.sleep(5)
                 continue
             native_fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
-            period = args.stride / native_fps
+            if args.realtime or not is_file:
+                cap = LiveSource(cap, 1 / native_fps if is_file else 0)
             idx = 0
             while True:
-                t0 = time.perf_counter()
                 ok, frame = cap.read()
                 if not ok:
                     break
@@ -210,8 +212,6 @@ def main(argv: list[str] | None = None) -> None:
                     log.info("fps=%.1f %s", fps, pipe.stats)
                 if args.max_frames and processed >= args.max_frames:
                     raise KeyboardInterrupt
-                if args.realtime and is_file:
-                    time.sleep(max(0.0, period - (time.perf_counter() - t0)))
             cap.release()
             pipe.flush()
             if not (is_file and args.loop):

@@ -16,6 +16,7 @@ serves the live worker (POST to the API) and the edge agent (SQLite cache).
 from __future__ import annotations
 
 import logging
+import threading
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -375,6 +376,48 @@ def open_source(src: str) -> cv2.VideoCapture:
     if not cap.isOpened():
         raise RuntimeError(f"Cannot open video source: {src}")
     return cap
+
+
+class LiveSource:
+    """Always the newest frame. A computer that manages 5 frames a second must skip the others of a 25-a-second camera:
+    reading them one after the other falls further behind every second, until the stream breaks.
+
+    ``period``: seconds between two frames of a video file that is played as if it were a camera.
+    """
+
+    def __init__(self, cap: cv2.VideoCapture, period: float = 0.0, timeout: float = 15.0) -> None:
+        self.cap, self.period, self.timeout = cap, period, timeout
+        self.frame: np.ndarray | None = None
+        self.ended = False
+        self.news = threading.Condition()
+        self.thread = threading.Thread(target=self._run, daemon=True)
+        self.thread.start()
+
+    def _run(self) -> None:
+        due = time.perf_counter()
+        while not self.ended:
+            ok, frame = self.cap.read()
+            with self.news:
+                if ok:
+                    self.frame = frame
+                else:
+                    self.ended = True
+                self.news.notify()
+            due += self.period
+            time.sleep(max(0.0, due - time.perf_counter()) if self.period else 0)
+
+    def read(self) -> tuple[bool, np.ndarray | None]:
+        """The newest frame not handed out yet; (False, None) when the stream ended or went silent."""
+        with self.news:
+            self.news.wait_for(lambda: self.frame is not None or self.ended, self.timeout)
+            frame, self.frame = self.frame, None
+        return frame is not None, frame
+
+    def release(self) -> None:
+        self.ended = True
+        self.thread.join(timeout=5)
+        if not self.thread.is_alive():           # a read that hangs still uses it; the thread is left to end by itself
+            self.cap.release()
 
 
 def fps_meter():

@@ -31,11 +31,13 @@ import cv2
 import requests
 
 from .client import ApiClient
-from .pipeline import PipelineConfig, VehiclePipeline, fps_meter, open_source
+from .pipeline import LiveSource, PipelineConfig, VehiclePipeline, fps_meter, open_source
 from .worker import Preview, refresh_lanes, resolve_camera
 
 log = logging.getLogger("ivvsp.edge")
 CACHE_DIR = Path(__file__).resolve().parents[1] / "cache"
+MAX_BATCH_BYTES = 8_000_000      # with pictures; a bigger request may not get through a slow link in time
+REFUSED = (400, 413, 422)        # the server will never take this event, however often it is sent
 
 
 class EdgeQueue:
@@ -53,10 +55,16 @@ class EdgeQueue:
             self.db.execute("INSERT OR IGNORE INTO queue (client_event_id, detected_at, payload) VALUES (?,?,?)",
                             (payload["client_event_id"], payload.get("detected_at") or payload["occurred_at"], json.dumps(payload)))
 
-    def peek(self, n: int) -> list[tuple[int, dict]]:
+    def peek(self, n: int, max_bytes: int = MAX_BATCH_BYTES) -> list[tuple[int, dict]]:
+        """The oldest events: at most ``n``, and not more than fits in one request (but always one)."""
+        rows, size = [], 0
         with self.lock:
-            rows = self.db.execute("SELECT id, payload FROM queue ORDER BY id LIMIT ?", (n,)).fetchall()
-        return [(i, json.loads(p)) for i, p in rows]
+            for i, p in self.db.execute("SELECT id, payload FROM queue ORDER BY id LIMIT ?", (n,)):
+                size += len(p)
+                if rows and size > max_bytes:
+                    break
+                rows.append((i, json.loads(p)))
+        return rows
 
     def ack(self, ids: list[int]) -> None:
         with self.lock:
@@ -76,6 +84,7 @@ class Syncer(threading.Thread):
         self.offline_since: datetime | None = None
         self.stop_event = threading.Event()
         self.synced = 0
+        self.singly = 0                   # how many events to send one at a time
 
     def run(self) -> None:
         while not self.stop_event.is_set():
@@ -83,7 +92,8 @@ class Syncer(threading.Thread):
                 self._went_offline()
                 self.stop_event.wait(1)
                 continue
-            rows = self.queue.peek(self.batch)
+            rows = self.queue.peek(1 if self.singly else self.batch)
+            self.singly = max(0, self.singly - 1)
             if not rows:
                 self._came_online()
                 self.stop_event.wait(1)
@@ -99,6 +109,14 @@ class Syncer(threading.Thread):
                         self.api.post_anomaly(p)
                 res = self.api.edge_sync(body) if seen else {"inserted": 0, "duplicates": 0, "errors": 0}
             except requests.RequestException as exc:
+                if exc.response is not None and exc.response.status_code in REFUSED:
+                    # One bad event must not hold up all the others: find it by sending them one at a time
+                    if len(rows) == 1:
+                        log.error("the server refused event %s, dropping it: %s", rows[0][1].get("client_event_id"),
+                                  exc.response.text[:300])
+                        self.queue.ack([rows[0][0]])
+                    self.singly = len(rows) if len(rows) > 1 else self.singly
+                    continue
                 self._went_offline(exc)
                 self.stop_event.wait(5)
                 continue
@@ -122,9 +140,8 @@ class Syncer(threading.Thread):
         self.offline_since = None
 
     def status(self) -> str:
-        if not self.online:
-            return "offline_caching"
-        return "offline_caching" if self.queue.size() > 0 else "online"
+        """One or two events on their way are normal; a long queue means there was an outage."""
+        return "online" if self.online and self.queue.size() <= self.batch else "offline_caching"
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -171,10 +188,19 @@ def main(argv: list[str] | None = None) -> None:
     is_file = "://" not in source and not source.isdigit()
     try:
         while True:
-            cap = open_source(source)
-            period = 1.0 / (cap.get(cv2.CAP_PROP_FPS) or 25.0)
+            try:
+                cap = open_source(source)
+            except RuntimeError as exc:
+                if is_file:
+                    raise
+                log.error("%s; trying again in 10 s", exc)
+                if syncer.online:
+                    api.heartbeat(cam["id"], "offline", detail=str(exc))
+                time.sleep(10)
+                continue
+            if args.realtime or not is_file:
+                cap = LiveSource(cap, 1.0 / (cap.get(cv2.CAP_PROP_FPS) or 25.0) if is_file else 0)
             while True:
-                t0 = time.perf_counter()
                 ok, frame = cap.read()
                 if not ok:
                     break
@@ -193,11 +219,13 @@ def main(argv: list[str] | None = None) -> None:
                     log.info("fps=%.1f queued=%d synced=%d %s", fps, queue.size(), syncer.synced, pipe.stats)
                 if args.max_frames and processed >= args.max_frames:
                     raise KeyboardInterrupt
-                if args.realtime and is_file:
-                    time.sleep(max(0.0, period - (time.perf_counter() - t0)))
             cap.release()
-            if not (is_file and args.loop):
+            if is_file and not args.loop:
                 break
+            if not is_file:
+                log.warning("stream ended; connecting again")
+                pipe.flush()
+                time.sleep(2)
             pipe.reset_tracker()
     except KeyboardInterrupt:
         pass

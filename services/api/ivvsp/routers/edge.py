@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -58,12 +58,16 @@ def sync(body: EdgeSyncIn, device: IngestDevice = Depends(require_ingest_token),
     db.add(batch)
     cam.health_status = CameraHealth.ONLINE
     db.flush()
-    audit.record(db, "edge.sync", resource_type="camera", resource_id=cam.id, actor_role="edge_device",
-                 details={"batch_id": batch.id, "received": len(body.events), "inserted": inserted,
-                          "duplicates": dupes, "errors": errors})
+    # An edge device also sends its everyday detections here, one by one. Only a catch-up after an outage is news.
+    after_outage = body.offline_from is not None
+    if after_outage or errors:
+        audit.record(db, "edge.sync", resource_type="camera", resource_id=cam.id, actor_role="edge_device",
+                     details={"batch_id": batch.id, "received": len(body.events), "inserted": inserted,
+                              "duplicates": dupes, "errors": errors})
     db.commit()
-    hub.publish("edge.synced", {"camera_id": str(cam.id), "camera_name": cam.name, "inserted": inserted,
-                                "duplicates": dupes, "errors": errors}, zone_id=cam.zone_id)
+    if after_outage:
+        hub.publish("edge.synced", {"camera_id": str(cam.id), "camera_name": cam.name, "inserted": inserted,
+                                    "duplicates": dupes, "errors": errors}, zone_id=cam.zone_id)
     hub.publish("camera.health", {"camera_id": str(cam.id), "name": cam.name, "status": "online"}, zone_id=cam.zone_id)
     for det in created[-20:]:
         hub.publish("detection.created", _json(detection_dict(det)), zone_id=det.zone_id)
@@ -73,9 +77,9 @@ def sync(body: EdgeSyncIn, device: IngestDevice = Depends(require_ingest_token),
                        errors=errors, error_details=details[:50])
 
 
-@router.get("/batches", summary="Edge sync history")
+@router.get("/batches", summary="What edge devices sent after an outage")
 def batches(user: User = Depends(require("live.view")), db: Session = DB):
-    stmt = select(EdgeSyncBatch).order_by(EdgeSyncBatch.created_at.desc()).limit(100)
+    stmt = select(EdgeSyncBatch).where(or_(EdgeSyncBatch.offline_from.is_not(None), EdgeSyncBatch.errors > 0)).order_by(EdgeSyncBatch.created_at.desc()).limit(100)
     scope = zone_scope(user)
     if scope is not None:
         stmt = stmt.join(Camera, Camera.id == EdgeSyncBatch.camera_id).where(Camera.zone_id.in_(scope))
