@@ -204,6 +204,18 @@ export const toDashAlert = (a) => {
   };
 };
 
+// An accident with the vehicles in it, the vehicles near it, and where they were seen next
+export const toDashAccident = (a) => ({
+  ...toDashAlert(a), occurredAt: ts(a.occurred_at), pictures: a.pictures || [], lat: a.lat, lng: a.lng,
+  vehicles: (a.details?.vehicles || []).map((v) => ({
+    track: v.track_id, plate: fmtPlate(v.plate), type: title(v.type) || 'Vehicle', color: title(v.color) || null, name: vehicleName(v.make, v.model),
+    left: v.left_scene ?? null, leftAfter: v.left_after_s ?? null, detectionId: v.detection_id || null,
+  })),
+  response: a.details?.response || {},
+  witnesses: (a.witnesses || []).map(toDashDetection),
+  seenAfter: (a.seen_after || []).map((d) => ({ ...toDashDetection(d), involved: d.involved, km: d.distance_km })),
+});
+
 // ---------------------------------------------------------------- watchlist
 const WATCH_REASON = { stolen: 'Stolen', wanted: 'Wanted', suspect: 'Suspect', lost_plate: 'Lost plate' };
 const WATCH_STATUS = { active: 'Active', expired: 'Expired', removed: 'Removed', pending_verification: 'Pending' };

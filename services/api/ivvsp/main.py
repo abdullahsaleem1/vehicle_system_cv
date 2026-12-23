@@ -28,10 +28,10 @@ from .deps import user_from_token
 from .jobs import backup_due, close_overdue_visits, escalate_unacknowledged, mark_stale_cameras, run_backup, run_purge
 from .logic import media_root, staff_may_open
 from .metrics import RateLimiter, metrics
-from .models import Evidence, Role
+from .models import AlertType, Evidence, Role
 from .realtime import Client, hub
-from .routers import (alerts, auth, cases, citizen, detections, edge, gates, governance, notifications, public, review, users,
-                      watchlist, webhooks, zones)
+from .routers import (alerts, auth, cases, citizen, detections, edge, gates, governance, notifications, public, review,
+                      safety, users, watchlist, webhooks, zones)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("ivvsp")
@@ -61,6 +61,11 @@ async def _maintenance_loop() -> None:
                 with SessionLocal() as db:
                     if await asyncio.to_thread(_locked, db):
                         await asyncio.to_thread(escalate_unacknowledged, db, settings.alert_escalation_minutes)
+            if settings.accident_escalation_minutes > 0:
+                with SessionLocal() as db:
+                    if await asyncio.to_thread(_locked, db):
+                        await asyncio.to_thread(escalate_unacknowledged, db, settings.accident_escalation_minutes,
+                                                None, AlertType.ACCIDENT)
             with SessionLocal() as db:
                 await asyncio.to_thread(outbox.check_receipts, db)
             if time.time() - last_purge > 24 * 3600:
@@ -182,7 +187,7 @@ app.add_middleware(CORSMiddleware, allow_origins=settings.cors_list, allow_crede
 
 
 for r in (auth, users, zones, detections, alerts, watchlist, cases, citizen, review, notifications,
-          governance, edge, gates, webhooks, public):
+          governance, edge, gates, webhooks, public, safety):
     app.include_router(r.router)
 
 

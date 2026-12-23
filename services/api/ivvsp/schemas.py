@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
@@ -512,7 +512,11 @@ class DescriptionSearch(BaseModel):
 
 
 class AnomalyIngest(BaseModel):
-    """Behavior event from Model 2 (stopped vehicle, wrong way, sudden braking, collision proxy)."""
+    """Event from Model 2: ``accident``, ``wrong_way``, ``stopped_vehicle``, ``sudden_decel`` or ``collision_proxy``.
+
+    ``accident_update`` tells which vehicles of an earlier accident drove away: ``details.accident`` is the
+    ``client_event_id`` of that accident, ``details.vehicles`` lists track_id, left_scene and left_after_s.
+    """
     camera_id: uuid.UUID
     event_type: str
     occurred_at: datetime
@@ -523,6 +527,18 @@ class AnomalyIngest(BaseModel):
     client_event_id: str | None = Field(None, max_length=80, description="Sent again after an outage: stored once")
     details: dict = Field(default_factory=dict)
     snapshot_b64: str | None = None
+    pictures_b64: list[str] = Field(default_factory=list, max_length=4, description="An accident, before to after")
+
+
+class AccidentResponse(BaseModel):
+    outcome: Literal["confirmed", "false_alarm"] | None = None
+    called_1122: bool = False
+    injured: int | None = Field(None, ge=0, le=100)
+    note: str | None = Field(None, max_length=1000)
+
+
+class DriverWarning(BaseModel):
+    message: str | None = Field(None, max_length=500)
 
 
 # ------------------------------------------------------------------ alerts

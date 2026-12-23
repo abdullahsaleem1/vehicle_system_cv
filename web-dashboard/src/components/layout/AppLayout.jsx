@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom';
 import { notification } from '../../utils/toast';
 import AppSidebar from './AppSidebar';
 import AppHeader from './AppHeader';
+import AccidentAlarm from '../common/AccidentAlarm';
 import HelpTips from '../common/HelpTips';
 import { getMenu, matchMenu } from './menuConfig';
 import useAuthStore from '../../store/authStore';
@@ -51,6 +52,7 @@ const AppLayout = ({ children }) => {
   return (
     <Layout style={{ minHeight: '100vh' }}>
       <HelpTips page={page} />
+      {!USE_MOCK_DATA && <AccidentAlarm />}
       <AppSidebar />
       <Layout style={{ minWidth: 0 }}>
         <AppHeader />
