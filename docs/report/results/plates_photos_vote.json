@@ -1,0 +1,428 @@
+{
+ "summary": {
+  "engine": "vote",
+  "images": 46,
+  "exact_match": 43,
+  "exact_match_pct": 93.5,
+  "char_accuracy_pct": 96.9,
+  "unreadable": 1,
+  "wrong_text": 2,
+  "ms_per_image": 315.2
+ },
+ "results": [
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_0968.JPG",
+   "truth": "LEA1856",
+   "pred": "LEA1856",
+   "raw": "LEA1856 | LEA1856",
+   "ocr_conf": 0.987,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_0969.JPG",
+   "truth": "MNA3685",
+   "pred": "MNA3685",
+   "raw": "MNA3685 | MNA3685",
+   "ocr_conf": 0.977,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_0970.JPG",
+   "truth": "LWK5850",
+   "pred": "LWK5850",
+   "raw": "LWK5850 | LWK5850",
+   "ocr_conf": 0.946,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_0971.JPG",
+   "truth": "VR287",
+   "pred": "VR287",
+   "raw": "VR287 | VR287",
+   "ocr_conf": 0.928,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_0971x.jpg",
+   "truth": "MNA2206",
+   "pred": "MNA2206",
+   "raw": "MNA2206 | MNA2206",
+   "ocr_conf": 0.984,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_0973.JPG",
+   "truth": "MND464",
+   "pred": "MND464",
+   "raw": "MND464 | MND464",
+   "ocr_conf": 0.963,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_0973x.jpg",
+   "truth": "BFM731",
+   "pred": "BFM731",
+   "raw": "BFM731 | BFW731 | BFM731",
+   "ocr_conf": 0.944,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_0975.JPG",
+   "truth": "LET5280",
+   "pred": "LET5280",
+   "raw": "LET5280 | LEL5260 | LET5280",
+   "ocr_conf": 0.975,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_0977.JPG",
+   "truth": "LEF2640",
+   "pred": "LEF2640",
+   "raw": "LEF2640 | LEF2640",
+   "ocr_conf": 0.984,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_0979.JPG",
+   "truth": "BRA1408",
+   "pred": "BRA1408",
+   "raw": "BRA1408 | BRA1408",
+   "ocr_conf": 0.984,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_0982.JPG",
+   "truth": "LEB1194",
+   "pred": "LEB1194",
+   "raw": "LEB1194 | LEB1194",
+   "ocr_conf": 0.982,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_0983.JPG",
+   "truth": "MNE103",
+   "pred": "MNE103",
+   "raw": "MNE1003 | MNE103 | MNE 103",
+   "ocr_conf": 0.955,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_0984.JPG",
+   "truth": "LEC1487",
+   "pred": "LEC1487",
+   "raw": "LEC1447 | LEC1487 | LEC 1487",
+   "ocr_conf": 0.933,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_0985.JPG",
+   "truth": "MN484",
+   "pred": "MN484",
+   "raw": "MN484 | MWN484 | MN 484",
+   "ocr_conf": 0.976,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_0988.JPG",
+   "truth": "VX814",
+   "pred": "VX814",
+   "raw": "VX814 | AX814 | ICT VX 814 ISLAMABAD",
+   "ocr_conf": 0.935,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_0989.JPG",
+   "truth": "LE9088",
+   "pred": "LE9088",
+   "raw": "LE9088 | LE9088",
+   "ocr_conf": 0.985,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_0990.JPG",
+   "truth": "MNA5007",
+   "pred": "MNA5007",
+   "raw": "MNA5007 | MNA5007",
+   "ocr_conf": 0.987,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_0992.JPG",
+   "truth": "LEA8999",
+   "pred": "LEA8999",
+   "raw": "LEA1899 | LEA8999 | LEA 17 8929",
+   "ocr_conf": 0.677,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_0994.JPG",
+   "truth": "FSA5750",
+   "pred": "FSA5750",
+   "raw": "FSA5750 | FSA5750",
+   "ocr_conf": 0.988,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_0995.JPG",
+   "truth": "EW080",
+   "pred": "EW080",
+   "raw": "EW080 | EW089 | EW080 ICT ISLAMABAL",
+   "ocr_conf": 0.68,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_0996.JPG",
+   "truth": "BRS1500",
+   "pred": "BRS1500",
+   "raw": "BRS1500 | BRS1500",
+   "ocr_conf": 0.988,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_0997.JPG",
+   "truth": "MNA486",
+   "pred": "MNA7486",
+   "raw": "MNA7486 | MNA488 | MNA 17 486",
+   "ocr_conf": 0.726,
+   "exact": false,
+   "char_acc": 0.857
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_0998.JPG",
+   "truth": "MN4708",
+   "pred": "MN4708",
+   "raw": "MN4708 | MN4708",
+   "ocr_conf": 0.977,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_1001.JPG",
+   "truth": "LED2835",
+   "pred": "LED2835",
+   "raw": "LED2835 | LED2855 | 0 LED2835",
+   "ocr_conf": 0.863,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_1002.JPG",
+   "truth": "AWM072",
+   "pred": "AWM072",
+   "raw": "AWM072 | AW072 | AWM072",
+   "ocr_conf": 0.943,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_1003.JPG",
+   "truth": "MNA3082",
+   "pred": "",
+   "raw": "09MNA30822 | OWA3922 | 09MNA3082",
+   "ocr_conf": 0.279,
+   "exact": false,
+   "char_acc": 0.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_1006.JPG",
+   "truth": "MNF281",
+   "pred": "MNF281",
+   "raw": "MNF281 | MNE281 | MNF 281",
+   "ocr_conf": 0.971,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_1007.JPG",
+   "truth": "AZF292",
+   "pred": "AZF292",
+   "raw": "AZF292 | AZF292",
+   "ocr_conf": 0.934,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_1008.JPG",
+   "truth": "BB3914",
+   "pred": "BB3914",
+   "raw": "BB3914 | AAB3914 | BB 3914 PESHAWAR",
+   "ocr_conf": 0.96,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_1009.JPG",
+   "truth": "LEC3740",
+   "pred": "LEC3740",
+   "raw": "LEC3740 | LEC3740",
+   "ocr_conf": 0.987,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_1010.JPG",
+   "truth": "MLE4008",
+   "pred": "MLE4008",
+   "raw": "MLE4008 | MLD4008 | MLE 4008",
+   "ocr_conf": 0.979,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_1011.JPG",
+   "truth": "MN913",
+   "pred": "MN913",
+   "raw": "MN913 | MN913",
+   "ocr_conf": 0.984,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_1014.JPG",
+   "truth": "MND486",
+   "pred": "MND486",
+   "raw": "MND486 | MND486",
+   "ocr_conf": 0.97,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_1015.JPG",
+   "truth": "MND486",
+   "pred": "MND486",
+   "raw": "MND486 | MND486",
+   "ocr_conf": 0.979,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_1018.JPG",
+   "truth": "LEJ1637",
+   "pred": "LEJ1637",
+   "raw": "LEJ1637 | LED5630 | LEJ 15 1637",
+   "ocr_conf": 0.923,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_1019.JPG",
+   "truth": "MN4480",
+   "pred": "MN4480",
+   "raw": "MN44480 | MN4480 | MN 14 4480",
+   "ocr_conf": 0.946,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_1020.JPG",
+   "truth": "LE3161",
+   "pred": "LE3161",
+   "raw": "LE3161 | LE3161",
+   "ocr_conf": 0.983,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_1022.JPG",
+   "truth": "MND357",
+   "pred": "MND357",
+   "raw": "MND3377 | MND357 | MND 357",
+   "ocr_conf": 0.951,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_1023.JPG",
+   "truth": "MND357",
+   "pred": "MND357",
+   "raw": "MND3357 | MND357 | MND 7 357",
+   "ocr_conf": 0.949,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_1026.JPG",
+   "truth": "LEC917",
+   "pred": "LEC917",
+   "raw": "LEC1917 | LEC917 | LEC 16 917",
+   "ocr_conf": 0.921,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_1027.JPG",
+   "truth": "LEH6314",
+   "pred": "LEH6314",
+   "raw": "LEH63144 | LEH6314 | LEH15 6314",
+   "ocr_conf": 0.818,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_1028.JPG",
+   "truth": "LEA2363",
+   "pred": "LBA9363",
+   "raw": "LBA9363 | LE3363 | LEAR 2363",
+   "ocr_conf": 0.632,
+   "exact": false,
+   "char_acc": 0.714
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_1030.JPG",
+   "truth": "AV705",
+   "pred": "AV705",
+   "raw": "AV705 | AV405 | ICT AV 705 ISLAMABAD",
+   "ocr_conf": 0.979,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_1032.JPG",
+   "truth": "LED4509",
+   "pred": "LED4509",
+   "raw": "LED4509 | LED4509",
+   "ocr_conf": 0.968,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_1033.JPG",
+   "truth": "LEE3136",
+   "pred": "LEE3136",
+   "raw": "LEE3136 | LEE3136",
+   "ocr_conf": 0.983,
+   "exact": true,
+   "char_acc": 1.0
+  },
+  {
+   "image": "Pakistani License Number Plates Data/Cars/DSC_1034.JPG",
+   "truth": "LEB3766",
+   "pred": "LEB3766",
+   "raw": "LEB3366 | LEB3766 | LEB-13 3766",
+   "ocr_conf": 0.959,
+   "exact": true,
+   "char_acc": 1.0
+  }
+ ]
+}

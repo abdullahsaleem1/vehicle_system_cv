@@ -42,11 +42,11 @@ We are thankful to our families and friends, whose encouragement, patience and m
 >> Date: ________________
 
 === Abstract
-Vehicle crime and traffic disorder are growing problems in the cities of Pakistan, and the camera systems that exist today depend almost entirely on reading number plates. When a plate is dirty, damaged, badly lit, blurred or deliberately changed, these systems lose the vehicle. Citizens, for their part, have no simple and verifiable way to report a suspicious vehicle or a stolen plate to the people who could act on it.
+Vehicle crime and traffic disorder are growing problems in the cities of Pakistan, and the camera systems that exist today depend almost entirely on reading number plates. When a plate is dirty, damaged, badly lit, blurred or deliberately changed, these systems lose the vehicle. Gated towns, where many families now live, still write visitors in a register at each gate. Citizens, for their part, have no simple and verifiable way to report a suspicious vehicle or a stolen plate to the people who could act on it.
 
-This project designs, builds and tests the Intelligent Vehicle Verification, Surveillance & Public Safety Platform (IVVSP). Camera video is processed by a vision service that detects and tracks vehicles with YOLO11 and ByteTrack, finds number plates with a detector fine-tuned on Pakistani plates, and reads them with an ensemble of EasyOCR and a recogniser trained by the team. The service also records each vehicle's type and colour and a 512-value appearance signature, so a vehicle can still be followed between cameras when its plate cannot be read. A FastAPI back end with PostgreSQL stores every detection, applies watchlist, cloned-plate and behaviour-anomaly rules, raises alerts and supports a full case workflow. Officers and administrators use a React dashboard with role-based access, two-factor sign-in and a tamper-evident audit log; citizens use an Expo (React Native) app to check a plate, report suspicious vehicles and stolen plates, file traffic complaints by text or voice, and register their own vehicles for monitoring. An edge agent keeps working when the network fails and uploads its queue when the link returns.
+This project designs, builds and tests the Intelligent Vehicle Verification, Surveillance & Public Safety Platform (IVVSP). A vision service detects and tracks vehicles with YOLO11 and ByteTrack, finds number plates with a detector fine-tuned on Pakistani plates, and lets three readers vote on the text, one of them trained by the team. An image model (OpenCLIP) with small heads trained by the team records the colour, body type, make and model of each vehicle and a 512-value appearance signature, so a vehicle can still be found when its plate cannot be read. A FastAPI back end with PostgreSQL applies rules for watchlisted and cloned plates, plates on the wrong vehicle, speed, unusual gate visits, wrong-way driving and stopping, raises alerts and supports a full case workflow. A society can have several gates: the platform joins entries and exits into visits, whichever gates are used, and handles residents and visitor passes. Seven staff roles with editable permissions work in a React dashboard with two-factor sign-in and a tamper-evident audit log. Citizens use an app and a website, in English and Urdu, to check a plate, report vehicles and incidents by text or voice, and follow what happens to each report. A gate computer keeps working when the network fails and uploads its queue when the link returns.
 
-The system was evaluated on real Lahore traffic video and on a set of 46 photographs of Pakistani plates. The plate reader reads 95.7% of the photographed plates exactly (99.1% of characters), the full vision pipeline runs at 22.4 frames per second on a 4 GB laptop GPU, and the API served 500 simulated users at 205 requests per second with a 95th-percentile latency of 69 ms and no errors. All 518 automated tests pass. The platform shows that a multi-signal, citizen-connected approach to vehicle verification is practical on modest, locally hosted hardware.
+The final version reads 43 of 46 photographs of Pakistani plates exactly (93.5%), and in live video from two fixed cameras it read the plates of 59 of 65 passing vehicles. The complete vision pipeline runs at 6.2 frames per second on a four-core processor without a graphics card. The API served 500 simulated users at 216 requests per second with a 95th-percentile response of 41 ms and no errors, and every main query answers within 350 ms on ten million detections. All <<TOTAL>> automated tests pass. The platform installs on one server with Docker. The project shows that a multi-signal, citizen-connected approach to vehicle verification is practical on modest, locally hosted hardware.
 
 === Area of Project
 This project covers the following areas of Computer Science and Software Engineering:
@@ -64,11 +64,13 @@ This project covers the following areas of Computer Science and Software Enginee
 Table: Technologies used
 | Category | Technologies |
 | Web front end | React 19, Vite 8, Ant Design 6, Leaflet maps (react-leaflet 5) |
-| Mobile front end | Expo SDK 58 (React Native 0.88), React Native Paper 5, Expo Router |
+| Citizen app and website | Expo SDK 58 (React Native 0.88), React Native Paper 5, Expo Router; one code base, English and Urdu |
+| Public site | Static HTML and CSS built with a small Node.js script, English and Urdu |
 | Back end | Python 3.12, FastAPI 0.168, SQLAlchemy 2.1, Pydantic 2.14, Uvicorn |
 | Database | PostgreSQL 17 |
-| AI / ML | Ultralytics 8.4 (YOLO11, ByteTrack), PyTorch 2.15 with CUDA, OpenCV 5.1, EasyOCR 1.7, faster-whisper 1.2 |
-| Real time | WebSockets (FastAPI) |
+| AI / ML | Ultralytics 8.4 (YOLO11, ByteTrack), PyTorch 2.15, OpenCV 5.1, OpenCLIP (ViT-B/16), EasyOCR 1.7, fast-plate-ocr, faster-whisper 1.2 |
+| Real time and messages | WebSockets, Expo push service, signed webhooks |
+| Deployment | Docker Compose, Caddy (HTTPS), GitHub Actions |
 | Security | JWT, bcrypt, TOTP two-factor authentication, AES-256-GCM, SHA-256 hash chain |
 | Testing | pytest, coverage.py, custom load generator |
 | Version control and tools | Git, GitHub, Visual Studio Code, Chrome DevTools, Expo Go |

@@ -1,0 +1,58 @@
+{
+  "video": "Set01.mp4",
+  "resolution": "1920x1080",
+  "frames": 300,
+  "gpu": "cpu",
+  "gpu_peak_memory_mb": null,
+  "machine": "x86_64, 3 threads",
+  "full_pipeline_per_frame": {
+    "n": 300,
+    "mean_ms": 161.3,
+    "p50_ms": 122.9,
+    "p95_ms": 365.1,
+    "max_ms": 775.0
+  },
+  "full_pipeline_fps": 6.2,
+  "vehicle_detection_tracking_per_frame": {
+    "n": 100,
+    "mean_ms": 115.0,
+    "p50_ms": 114.5,
+    "p95_ms": 121.8,
+    "max_ms": 123.2
+  },
+  "plate_detection_full_frame_1080p_imgsz1280": {
+    "n": 100,
+    "mean_ms": 62.8,
+    "p50_ms": 62.6,
+    "p95_ms": 66.4,
+    "max_ms": 92.9
+  },
+  "plate_detection_per_vehicle_crop": {
+    "n": 120,
+    "mean_ms": 32.2,
+    "p50_ms": 29.4,
+    "p95_ms": 56.7,
+    "max_ms": 69.1
+  },
+  "ocr_per_plate": {
+    "n": 79,
+    "mean_ms": 139.6,
+    "p50_ms": 140.0,
+    "p95_ms": 180.0,
+    "max_ms": 361.9
+  },
+  "vehicle_details_per_vehicle": {
+    "n": 120,
+    "mean_ms": 105.2,
+    "p50_ms": 104.8,
+    "p95_ms": 109.1,
+    "max_ms": 171.5
+  },
+  "pipeline_stats": {
+    "frames": 320,
+    "tracks": 10,
+    "reported": 10,
+    "plates": 9,
+    "incidents": 0
+  }
+}

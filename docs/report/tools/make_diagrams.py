@@ -22,26 +22,26 @@ def architecture():
     fig, ax = canvas(15, 10.2, "IVVSP system architecture")
     # clients
     group(ax, 0.3, 8.0, 14.4, 1.75, "Presentation tier")
-    dash = box(ax, 0.7, 8.25, 4.2, 1.15, "Web dashboard (React)\nsuper admin · zone admin · officer\nlive map, alerts, cases, analytics", "client")
-    mob = box(ax, 5.4, 8.25, 4.2, 1.15, "Citizen app (React Native, Expo)\nvehicle status, reports, complaints,\nmy vehicles, notifications", "client")
-    docs = box(ax, 10.1, 8.25, 4.2, 1.15, "OpenAPI docs /docs\nmachine-readable contract\nfor both client teams", "ext")
+    dash = box(ax, 0.7, 8.25, 4.2, 1.15, "Staff console (React)\nseven roles, one permission list\nlive map, alerts, gates, cases", "client")
+    mob = box(ax, 5.4, 8.25, 4.2, 1.15, "Citizen app and website (Expo)\nEnglish and Urdu · plate check,\nreports, passes, my vehicles", "client")
+    docs = box(ax, 10.1, 8.25, 4.2, 1.15, "Public site (static HTML)\nEnglish and Urdu, contact form,\nlinks to app and console", "client")
 
     # API
-    group(ax, 0.3, 3.55, 14.4, 4.15, "Application tier: IVVSP API (FastAPI, Python 3.12) · 4 worker processes")
+    group(ax, 0.3, 3.55, 14.4, 4.15, "Application tier: IVVSP API (FastAPI, Python 3.12) · 1 to 4 worker processes")
     rows = [
         ("Auth & RBAC\nJWT 60 min / 7 day refresh\nbcrypt-12, two-factor, lockout", "api"),
-        ("Zones & cameras\nGeoJSON zones, stream check\nheartbeats, health", "api"),
-        ("Detections & Re-ID\ningest, search, travel path\ncosine similarity", "api"),
-        ("Rule engine\nwatchlist hit, clone plate\n(speed > 120 km/h), sightings", "api"),
+        ("Zones, gates & cameras\nstream check, device keys,\nlanes, heartbeats", "api"),
+        ("Detections & matching\ningest, search by plate or words,\ntravel path, similarity", "api"),
+        ("Rule engine\nwatchlist, clone, mismatch,\nspeed, unusual visit", "api"),
     ]
     xs = [0.6, 4.1, 7.6, 11.1]
     for (t, k), x in zip(rows, xs):
         box(ax, x, 5.95, 3.2, 1.2, t, k, size=8.8)
     rows2 = [
-        ("Alerts & cases\nlifecycle, assignment,\nevidence (SHA-256), notes", "api"),
-        ("Citizen services\nreports, complaints,\nvehicle status, advisories", "api"),
+        ("Alerts & cases\nauto-escalation, assignment,\nevidence (SHA-256), archive", "api"),
+        ("Citizens & residents\nreports, complaints, status,\nvisitor passes, advisories", "api"),
         ("Governance\nappend-only audit, privacy,\nretention purge, backups", "api"),
-        ("Real-time hub\nWebSocket /ws, events via\nPostgreSQL LISTEN/NOTIFY", "api"),
+        ("Real-time hub & outbox\nWebSocket, LISTEN/NOTIFY,\nphone push, signed webhooks", "api"),
     ]
     for (t, k), x in zip(rows2, xs):
         box(ax, x, 4.55, 3.2, 1.2, t, k, size=8.8)
@@ -49,19 +49,19 @@ def architecture():
     sec = box(ax, 7.6, 3.75, 6.7, 0.6, "Security: AES-256-GCM PII, rate limit 100/min/IP, security headers", "note", size=8.8)
 
     # data
-    db = cylinder(ax, 7.0, 0.35, 3.4, 1.55, "PostgreSQL 17\n22 tables · audit trigger\nNOTIFY bus · daily pg_dump", "data")
+    db = cylinder(ax, 7.0, 0.35, 3.4, 1.55, "PostgreSQL 17\n35 tables · audit trigger\nNOTIFY bus · daily pg_dump", "data")
     media = cylinder(ax, 10.8, 0.35, 3.5, 1.55, "Media store\nsnapshots, evidence,\naudio (protected URLs)", "data")
 
     # AI tier
-    group(ax, 0.3, 0.1, 4.5, 3.2, "AI tier (GPU 4 GB) · RTSP / video in")
-    vw = box(ax, 0.55, 1.95, 4.0, 1.0, "Vision worker (per camera)\nYOLO11m + ByteTrack · plate YOLO\nEasyOCR · colour · Re-ID 512-d", "ai", size=8.6)
+    group(ax, 0.3, 0.1, 4.5, 3.2, "AI tier (GPU or CPU) · RTSP / video in")
+    vw = box(ax, 0.55, 1.95, 4.0, 1.0, "Vision worker (per camera)\nYOLO11m + ByteTrack · plate YOLO\n3 plate readers · OpenCLIP details", "ai", size=8.6)
     edge = box(ax, 0.55, 1.05, 4.0, 0.75, "Edge agent: same pipeline,\nSQLite queue, batch sync", "edge", size=8.6)
-    m2 = box(ax, 0.55, 0.25, 4.0, 0.65, "Model 2 behaviour + bridge\nwrong-way, stopped, braking", "ai", size=8.6)
+    m2 = box(ax, 0.55, 0.25, 4.0, 0.65, "Model 2 behaviour rules on lanes\nwrong way, stopping", "ai", size=8.6)
 
     # arrows
     arrow(ax, side(dash, "bottom"), (2.2, 7.15), "HTTPS REST + WebSocket", size=8)
     arrow(ax, side(mob, "bottom"), (7.1, 7.15), "REST (multipart) + WebSocket", size=8)
-    arrow(ax, side(docs, "bottom"), (12.7, 7.15), "OpenAPI 3", size=8, ls="--")
+    arrow(ax, side(docs, "bottom"), (12.7, 7.15), "links, contact form", size=8)
     arrow(ax, (8.7, 3.75), side(db, "top"), "SQLAlchemy 2 / psycopg 3", both=True, size=8)
     arrow(ax, (11.6, 3.75), side(media, "top"), "files", size=8)
     bus_x = 5.15
@@ -69,34 +69,35 @@ def architecture():
         x, y = side(b, "right")
         ax.plot([x, bus_x], [y, y], color=LINE, lw=1.2, zorder=1)
     arrow(ax, (bus_x, side(m2, "right")[1]), (bus_x, 3.55), None)
-    ax.text(bus_x + 0.12, 1.75, "HTTP\nX-Ingest-Token\n/ingest/*\n/edge/sync",
+    ax.text(bus_x + 0.12, 1.75, "HTTP(S)\ndevice key\n/ingest/*\n/edge/sync",
             fontsize=7.6, color=INK, va="center", ha="left")
     save(fig, "architecture")
 
 
 # ============================================================================ deployment
 def deployment():
-    fig, ax = canvas(14, 8.6, "Deployment (demonstration setup: one laptop on a Wi-Fi LAN)")
-    group(ax, 0.3, 0.3, 9.4, 7.6, "Laptop: Windows 11, Xeon 8-core, 31 GB RAM, Quadro T2000 4 GB")
-    pg = box(ax, 0.6, 0.6, 4.2, 1.6, "PostgreSQL 17 (portable)\n127.0.0.1:5433\ndata: infra/pgdata\nbackups: infra/backups (daily)", "data", size=8.6)
-    api = box(ax, 0.6, 2.6, 4.2, 2.1, "uvicorn: IVVSP API\n0.0.0.0:8080 · 4 worker processes\nFastAPI app ivvsp.main\nfaster-whisper (CPU)\nmedia: services/api/media", "api", size=8.6)
-    w1 = box(ax, 5.2, 5.25, 4.2, 1.15, "Vision worker: camera 1\nGPU · preview :8090/stream.mjpg", "ai", size=8.6)
-    w2 = box(ax, 5.2, 3.9, 4.2, 1.15, "Vision worker: camera 2\nGPU · preview :8091/stream.mjpg", "ai", size=8.6)
-    ed = box(ax, 5.2, 2.55, 4.2, 1.15, "Edge agent: camera 3\nSQLite queue (services/vision/cache)", "edge", size=8.6)
-    br = box(ax, 5.2, 1.2, 4.2, 1.15, "Model 2 bridge\nevents.json → anomalies", "ai", size=8.6)
-    vid = box(ax, 0.6, 5.25, 4.2, 2.2, "Camera sources\nRTSP streams, or demo videos\n(demo/videos/*.mp4)\nplayed in real time, looped", "ext", size=8.6)
-
-    group(ax, 10.1, 0.3, 3.6, 7.6, "Same Wi-Fi network")
-    br1 = box(ax, 10.35, 5.2, 3.1, 1.6, "Browser\nReact dashboard\n(team member laptop)", "client", size=8.6)
-    ph = box(ax, 10.35, 2.6, 3.1, 1.6, "Android / iOS phone\nExpo Go: citizen app", "client", size=8.6)
-
-    arrow(ax, side(api, "bottom"), side(pg, "top"), "TCP 5433", size=8)
-    arrow(ax, side(vid, "right"), side(w1, "left"), "frames", size=8)
-    for b in (w1, w2, ed, br):
-        arrow(ax, side(b, "left"), (4.8, 3.65), None, rad=0.1)
-    ax.text(4.95, 4.25, "HTTP :8080\nX-Ingest-Token", fontsize=7.5, color=INK, ha="center")
-    arrow(ax, side(br1, "left"), (9.4, 6.4), "HTTP/WS :8080\nMJPEG :8090", size=7.5, label_pos=0.4, offset=(0, 0.25))
-    arrow(ax, side(ph, "left"), (4.8, 4.3), "HTTP/WS :8080 (LAN IP)", size=7.5, rad=-0.25, label_pos=0.3, offset=(0, 0.35))
+    fig, ax = canvas(15, 8.8, "Deployment: one server with Docker Compose, gate computers and web clients")
+    group(ax, 0.3, 0.3, 3.7, 7.7, "Users (any network)")
+    cl = [box(ax, 0.55, y, 3.2, 1.3, t, "client", size=8.6) for y, t in (
+        (6.05, "Browser\nstaff console\nconsole.<domain>"), (4.4, "Browser or phone\nresidents\' website\napp.<domain>"),
+        (2.75, "Android / iOS phone\nIVVSP app (Expo)"), (1.1, "Browser\npublic site\n<domain>"))]
+    group(ax, 4.5, 0.3, 6.6, 7.7, "Server: Docker Compose (deploy/compose.yaml)")
+    web = box(ax, 4.8, 5.85, 6.0, 1.45, "web: Caddy\nHTTPS (TLS 1.2 and 1.3), certificates\nserves the three sites, passes api.<domain> on", "note", size=8.8)
+    api = box(ax, 4.8, 3.6, 6.0, 1.55, "api: IVVSP API (Uvicorn, FastAPI)\nspeech to text, clean-up, escalation, outbox\nvolumes: media, models, backups", "api", size=8.8)
+    db = box(ax, 4.8, 1.0, 2.8, 1.75, "db: PostgreSQL 17\nvolume: db\nnot open to the network", "data", size=8.6)
+    cams = box(ax, 8.0, 1.0, 2.8, 1.75, "cameras (optional)\none vision worker\nfor each camera", "ai", size=8.6)
+    group(ax, 11.6, 0.3, 3.1, 7.7, "Society gates")
+    edge = box(ax, 11.85, 5.0, 2.6, 2.0, "Gate computer\nedge agent\nSQLite queue\n(72 h tested)", "edge", size=8.6)
+    cam = box(ax, 11.85, 1.0, 2.6, 1.75, "IP cameras\nentry and exit\nRTSP", "ext", size=8.6)
+    for b in cl:
+        arrow(ax, side(b, "right"), side(web, "left"), None, rad=0.0)
+    ax.text(4.25, 7.6, "HTTPS 443", fontsize=8, color=INK, ha="center")
+    arrow(ax, side(web, "bottom"), side(api, "top"), "HTTP + WebSocket 8080 (inside)", size=8)
+    arrow(ax, (6.2, 3.6), side(db, "top"), "SQL 5432 (inside)", size=8)
+    arrow(ax, side(cams, "top"), (9.4, 3.6), "device key", size=8)
+    arrow(ax, side(cam, "left"), side(cams, "right"), "RTSP", size=8)
+    arrow(ax, side(cam, "top"), side(edge, "bottom"), "RTSP", size=8)
+    arrow(ax, side(edge, "left"), side(web, "right"), "HTTPS\nbatches", size=8)
     save(fig, "deployment")
 
 
@@ -106,17 +107,17 @@ def dfd0():
     core = box(ax, 4.6, 3.3, 3.8, 1.8, "0\nIVVSP\nIntelligent Vehicle Verification\n& Surveillance Platform", "api", size=9)
     ents = {
         "cit": box(ax, 0.3, 6.3, 3.2, 1.0, "Citizen", "ext"),
-        "adm": box(ax, 9.5, 6.3, 3.2, 1.0, "Zone admin / Officer", "ext"),
+        "adm": box(ax, 9.5, 6.3, 3.2, 1.0, "Society staff\n(admins, operators, guards, officers)", "ext"),
         "sup": box(ax, 9.5, 0.6, 3.2, 1.0, "Super admin", "ext"),
         "cam": box(ax, 0.3, 0.6, 3.2, 1.0, "Camera / edge device", "ext"),
-        "reg": box(ax, 4.9, 0.3, 3.2, 0.9, "Vehicle registry\n(simulated NADRA)", "ext"),
+        "reg": box(ax, 4.9, 0.3, 3.2, 0.9, "Vehicle registry\n(demo data)", "ext"),
     }
     c = center(core)
-    arrow(ax, side(ents["cit"], "right"), (4.6, 4.9), "registration, reports,\ncomplaints (text/voice), plates", size=7.5, label_pos=0.45)
+    arrow(ax, side(ents["cit"], "right"), (4.6, 4.9), "registration, reports, passes,\ncomplaints (text/voice), plates", size=7.5, label_pos=0.45)
     arrow(ax, (4.6, 4.5), side(ents["cit"], "bottom"), "status, sightings,\nnotifications, advisories", size=7.5, rad=-0.2, label_pos=0.55)
-    arrow(ax, side(ents["adm"], "left"), (8.4, 4.9), "alert actions, cases,\nwatchlist, reviews", size=7.5, label_pos=0.45)
+    arrow(ax, side(ents["adm"], "left"), (8.4, 4.9), "alert actions, cases, gate\nentries, passes, reviews", size=7.5, label_pos=0.45)
     arrow(ax, (8.4, 4.5), side(ents["adm"], "bottom"), "live detections, alerts,\nsearch results, evidence", size=7.5, rad=0.2, label_pos=0.55)
-    arrow(ax, side(ents["sup"], "left"), (8.4, 3.5), "zones, cameras, users,\nprivacy settings", size=7.5, label_pos=0.45)
+    arrow(ax, side(ents["sup"], "left"), (8.4, 3.5), "zones, gates, cameras, users,\nroles, privacy settings", size=7.5, label_pos=0.45)
     arrow(ax, (8.4, 3.35), side(ents["sup"], "top"), "audit log, health,\nexports", size=7.5, rad=0.25, label_pos=0.6)
     arrow(ax, side(ents["cam"], "right"), (4.6, 3.5), "video → detections,\nanomalies, heartbeats,\noffline batches", size=7.5, label_pos=0.45)
     arrow(ax, side(ents["reg"], "top"), (6.5, 3.3), "registration records", size=7.5, label_pos=0.5)
@@ -135,27 +136,27 @@ def dfd1():
     mid = lambda c: cols[c] + 1.75                # x of a store's centre (stores sit right of centre)  # noqa: E731
 
     p8 = P(0, R1, "8.0 Edge sync\nbatch upload,\ndeduplicate")
-    p2 = P(1, R1, "2.0 Process detections\ningest, plate normalise,\nattributes, Re-ID")
-    p3 = P(2, R1, "3.0 Evaluate rules\nwatchlist, clone speed,\ncitizen sightings")
+    p2 = P(1, R1, "2.0 Process detections\ningest, plate normalise,\ndetails, gate log")
+    p3 = P(2, R1, "3.0 Evaluate rules\nwatchlist, clone, mismatch,\nspeed, unusual visit")
     p4 = P(3, R1, "4.0 Manage alerts\nacknowledge, escalate,\ndismiss, link to case")
     p1 = P(0, R2, "1.0 Authenticate\nregister, OTP, login,\nRBAC + zone scope")
-    p6 = P(1, R2, "6.0 Citizen services\nstatus check, reports,\ncomplaints, my vehicles")
-    p7 = P(2, R2, "7.0 Governance\naudit, privacy purge,\nhealth, backups")
+    p6 = P(1, R2, "6.0 Citizen services\nstatus check, reports,\ncomplaints, passes")
+    p7 = P(2, R2, "7.0 Governance\naudit, retention, roles,\nhealth, backups")
     p5 = P(3, R2, "5.0 Manage cases\nassign, notes, evidence,\nstatus, closing summary")
 
-    d2 = D(1, S1, "D2 Detections")
+    d2 = D(1, S1, "D2 Detections / visits")
     d3 = D(2, S1, "D3 Watchlist")
     d4 = D(3, S1, "D4 Alerts")
     d1 = D(0, S2, "D1 Users / tokens")
     d6 = D(1, S2, "D6 Reports / complaints")
     d7 = D(2, S2, "D7 Audit log")
     d5 = D(3, S2, "D5 Cases / evidence")
-    d8 = D(1, 2.1, "D8 Registry (simulated)")
+    d8 = D(1, 2.1, "D8 Registry (demo)")
 
     edg = E(0.9, 9.55, "Edge agent")
     cam = E(5.3, 9.55, "Vision worker")
     cit = E(2.9, 0.9, "Citizen")
-    adm = E(17.1, 6.45, "Admin / Officer")
+    adm = E(17.1, 6.45, "Society staff")
 
     down = lambda p, c, label="": arrow(ax, (mid(c), p[1]), (mid(c), p[1] - 0.6), label, size=7.5)  # noqa: E731
     arrow(ax, side(edg, "bottom"), (edg[0] + 1.15, R1 + 1.15), "offline batch", size=7.5)
@@ -174,7 +175,7 @@ def dfd1():
     arrow(ax, side(cit, "top"), side(p6, "left"), "reports, voice,\nplate query", size=7.5, label_pos=0.3, offset=(0.75, 0))
     arrow(ax, side(d8, "right"), side(p6, "right"), "registration", size=7.5, rad=0.3, offset=(0.75, 0))
     arrow(ax, side(p6, "right"), side(p7, "left"), "events", size=7.5)
-    arrow(ax, (cols[1] + 2.9, R2 + 1.15), side(d3, "left"), "stolen plate →\nwatchlist", size=7.5, label_pos=0.72,
+    arrow(ax, (cols[1] + 2.9, R2 + 1.15), side(d3, "left"), "confirmed stolen\nplate → watchlist", size=7.5, label_pos=0.72,
           offset=(0.2, -0.25))
     arrow(ax, (cols[2] + 0.15, R1), (cols[1] + 2.75, R2 + 1.15), "sighting →\nnotify owner", size=7.5,
           label_pos=0.22, offset=(-0.65, 0))
@@ -225,9 +226,9 @@ def seq_detection():
         ("app", "Owner's app", "client")], [
         ("cam", "vw", "frame (1080p)"),
         ("vw", "vw", "YOLO11 + ByteTrack: vehicle track"),
-        ("vw", "vw", "plate YOLO + EasyOCR (until confident)"),
-        ("vw", "vw", "type, colour, 512-d embedding"),
-        ("vw", "api", "POST /ingest/detections (X-Ingest-Token)"),
+        ("vw", "vw", "plate YOLO + three readers vote (until confident)"),
+        ("vw", "vw", "type, colour, make, 512-value signature"),
+        ("vw", "api", "POST /ingest/detections (device key)"),
         ("api", "db", "INSERT detection (+ snapshot file)"),
         ("api", "db", "active watchlist entry? last sighting?"),
         ("db", "api", "hit: LEF3503 stolen", "return"),
@@ -250,12 +251,12 @@ def seq_report():
         ("api", "fs", "save files (type check, 50 MB cap, SHA-256)"),
         ("api", "db", "zone from GPS (point-in-polygon)"),
         ("api", "db", "INSERT report RPT-… · evidence"),
-        ("api", "db", "INSERT watchlist (stolen, active)"),
+        ("api", "db", "INSERT watchlist (stolen, pending verification)"),
         ("api", "hub", "notify zone admins"),
         ("hub", "za", "notification.created"),
         ("api", "cit", "201 {reference, status: pending}", "return"),
         ("za", "api", "POST /review/reports/{id} (verify ownership)"),
-        ("api", "db", "keep or remove watchlist entry · audit"),
+        ("api", "db", "activate or remove watchlist entry · audit"),
         ("api", "hub", "notify citizen of decision"),
     ])
 
@@ -302,7 +303,7 @@ def state_case():
         ("prog", "rev", "submit for review", {}),
         ("rev", "closed", "approve (admin,\nnotes required)", {}),
         ("rev", "prog", "return with comments", {"from": "bottom", "to": "bottom", "rad": -0.45, "pos": 0.5, "off": (0, -0.55)}),
-        ("closed", "prog", "re-open (admin)", {"from": "top", "to": "top", "rad": 0.35, "off": (0, 0.6)}),
+        ("closed", "prog", "re-open (admin, until archived)", {"from": "top", "to": "top", "rad": 0.35, "off": (0, 0.6)}),
         ("open", "closed", "close as no action (admin)", {"from": "bottom", "to": "bottom", "rad": 0.32, "off": (0, -1.35)}),
     ], size=(12.6, 6.2))
 
@@ -319,7 +320,7 @@ def state_alert():
         ("esc", "closed", "close", {}),
         ("new", "closed", "dismiss (false positive)", {"from": "bottom", "to": "bottom", "rad": 0.3, "off": (0, -1.3)}),
         ("ack", "closed", "close / dismiss", {"from": "top", "to": "top", "rad": -0.3, "off": (0, 0.85)}),
-        ("new", "esc", "escalate", {"from": "top", "to": "top", "rad": -0.25, "off": (0, 0.6)}),
+        ("new", "esc", "escalate (by staff, or automatically after 30 min)", {"from": "top", "to": "top", "rad": -0.25, "pos": 0.4, "off": (0, 0.55)}),
     ], size=(12.8, 6.2))
 
 
@@ -340,9 +341,9 @@ def activity_vision():
             arrow(ax, side(prev, "bottom"), side(b, "top"))
         prev, y = b, y - 1.25
         blocks.append(b)
-    d1 = box(ax, 2.8, y, 4.4, 0.85, "Plate confident yet?\n(OCR conf ≥ 0.55, max 8 tries)", "note", size=8.8, bold_first=False)
+    d1 = box(ax, 2.8, y, 4.4, 0.85, "Plate confident yet?\n(one read ≥ 0.9, or reads adding to 2.0)", "note", size=8.8, bold_first=False)
     arrow(ax, side(prev, "bottom"), side(d1, "top"))
-    ocr = box(ax, 6.0, y - 1.5, 3.6, 1.0, "every 3rd frame: plate YOLO\non crop → EasyOCR (2 passes)\n→ PK format 2-4 letters + 2-5 digits", "ai", size=8.2, bold_first=False)
+    ocr = box(ax, 6.0, y - 1.5, 3.6, 1.0, "every 0.12 s: plate YOLO on crop\n→ readers vote → PK format\n2-3 letters + 3-4 digits", "ai", size=8.2, bold_first=False)
     arrow(ax, side(d1, "right"), side(ocr, "top"), "no", size=8, rad=-0.3)
     rep = box(ax, 0.3, y - 1.5, 4.2, 1.0, "report now\n(low alert latency)", "api", size=8.8, bold_first=False)
     arrow(ax, side(d1, "left"), side(rep, "top"), "yes, report once", size=8, rad=0.3)
@@ -351,7 +352,7 @@ def activity_vision():
     arrow(ax, side(ocr, "bottom"), side(d2, "right"), None, rad=-0.3)
     arrow(ax, side(d2, "left"), (0.6, y2 + 0.43), None)
     ax.text(0.7, y2 + 0.62, "no: next frame", fontsize=8, color=INK)
-    fin = box(ax, 2.0, y2 - 1.5, 6.0, 1.0, "Build detection: plate, type (majority vote), colour (HSV),\n512-d Re-ID embedding, snapshot + plate crop (JPEG)", "ai", size=8.6, bold_first=False)
+    fin = box(ax, 2.0, y2 - 1.5, 6.0, 1.0, "Build detection: plate, type (majority vote), colour, body, make and model,\n512-value signature (OpenCLIP), snapshot + plate crop (JPEG)", "ai", size=8.6, bold_first=False)
     arrow(ax, side(d2, "bottom"), side(fin, "top"), "yes (if not yet reported)", size=8)
     arrow(ax, side(rep, "bottom"), side(fin, "left"), None, rad=0.25)
     snk = box(ax, 2.0, y2 - 3.0, 6.0, 0.95, "Sink: live worker → POST /ingest/detections\nedge agent → SQLite queue → /edge/sync", "api", size=8.6, bold_first=False)
@@ -364,28 +365,28 @@ def components():
     fig, ax = canvas(15, 8.8, "Component diagram (code modules)")
     group(ax, 0.3, 3.3, 9.2, 5.0, "services/api/ivvsp")
     comps = [
-        (0.6, 6.7, "routers/*\n12 routers, 96 endpoints"), (3.6, 6.7, "deps.py\nauth, RBAC, zone scope"),
+        (0.6, 6.7, "routers/*\n15 modules, 151 endpoints"), (3.6, 6.7, "deps.py · permissions.py\nroles, zone and gate scope"),
         (6.6, 6.7, "schemas.py\nPydantic contract"),
-        (0.6, 5.2, "logic.py\nrule engine, media, notify"), (3.6, 5.2, "realtime.py\nWebSocket hub + NOTIFY bus"),
-        (6.6, 5.2, "jobs.py\npurge, health, backups"),
-        (0.6, 3.7, "models.py\n22 SQLAlchemy tables"), (3.6, 3.7, "crypto.py · security.py\nAES-GCM, bcrypt, JWT"),
-        (6.6, 3.7, "voice.py · audit.py\nWhisper, audit trail"),
+        (0.6, 5.2, "logic.py · gates.py\nalert rules, visits"), (3.6, 5.2, "realtime.py · outbox.py\nWebSocket, push, webhooks"),
+        (6.6, 5.2, "jobs.py · archive.py\nclean-up, archive, backups"),
+        (0.6, 3.7, "models.py\n35 SQLAlchemy tables"), (3.6, 3.7, "crypto.py · security.py\nAES-GCM, bcrypt, JWT"),
+        (6.6, 3.7, "voice.py · audit.py\ndescribe.py (word search)"),
     ]
     for x, y, t in comps:
         box(ax, x, y, 2.7, 1.1, t, "api", size=8.4)
     group(ax, 9.9, 3.3, 4.8, 5.0, "services/vision/ivvsp_vision")
     vc = [(10.15, 6.7, "pipeline.py\nVehiclePipeline"), (12.45, 6.7, "anpr.py\nPlateReader"),
-          (10.15, 5.2, "attributes.py\ntype, colour"), (12.45, 5.2, "edge.py\nEdgeQueue, Syncer"),
-          (10.15, 3.7, "worker.py\nCLI + MJPEG"), (12.45, 3.7, "model2_bridge.py\nanomalies")]
+          (10.15, 5.2, "vehicle_reader.py\ncolour, make, match"), (12.45, 5.2, "edge.py\nEdgeQueue, Syncer"),
+          (10.15, 3.7, "worker.py · fleet.py\nCLI, live view"), (12.45, 3.7, "behaviour.py\nlane rules")]
     for x, y, t in vc:
         box(ax, x, y, 2.1, 1.1, t, "ai", size=8.2)
     box(ax, 0.6, 1.5, 4.0, 1.1, "PostgreSQL 17\n(psycopg 3)", "data")
-    box(ax, 5.2, 1.5, 4.0, 1.1, "Model 1 weights\nplate_detection/…/best.pt", "data", size=8.6)
-    box(ax, 9.9, 1.5, 4.8, 1.1, "Model 2 (model2_behavior)\nbehaviour rules, events.json", "ai", size=8.6)
-    box(ax, 0.6, 0.15, 14.1, 0.9, "client.py (vision → API over HTTP, X-Ingest-Token)  ·  OpenAPI 3 contract (docs/api/openapi.json) for dashboard + mobile",
+    box(ax, 5.2, 1.5, 4.0, 1.1, "Model weights\nplate detector, 2 recognisers,\nOpenCLIP + trained heads", "data", size=8.6)
+    box(ax, 9.9, 1.5, 4.8, 1.1, "Model 2 (model2_behavior)\nbehaviour rules, geometry", "ai", size=8.6)
+    box(ax, 0.6, 0.15, 14.1, 0.9, "client.py (vision → API over HTTP, device key)  ·  OpenAPI 3 contract (docs/api/openapi.json) for console, app and website",
         "note", size=8.6, bold_first=False)
     arrow(ax, (2.6, 3.3), (2.6, 2.6), "SQL", size=8)
-    arrow(ax, (12.45, 3.7), (12.0, 2.6), "events", size=8)
+    arrow(ax, (13.3, 3.7), (13.0, 2.6), "rules", size=8)
     arrow(ax, (11.2, 3.7), (7.2, 2.6), "weights", size=8, rad=0.1)
     arrow(ax, (9.9, 5.75), (9.5, 5.75), None)
     ax.text(9.7, 6.0, "HTTP", fontsize=8, ha="center", color=INK)
@@ -400,21 +401,25 @@ def erd():
 
     tables = Base.metadata.sorted_tables
     layout = {   # column, row placement for readability
-        "zones": (0, 0), "cameras": (1, 0), "users": (2, 0), "otp_codes": (3, 0), "revoked_tokens": (4, 0),
-        "consent_records": (5, 0),
-        "detections": (1, 1), "alerts": (2, 1), "watchlist": (0, 1), "registry_vehicles": (3, 1),
-        "citizen_vehicles": (4, 1), "notifications": (5, 1),
-        "cases": (2, 2), "case_links": (1, 2), "case_notes": (3, 2), "evidence": (4, 2), "reports": (0, 2),
-        "complaints": (5, 2),
-        "audit_logs": (0, 3), "system_settings": (1, 3), "edge_sync_batches": (2, 3), "advisories": (3, 3),
+        "societies": (0, 0), "zones": (1, 0), "gates": (2, 0), "cameras": (3, 0), "users": (4, 0), "staff_zones": (5, 0),
+        "staff_gates": (6, 0),
+        "visitor_passes": (0, 1), "visits": (1, 1), "gate_events": (2, 1), "detections": (3, 1), "device_keys": (4, 1),
+        "otp_codes": (5, 1), "consent_records": (6, 1),
+        "society_memberships": (0, 2), "watchlist": (1, 2), "alerts": (2, 2), "cases": (3, 2), "case_links": (4, 2),
+        "case_notes": (5, 2), "evidence": (6, 2),
+        "citizen_vehicles": (0, 3), "reports": (1, 3), "complaints": (2, 3), "citizen_updates": (3, 3),
+        "advisories": (4, 3), "notifications": (5, 3), "contact_requests": (6, 3),
+        "registry_vehicles": (0, 4), "webhooks": (1, 4), "outbound_messages": (2, 4), "edge_sync_batches": (3, 4),
+        "audit_logs": (4, 4), "system_settings": (5, 4), "revoked_tokens": (6, 4),
     }
-    colw, rowh = 4.1, 3.6
-    W = colw * 6 + 0.4
-    H = rowh * 4 + 1.0
+    assert set(layout) == {t.name for t in tables}
+    colw, rowh = 4.1, 3.3
+    W = colw * 7 + 0.4
+    H = rowh * 5 + 1.5
     fig, ax = canvas(W, H, f"Entity relationship diagram ({len(tables)} tables, generated from models.py)")
     pos = {}
     for t in tables:
-        c, r = layout.get(t.name, (5, 3))
+        c, r = layout[t.name]
         cols = list(t.columns)
         keyish = [col for col in cols if col.primary_key or col.foreign_keys]
         others = [col for col in cols if col not in keyish]
@@ -468,7 +473,7 @@ CLASS_OPS = {
     "Zone": ["contains(point)", "update_thresholds()"],
     "Camera": ["check_stream()", "heartbeat()"],
     "Detection": ["run_rules()", "similar(k)", "travel_path()"],
-    "Alert": ["acknowledge()", "escalate()", "resolve()", "dismiss()"],
+    "Alert": ["acknowledge()", "escalate()", "close()", "dismiss()"],
     "Case": ["assign(officer)", "move_to(status)", "link(item)", "add_note()"],
     "WatchlistEntry": ["matches(plate)", "deactivate()"],
     "Report": ["cross_reference()", "review(status)"],

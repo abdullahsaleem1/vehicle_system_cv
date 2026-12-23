@@ -142,7 +142,7 @@ def run(args) -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({
         "machine": {"cpu": platform.processor(), "os": platform.platform(), "python": platform.python_version()},
-        "server": f"{args.workers} uvicorn process(es); PostgreSQL 17 and the load generator on the same laptop",
+        "server": f"{args.workers} uvicorn process(es); PostgreSQL 17 and the load generator on the same machine",
         "seconds_per_level": args.seconds, "levels": results}, indent=2), encoding="utf-8")
     print("wrote", out)
 
