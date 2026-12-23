@@ -34,6 +34,7 @@ const Gates = lazy(() => import('../pages/gates/Gates'));
 const Roles = lazy(() => import('../pages/users/Roles'));
 const Patrol = lazy(() => import('../pages/patrol/Patrol'));
 const Webhooks = lazy(() => import('../pages/webhooks/Webhooks'));
+const Contacts = lazy(() => import('../pages/contacts/Contacts'));
 const Help = lazy(() => import('../pages/help/Help'));
 
 const PAGES = [
@@ -41,7 +42,7 @@ const PAGES = [
   ['reports', 'reports', Reports], ['watchlist', 'watchlist', Watchlist], ['vehicle-tracking', 'vehicle-tracking', VehicleTracking],
   ['zones', 'zones', Zones], ['audit-logs', 'audit-logs', AuditLogs], ['privacy', 'privacy', Privacy], ['users', 'users', Users], ['help', 'help', Help],
   ['gate-log', 'gate-log', GateLog], ['passes', 'passes', Passes], ['residents', 'residents', Residents], ['gates', 'gates', Gates], ['roles', 'roles', Roles],
-  ['patrol', 'patrol', Patrol], ['webhooks', 'webhooks', Webhooks],
+  ['patrol', 'patrol', Patrol], ['webhooks', 'webhooks', Webhooks], ['contacts', 'contacts', Contacts],
 ];
 
 const Home = () => <Navigate to={homePath(useAuthStore((s) => s.user))} replace />;

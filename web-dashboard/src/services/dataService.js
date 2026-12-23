@@ -148,7 +148,7 @@ export const caseService = {
   }),
   start: (id) => pick(() => store().startCase(id), () => setCaseStatus(id, 'in_progress')),
   submitForReview: (id) => pick(() => store().submitReview(id), () => setCaseStatus(id, 'under_review')),
-  close: (id, resolution) => pick(() => store().closeCase(id, resolution), () => setCaseStatus(id, 'closed', { resolution_notes: resolution, note: resolution })),
+  close: (id, resolution, toCitizen) => pick(() => store().closeCase(id, resolution), () => setCaseStatus(id, 'closed', { resolution_notes: resolution, note: resolution, message_to_citizen: toCitizen || null })),
   returnForRework: (id, reason) => pick(() => store().rejectCase(id, reason), () => setCaseStatus(id, 'in_progress', { note: reason })),
   reopen: (id, reason) => pick(() => store().reopenCase(id, reason), () => setCaseStatus(id, 'in_progress', { note: reason })),
   addNote: (id, text) => pick(() => store().addCaseNote(id, text), async () => {
@@ -177,10 +177,11 @@ export const caseService = {
 
 // ------------------------------------------------------------------ citizen reports and complaints (FR-12, 13, 15)
 export const reportService = {
-  setStatus: (id, status, note) => pick(() => store().setReportStatus(id, status, note), async () => {
+  // `note` stays with staff; `toCitizen` is what the citizen reads in their timeline
+  setStatus: (id, status, note, toCitizen) => pick(() => store().setReportStatus(id, status, note), async () => {
     const r = store().reports.find((x) => x.id === id);
     if (!r) throw new ApiError('Report not found.', { status: 404 });
-    const body = { status: B.reportStatusApi[status] || 'under_review', admin_notes: note || null };
+    const body = { status: B.reportStatusApi[status] || 'under_review', admin_notes: note || null, message_to_citizen: toCitizen || null };
     if (r.kind === 'lost_stolen' && ['Resolved', 'Rejected'].includes(status)) body.confirm_watchlist = status === 'Resolved';
     const url = path(r.source === 'complaint' ? E.complaintReview : E.reportReview, { id: r.uuid });
     const out = await http.post(url, body);
@@ -310,6 +311,10 @@ export const detectionService = {
 };
 export const vehicleService = {
   summary: async (plate, { reason, hours }) => B.toDashVehicle(await http.get(path(E.vehicle, { plate: B.apiPlate(plate) }), { hours, ...(reason ? { reason } : {}) })),
+};
+export const contactService = {
+  list: () => http.get(E.contacts),
+  update: (id, d) => http.patch(path(E.contact, { id }), d),
 };
 export const webhookService = {
   list: () => http.get(E.webhooks),

@@ -47,6 +47,7 @@ export const ENDPOINTS = {
   societies: '/societies', society: '/societies/:id', gates: '/gates', gate: '/gates/:id', gatePassages: '/gates/:id/passages',
   gateEvents: '/gate-events', visits: '/visits', visitSummary: '/visits/summary', passes: '/passes', passCancel: '/passes/:id/cancel',
   residents: '/residents', resident: '/residents/:id', roles: '/roles',
+  contacts: '/contact-requests', contact: '/contact-requests/:id',
   webhooks: '/webhooks', webhook: '/webhooks/:id', webhookEvents: '/webhooks/events', webhookTest: '/webhooks/:id/test', webhookDeliveries: '/webhooks/:id/deliveries',
   detections: '/detections', detectionPlate: '/detections/:id/plate', vehicle: '/vehicles/:plate', similar: '/detections/:id/similar', vehiclePath: '/vehicles/:plate/path',
   alerts: '/alerts', alertAction: '/alerts/:id/actions',

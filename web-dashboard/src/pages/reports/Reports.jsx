@@ -32,6 +32,7 @@ const Reports = () => {
   const [creating, setCreating] = useState(false);
   const [prompt, setPrompt] = useState(null);
   const [text, setText] = useState('');
+  const [toCitizen, setToCitizen] = useState('');
   const base = ROLE_BASE[user.role];
 
   const rows = useMemo(() => reports.filter((r) =>
@@ -50,9 +51,9 @@ const Reports = () => {
 
   const doPrompt = async () => {
     if (!text.trim()) { message.warning('Please enter a note'); return; }
-    const res = await run(() => reportService.setStatus(r.id, prompt === 'resolve' ? 'Resolved' : 'Rejected', text.trim()),
+    const res = await run(() => reportService.setStatus(r.id, prompt === 'resolve' ? 'Resolved' : 'Rejected', text.trim(), toCitizen.trim()),
       { success: prompt === 'resolve' ? 'Report resolved' : 'Report rejected', key: 'prompt' });
-    if (res.ok) { setPrompt(null); setText(''); }
+    if (res.ok) { setPrompt(null); setText(''); setToCitizen(''); }
   };
 
   const columns = [
@@ -121,15 +122,16 @@ const Reports = () => {
             <Space style={{ marginTop: 22 }} wrap>
               {r.status === 'New' && <Button type="primary" loading={busy === 'review'} onClick={() => run(() => reportService.setStatus(r.id, 'Under Review'), { success: 'Review started', key: 'review' })}>Start review</Button>}
               {['New', 'Under Review'].includes(r.status) && <Button onClick={() => setCreating(true)}>Create case</Button>}
-              {['New', 'Under Review'].includes(r.status) && <Button onClick={() => { setPrompt('resolve'); setText(''); }}>{r.kind === 'lost_stolen' ? 'Verify & resolve' : 'Resolve'}</Button>}
-              {['New', 'Under Review'].includes(r.status) && <Button danger onClick={() => { setPrompt('reject'); setText(''); }}>Reject</Button>}
+              {['New', 'Under Review'].includes(r.status) && <Button onClick={() => { setPrompt('resolve'); setText(''); setToCitizen(''); }}>{r.kind === 'lost_stolen' ? 'Verify & resolve' : 'Resolve'}</Button>}
+              {['New', 'Under Review'].includes(r.status) && <Button danger onClick={() => { setPrompt('reject'); setText(''); setToCitizen(''); }}>Reject</Button>}
             </Space>
           </>
         )}
       </Drawer>
 
       <Modal open={!!prompt} onCancel={() => setPrompt(null)} onOk={doPrompt} confirmLoading={busy === 'prompt'} okText={prompt === 'resolve' ? 'Resolve' : 'Reject'} okButtonProps={{ danger: prompt === 'reject' }} title={prompt === 'resolve' ? 'Resolve report' : 'Reject report'} destroyOnHidden>
-        <Input.TextArea rows={4} value={text} onChange={(e) => setText(e.target.value)} placeholder={prompt === 'resolve' ? 'What was done?' : 'Why is this report being rejected?'} />
+        <Input.TextArea rows={3} value={text} onChange={(e) => setText(e.target.value)} aria-label="Note for staff" placeholder={prompt === 'resolve' ? 'What was done? (staff only)' : 'Why is this report being rejected? (staff only)'} />
+        <Input.TextArea rows={3} maxLength={1000} style={{ marginTop: 12 }} value={toCitizen} onChange={(e) => setToCitizen(e.target.value)} aria-label="Message to the citizen" placeholder="Message to the citizen (optional). They see this in their report's timeline." />
       </Modal>
 
       <CaseFormModal open={creating} onClose={() => setCreating(false)}

@@ -2,7 +2,7 @@
 import {
   DashboardOutlined, VideoCameraOutlined, AlertOutlined, FileSearchOutlined, UnorderedListOutlined, SettingOutlined,
   AuditOutlined, InboxOutlined, CarOutlined, SafetyOutlined, TeamOutlined, QuestionCircleOutlined, SwapOutlined, IdcardOutlined,
-  HomeOutlined, LoginOutlined, LockOutlined, CompassOutlined, ApiOutlined,
+  HomeOutlined, LoginOutlined, LockOutlined, CompassOutlined, ApiOutlined, MailOutlined,
 } from '@ant-design/icons';
 import { ROLE_BASE, ROLE_LABEL } from '../../data/constants';
 
@@ -25,6 +25,7 @@ const ITEMS = [
   { module: 'gates', group: 'Administration', path: 'gates', icon: <LoginOutlined />, label: 'Societies & Gates' },
   { module: 'users', group: 'Administration', path: 'users', icon: <TeamOutlined />, label: 'User Management' },
   { module: 'roles', group: 'Administration', path: 'roles', icon: <LockOutlined />, label: 'Role Permissions' },
+  { module: 'contacts', group: 'Administration', path: 'contacts', icon: <MailOutlined />, label: 'Contact Requests' },
   { module: 'webhooks', group: 'Administration', path: 'webhooks', icon: <ApiOutlined />, label: 'Webhooks' },
   { module: 'audit-logs', group: 'Administration', path: 'audit-logs', icon: <AuditOutlined />, label: 'Audit Logs' },
   { module: 'privacy', group: 'Administration', path: 'privacy', icon: <SafetyOutlined />, label: 'Privacy & Compliance' },

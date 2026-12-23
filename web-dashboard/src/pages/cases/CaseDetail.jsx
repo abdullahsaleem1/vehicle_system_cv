@@ -26,6 +26,7 @@ const CaseDetail = () => {
   const nameOf = useUserName();
   const [prompt, setPrompt] = useState(null); // { kind: 'close'|'reject'|'reopen', text }
   const [text, setText] = useState('');
+  const [toCitizen, setToCitizen] = useState('');
   const [assignTo, setAssignTo] = useState(null);
   const [noteText, setNoteText] = useState('');
   const [linking, setLinking] = useState(null); // 'detection' | 'report'
@@ -59,8 +60,8 @@ const CaseDetail = () => {
   const submitPrompt = async () => {
     if (!text.trim()) { message.warning('Please enter a note first'); return; }
     const call = { close: caseService.close, reject: caseService.returnForRework, reopen: caseService.reopen }[prompt];
-    const r = await run(() => call(c.id, text.trim()), { key: 'prompt', success: prompt === 'close' ? 'Case closed' : prompt === 'reject' ? 'Returned for rework' : 'Case re-opened' });
-    if (r.ok) { setPrompt(null); setText(''); }
+    const r = await run(() => call(c.id, text.trim(), toCitizen.trim()), { key: 'prompt', success: prompt === 'close' ? 'Case closed' : prompt === 'reject' ? 'Returned for rework' : 'Case re-opened' });
+    if (r.ok) { setPrompt(null); setText(''); setToCitizen(''); }
   };
 
   const beforeUpload = (file) => {
@@ -208,7 +209,8 @@ const CaseDetail = () => {
       <Modal open={!!prompt} onCancel={() => setPrompt(null)} onOk={submitPrompt} confirmLoading={busy === 'prompt'} okText={prompt === 'close' ? 'Close case' : prompt === 'reject' ? 'Return case' : 'Re-open case'}
         title={prompt === 'close' ? 'Approve and close case' : prompt === 'reject' ? 'Return case for rework' : 'Re-open case'} destroyOnHidden>
         <p className="card-sub" style={{ marginBottom: 10 }}>{prompt === 'close' ? 'Add the resolution notes. The case and its linked alerts will be closed.' : prompt === 'reject' ? 'Tell the officer what still needs to be done.' : 'Re-opening needs a reason and is recorded in the audit log.'}</p>
-        <Input.TextArea rows={4} value={text} onChange={(e) => setText(e.target.value)} placeholder={prompt === 'close' ? 'Resolution notes' : 'Reason'} />
+        <Input.TextArea rows={4} value={text} onChange={(e) => setText(e.target.value)} placeholder={prompt === 'close' ? 'Resolution notes (staff only)' : 'Reason'} />
+        {prompt === 'close' && <Input.TextArea rows={3} maxLength={1000} style={{ marginTop: 12 }} value={toCitizen} onChange={(e) => setToCitizen(e.target.value)} aria-label="Message to the citizen" placeholder="Message to citizens whose reports are linked (optional)" />}
       </Modal>
 
       <Modal open={!!linking} onCancel={() => setLinking(null)} title={linking === 'detection' ? 'Link a detection event' : 'Link a citizen report'} okText="Link" okButtonProps={{ disabled: !linkVal }} confirmLoading={busy === 'link'} destroyOnHidden

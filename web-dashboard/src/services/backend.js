@@ -321,6 +321,7 @@ const notifLink = (n) => {
   if (n.ref_type === 'alert') return 'alerts';
   if (n.ref_type === 'case' && n.ref_id) return `cases/${codeOf(n.ref_id)}`;
   if (['report', 'complaint'].includes(n.ref_type)) return 'reports';
+  if (n.ref_type === 'contact_request') return 'contacts';
   return null;
 };
 export const toDashNotification = (n, userId) => ({
