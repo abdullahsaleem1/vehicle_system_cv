@@ -1,0 +1,21 @@
+{
+ "what": "45 motorcycle pictures from the Vehicle-Rear videos (Brazil), one picture each, never used in training. The looks averaged by the new reader were chosen on the same pictures, so the gain may be a little smaller elsewhere.",
+ "sure": "confidence 0.6 or more",
+ "without_two_line_reader": {
+  "pictures": 45,
+  "right": 18,
+  "wrong": 5,
+  "no_answer": 22,
+  "sure_and_right": 16,
+  "sure_and_wrong": 3
+ },
+ "with_two_line_reader": {
+  "pictures": 45,
+  "right": 25,
+  "wrong": 9,
+  "no_answer": 11,
+  "sure_and_right": 21,
+  "sure_and_wrong": 2
+ },
+ "other_plates": "599 pictures of cars and 46 photographs: the reader is not asked for wide plates, and the few square ones among them read the same"
+}

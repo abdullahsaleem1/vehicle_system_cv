@@ -51,7 +51,7 @@ Every page has the same layout. The menu on the left lists only the modules your
 Table: Dashboard modules of each role by default {w=34,11,11,11,11,11,11}
 | Module | Society admin | Zone admin | Control room | Field officer | Gate guard | Auditor |
 | Dashboard, Live Monitor | Yes | Yes | Yes | Yes | No | No |
-| Alerts, Patrol, Watchlist, Vehicle Tracking | Yes | Yes | Yes | Yes | No | No |
+| Alerts, Road Safety, Patrol, Watchlist, Vehicle Tracking | Yes | Yes | Yes | Yes | No | No |
 | Citizen Reports | Yes | Yes | No | Yes | No | Read only |
 | Gate Log | Yes | Yes | Read only | No | Own gates | Read only |
 | Visitor Passes | Yes | Yes | No | No | Own gates | No |
@@ -89,7 +89,9 @@ Alerts are raised automatically in these situations:
 - the vehicle does not look like the one registered with its plate (Plate Mismatch);
 - a vehicle drives against its lane, stops where stopping is not allowed, or goes faster than the zone's limit;
 - a visitor uses the wrong gate, stays past the end of the pass, or a car enters at night without one;
-- a citizen reports a suspicious vehicle.
+- a citizen reports a suspicious vehicle;
+- a camera sees a possible accident;
+- a vehicle without a readable plate looks like a stolen one on the watchlist. This is only a likeness, so its severity is medium.
 
 The Alert Management page (Figure {fig+1}) counts new, acknowledged, escalated and closed alerts and lists them with severity, plate, reason, zone and age. Acknowledge an alert to show that you are dealing with it. An alert that nobody acknowledges within 30 minutes is escalated to senior administrators by itself.
 
@@ -104,6 +106,19 @@ In this report the number plates in photographs are blurred. The system shows th
 For a wrong-way alert, the picture marks the vehicle that raised it (Figure {fig+1}).
 
 ![Details of a wrong-way alert](../../screens/dash_alert_wrongway.png){w=150}
+
+### Accidents and Dangerous Driving
+When a camera reports a possible accident, a red alarm with a sound opens on every page of the dashboard, for the admins of the society and the zone, the control room and the field officers of the zone. It shows the pictures, the place and the time. Work through it in this order:
+
+1. Click Open and respond and look at the pictures. The camera can be wrong: if there is no accident, press No, false alarm.
+2. If someone may be hurt, call 1122 first; on a phone, the Call 1122 button dials it. Then press I have called 1122, so that nobody calls twice. The system does not call by itself.
+3. Press Yes, it is an accident, and write down how many people are hurt.
+4. Look at the vehicles. One marked Left the scene drove away after the accident. Without a readable plate, the page offers later pictures of vehicles that look the same; compare them before you act.
+5. Vehicles that were near at the time are listed as possible witnesses.
+
+An alarm that nobody answers within 3 minutes goes to the senior administrators.
+
+The Road Safety page has three tabs. Accidents lists all accidents and their state. Repeat drivers lists the vehicles that drove dangerously more than once; Send a warning tells the resident who registered the vehicle, and the warning is kept in the audit log. Dangerous roads shows on a map where most accidents and dangerous driving were recorded, so that the society knows where a speed breaker, a sign or a guard would help. An alert that was dismissed is not counted against anyone.
 
 ### Watchlist
 The Watchlist (Figure {fig+1}) holds the plates of interest. Click Add plate, enter the plate, choose a reason, add notes and, if needed, an expiry date and a responsible officer. From then on, any camera that reads the plate raises a high-severity alert. A plate that a citizen reports as lost or stolen joins the list only after staff have checked the proof of ownership.
@@ -234,7 +249,7 @@ Open a case from My Cases and click Start investigation (Figure {fig+1}). Add no
 
 ![A case assigned to the officer](../../screens/dash_officer_case.png){w=150}
 
-On patrol, open the Patrol page on a phone (Figure {fig+1}). Use my location puts the nearest open alerts first; the location stays in the browser. Press I am on it to take an alert, Directions to open the place in Google Maps, and Add evidence to put a photo in one of your open cases. Check a plate shows whether a plate is on the watchlist.
+On patrol, open the Patrol page on a phone (Figure {fig+1}). Use my location puts the nearest open alerts first; the location stays in the browser. Press I am on it to take an alert, Pictures and 1122 to open an accident, Directions to open the place in Google Maps, and Add evidence to put a photo in one of your open cases. Check a plate shows whether a plate is on the watchlist.
 
 ![The Patrol page on a phone](../../screens/dash_patrol.png){h=95}
 

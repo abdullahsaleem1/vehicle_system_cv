@@ -8,6 +8,8 @@ are present):
 * the Model 1 reader from ``web_app/app.py`` (two-pass EasyOCR, line clustering, ``normalise_registration``). It is
   accurate on clear plates but slow, so it is asked only when the other two do not already agree.
 
+Nearly square plates, such as those of motorcycles, also go to a fourth reader made for two lines (``twoline_ocr.py``).
+
 Each reader adds its confidence to its answer and the highest total wins. Totals are turned into a confidence with
 ``VOTE_SCALE``, measured on labelled gate-style video: when two readers agree, about 99 in 100 answers are right.
 ``IVVSP_PLATE_OCR`` = ``vote`` | ``ensemble`` (the older two-reader check) | ``easyocr`` | ``model`` forces one way.
@@ -22,11 +24,14 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from .global_ocr import SQUARE_ASPECT
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 PLATE_WEIGHTS = (REPO_ROOT / "plate_detection" / "pakistani_finetune" / "weights" / "pk_plate_finetune_v2"
                  / "weights" / "best.pt")
 PLATE_OCR_WEIGHTS = Path(__file__).resolve().parents[1] / "models" / "plate_ocr.pt"
 GLOBAL_OCR_WEIGHTS = PLATE_OCR_WEIGHTS.with_name("global_plate_ocr.onnx")
+TWO_LINE_WEIGHTS = PLATE_OCR_WEIGHTS.with_name("twoline_ocr.pt")
 EASYOCR_WEIGHT = 0.5         # EasyOCR is often sure of a wrong answer, so its vote counts for half
 MIN_VOTE = 0.4
 # Total votes -> how often such an answer was right (docs/report/results/plate_video_accuracy.json)
@@ -190,6 +195,10 @@ class PlateReader:
         if engine == "vote":
             from .global_ocr import GlobalPlateRecognizer
             self.world = GlobalPlateRecognizer(GLOBAL_OCR_WEIGHTS)
+            self.two_line = None
+            if TWO_LINE_WEIGHTS.exists():
+                from .twoline_ocr import TwoLineRecognizer
+                self.two_line = TwoLineRecognizer(TWO_LINE_WEIGHTS)
         if engine in ("model", "ensemble", "vote"):
             from .plate_ocr import PlateRecognizer
             self.recognizer = PlateRecognizer(PLATE_OCR_WEIGHTS, device)
@@ -206,8 +215,11 @@ class PlateReader:
             return (text if conf >= self.min_read_conf and PLATE_RE.match(text) else ""), text, conf
         if self.engine == "vote":
             answers = [self.world.read(crop), self.recognizer.read(crop)]
+            if self.two_line and crop.shape[1] < SQUARE_ASPECT * crop.shape[0]:
+                answers.append(self.two_line.read(crop))
             raw = " | ".join(t for t, _ in answers)
-            if answers[0][0] != answers[1][0] or count_votes(answers)[1] < 0.42:    # EasyOCR could change the result
+            nobody_agrees = len({t for t, _ in answers}) == len(answers)
+            if nobody_agrees or count_votes(answers)[1] < 0.42:                      # EasyOCR could change the result
                 e_raw, e_conf = self._ocr(crop)
                 answers.append((normalise_registration(e_raw), e_conf * EASYOCR_WEIGHT))
                 raw += f" | {e_raw}"

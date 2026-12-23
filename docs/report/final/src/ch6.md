@@ -39,6 +39,8 @@ The first version used EasyOCR alone and read only 45.7% of the test photographs
 
 Live video was harder: on the test video this second version read only 17 of 65 vehicles. Three changes brought the final 59 of 65. A third reader was added, trained by its authors on plates of more than 60 countries, which is much better on small and tilted plates. The readers now vote: each adds its confidence to its answer, EasyOCR counts for half and is asked only when the other two differ, and the answer with the highest total wins. And the plate is read at fixed time intervals while the vehicle is in view, with every valid reading of a track as a vote for the final plate, character by character.
 
+Motorcycle plates remained the weakest, because they are small, nearly square and carry the letters above the digits. A fourth reader was therefore trained for them. It is a small network that looks for each of the seven characters with its own attention map, so it doesn't matter on which line a character stands. No labelled set of Pakistani motorcycle plates exists, so it learned from 51,000 plates drawn by a script in 28 fonts and made as small, blurred and tilted as on a street camera. It reads each plate nine times, with slightly different cuts and rotations, and averages the results. It votes only on plates that are nearly square.
+
 A reading is accepted only if it matches the plate pattern used in Pakistan, two or three letters and three or four digits:
 
 $$ plate = [A–Z]{2,3} [0–9]{3,4}
