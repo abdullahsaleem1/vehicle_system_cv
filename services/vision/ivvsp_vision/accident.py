@@ -1,7 +1,9 @@
 """Accident detection (Model 2) from one fixed camera.
 
-A small network looks at nine grey pictures from 1.7 seconds of video, taken as three groups of three, and gives a map of
-the scene: how likely it is that an accident is happening now at each place. It looks at the whole picture instead of
+A small network looks at 18 grey pictures from 4.7 seconds of video, taken as six groups of three, and gives a map of
+the scene: how likely it is that an accident happened at each place. It judges a moment three seconds later, because what
+follows (vehicles that stand still at odd angles, people who run to them) tells an accident from two cars that only pass
+close to each other. It looks at the whole picture instead of
 only at tracked vehicles, because the detector loses about one in four of the crashing vehicles in ordinary street video.
 The vehicles come in afterwards: the tracks next to the place are the vehicles in the accident, and they are watched for
 a while longer to tell which of them drove away.
@@ -27,18 +29,18 @@ WEIGHTS = Path(__file__).resolve().parents[1] / "models" / "accident.pt"
 RATE = 6                       # pictures a second that the network looks at
 AREA = 640 * 360               # size of those pictures in pixels, whatever their shape
 CELL = 16                      # one cell of the map is this many pixels
-GROUPS = (-4, 0, 4)            # the middle picture of each group, counted from the moment that is judged
-DELAY = 5                      # pictures needed after that moment
+GROUPS = (-10, -4, 0, 4, 10, 16)       # the middle picture of each group, counted from the moment that is judged
+DELAY = GROUPS[-1] + 1         # pictures needed after that moment
 STEP = 2                       # judge every second picture: three times a second
 QUIET_S = 60.0                 # an accident is reported once
 WATCH_S = 45.0                 # how long its vehicles are followed afterwards
 GONE_S = 3.0                   # a vehicle out of sight this long is no longer in view
 LEFT_SIZES = 2.0               # it drove away when it was last seen this many of its own lengths from the place
-PICTURES_AT = (-1.5, 0.0, 0.8)     # seconds from the accident
+PICTURES_AT = (-1.2, 0.0, 2.0)     # seconds from the accident
 
 
 def build_net(name: str = "resnet18", width: int = 96):
-    """The network. Its map is made from three groups of pictures, and a group's part is computed only once."""
+    """The network. Its map is made from groups of pictures, and a group's part is computed only once."""
     import timm
     import torch
     from torch import nn
@@ -50,11 +52,13 @@ def build_net(name: str = "resnet18", width: int = 96):
             self.stem = nn.Sequential(m.conv1, m.bn1, m.act1, m.maxpool)
             self.l1, self.l2, self.l3, self.l4 = m.layer1, m.layer2, m.layer3, m.layer4
             self.r3, self.r4 = nn.Conv2d(256, width, 1), nn.Conv2d(512, width, 1)
+            self.tm = nn.Parameter(torch.zeros(1, len(GROUPS), width, 1, 1))      # tells the groups apart
             self.mix = nn.Sequential(
-                nn.Conv2d(3 * width, 192, 3, padding=1, bias=False), nn.BatchNorm2d(192), nn.ReLU(True), nn.Dropout2d(0.2),
+                nn.Conv2d(len(GROUPS) * width, 256, 1, bias=False), nn.BatchNorm2d(256), nn.ReLU(True),
+                nn.Conv2d(256, 192, 3, padding=1, bias=False), nn.BatchNorm2d(192), nn.ReLU(True), nn.Dropout2d(0.2),
                 nn.Conv2d(192, 128, 3, padding=2, dilation=2, bias=False), nn.BatchNorm2d(128), nn.ReLU(True),
                 nn.Conv2d(128, 1, 1))
-            nn.init.constant_(self.mix[-1].bias, -4.6)         # at the start: an accident is rare
+            nn.init.constant_(self.mix[-1].bias, -4.0)         # at the start: an accident is rare
 
         def look(self, x):
             """One group: [n, 3 pictures, height, width], values 0 to 1."""
@@ -64,10 +68,10 @@ def build_net(name: str = "resnet18", width: int = 96):
             return self.r3(a) + b
 
         def judge(self, groups):
-            """Three groups after one another along the channels -> scores before the sigmoid, [n, rows, columns]."""
-            return self.mix(groups)[:, 0]
+            """The groups after one another along the channels -> scores before the sigmoid, [n, rows, columns]."""
+            return self.mix(groups + self.tm.flatten(1, 2))[:, 0]
 
-        def forward(self, x):                                  # [n, 3 groups, 3 pictures, height, width]
+        def forward(self, x):                                  # [n, groups, 3 pictures, height, width]
             f = self.look(x.flatten(0, 1))
             return self.judge(f.reshape(len(x), -1, *f.shape[-2:]))
 
@@ -113,7 +117,7 @@ class AccidentWatcher:
         self.reset()
 
     def reset(self) -> None:
-        self.greys: deque[np.ndarray] = deque(maxlen=GROUPS[-1] * 2 + 3)
+        self.greys: deque[np.ndarray] = deque(maxlen=3)
         self.groups: dict[int, object] = {}               # picture number -> the network's part for that group
         self.n = -1                                       # number of the newest picture
         self.next_at: datetime | None = None
@@ -145,7 +149,7 @@ class AccidentWatcher:
     def update(self, seen: list[tuple], frame: np.ndarray, when: datetime) -> tuple[list[Accident], list[Accident]]:
         """``seen``: (track id, box, ...) of this frame's vehicles."""
         self.tracks.append((when, {s[0]: s[1] for s in seen}))
-        while self.tracks and when - self.tracks[0][0] > timedelta(seconds=4):
+        while self.tracks and when - self.tracks[0][0] > timedelta(seconds=DELAY / RATE + 1.2):
             self.tracks.popleft()
         found = self._sample(frame, when)
         return ([found] if found else []), self._follow(when)
@@ -161,8 +165,9 @@ class AccidentWatcher:
         if self.greys and self.greys[-1].shape != grey.shape:
             self.reset_view()
             self.next_at = when
-        self.before.append((when, frame))
-        while when - self.before[0][0] > timedelta(seconds=3.5):
+        if not self.before or when - self.before[-1][0] > timedelta(seconds=0.3):
+            self.before.append((when, frame))
+        while when - self.before[0][0] > timedelta(seconds=DELAY / RATE + 1.8):
             self.before.popleft()
         while self.next_at <= when:                       # a slow camera: the same picture stands for the ones it missed
             self.next_at += step

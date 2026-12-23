@@ -1,7 +1,7 @@
 """Train and measure the accident network (ivvsp_vision/accident.py) on real crashes seen by street cameras.
 
     python services/vision/tools/train_accident.py prepare --data <folder>     # 6 small grey pictures a second, once
-    python services/vision/tools/train_accident.py train   --data <folder> [--epochs 10]
+    python services/vision/tools/train_accident.py train   --data <folder> [--epochs 24]
     python services/vision/tools/train_accident.py test    --data <folder> [--normal video.mp4 ...]
 
 <folder> holds the real part of the ACCIDENT benchmark (Picek et al., 2026, arXiv 2604.09819, Kaggle picekl/accident):
@@ -16,6 +16,7 @@ at the cameras, and writes docs/report/results/accident.json.
 from __future__ import annotations
 
 import argparse
+import copy
 import csv
 import hashlib
 import json
@@ -36,7 +37,7 @@ sys.path.insert(0, str(REPO / "services" / "vision"))
 from ivvsp_vision.accident import CELL, DELAY, GROUPS, RATE, STEP, WEIGHTS, AccidentWatcher, build_net, small_grey  # noqa: E402
 
 RESULTS = REPO / "docs" / "report" / "results" / "accident.json"
-OFFSETS = [g + k for g in GROUPS for k in (-1, 0, 1)]       # the nine pictures around the moment that is judged
+OFFSETS = [g + k for g in GROUPS for k in (-1, 0, 1)]       # the pictures around the moment that is judged
 SIZE = 256                                                 # training looks at square parts of the picture
 CELLS = SIZE // CELL
 ALIKE_BITS = 60                                            # of 256: pictures closer than this may be the same place
@@ -123,12 +124,12 @@ def split(data: Path) -> dict[str, list[dict]]:
 
 # --------------------------------------------------------------------------- training
 class Samples:
-    """Parts of the picture: accidents, the same places before the accident, and other traffic."""
+    """Parts of the picture: accidents, and ordinary traffic from the seconds before them, half of it at the same place."""
 
     def __init__(self, data: Path, rows: list[dict], epoch: int) -> None:
         rnd = random.Random(epoch)
         self.data, self.epoch = data, epoch
-        self.items = [(r, "accident") for r in rows] + [(r, "before") for r in rows] + [(r, "other") for r in rnd.sample(rows, len(rows) // 2)]
+        self.items = [(r, kind) for r in rows for kind in ("accident", "other")]
         rnd.shuffle(self.items)
 
     def __len__(self) -> int:
@@ -146,19 +147,19 @@ class Samples:
             moment = hit + rnd.randint(-1, 4)
             if big / zoom > 190:
                 zoom = big / 190 * rnd.uniform(1, 1.4)
-            if big / zoom < 14:
-                zoom = big / 14 * rnd.uniform(0.7, 1)
-        elif kind == "before" and hit >= 12:
-            moment = rnd.randint(2, hit - 9)
+            if big / zoom < 16:
+                zoom = big / 16 * rnd.uniform(0.7, 1)
+        elif early := hit >= 16 and rnd.random() < 0.8:
+            moment = rnd.randint(2, hit - 10)
         else:
             moment = rnd.randint(2, max(2, min(n - 1, hit + 20)))
-        if kind == "accident" or (kind == "before" and rnd.random() < 0.5):
+        if kind == "accident" or (early and rnd.random() < 0.5):
             m = 0.38 * SIZE * zoom
             place = gx + rnd.uniform(-m, m), gy + rnd.uniform(-m, m)
         pictures = [cv2.imdecode(clip["pictures"][min(max(moment + o, 0), n - 1)][1], 0) for o in OFFSETS]
         if place is None:                                  # where something moves
             rows, cols = H // CELL, W // CELL
-            p = (cv2.resize(cv2.absdiff(pictures[1], pictures[4]), (cols, rows), interpolation=cv2.INTER_AREA).ravel() + 0.5) ** 1.5
+            p = (cv2.resize(cv2.absdiff(pictures[4], pictures[7]), (cols, rows), interpolation=cv2.INTER_AREA).ravel() + 0.4) ** 1.7
             j = min(int(np.searchsorted(np.cumsum(p) / p.sum(), rnd.random())), p.size - 1)
             place = j % cols * CELL + CELL / 2, j // cols * CELL + CELL / 2
         turn = cv2.getRotationMatrix2D(place, rnd.uniform(-6, 6), 1 / zoom)
@@ -174,23 +175,33 @@ class Samples:
         yy, xx = np.mgrid[:CELLS, :CELLS] * CELL + CELL / 2
         far2 = (xx - cx) ** 2 + (yy - cy) ** 2
         if -1 <= moment - hit <= 4:
-            spread = max(12, big / zoom * 0.18)
+            spread = max(12, big / zoom * 0.2)
             want = np.exp(-far2 / (2 * spread ** 2)).astype(np.float32)
+            want[far2 < (0.18 * big / zoom) ** 2] = 1
             j = np.unravel_index(far2.argmin(), far2.shape)
             if far2[j] <= 2 * CELL ** 2:
                 want[j] = 1
-        elif -9 < moment - hit <= 30:                      # just before, and the wreck afterwards: not judged
+        elif -10 < moment - hit <= 30:                      # just before, and the wreck afterwards: not judged
             counts = (far2 > (big / zoom * 0.9 + 24) ** 2).astype(np.float32)
         return x.reshape(len(GROUPS), 3, SIZE, SIZE), want, counts
 
 
-def focal(scores, want, counts):
+def loss_of(scores, want, counts):
+    """Every cell counts (focal loss), and the highest score inside and outside the accident counts once more, because the
+    alarm depends on the highest score alone."""
     import torch
-    p = torch.sigmoid(scores.float()).clamp(1e-5, 1 - 1e-5)
+    from torch.nn.functional import softplus
+    scores = scores.float()
+    p = torch.sigmoid(scores).clamp(1e-5, 1 - 1e-5)
     hit = (want == 1).float()
-    found = -(hit * (1 - p) ** 2 * p.log()).sum()
-    quiet = -((1 - hit) * counts * (1 - want) ** 4 * p ** 2 * (1 - p).log()).sum()
-    return (found + quiet) / hit.sum().clamp(min=1)
+    cells, shown = hit.sum((1, 2)), hit.amax((1, 2))
+    found = -(hit * (1 - p) ** 2 * p.log()).sum((1, 2)) / cells.clamp(min=1)
+    quiet = -((1 - hit) * counts * (1 - want) ** 4 * p ** 2 * (1 - p).log()).sum((1, 2))
+    low = torch.full_like(scores, -20)
+    inside = torch.where(want > 0.6, scores, low).amax((1, 2))
+    outside = torch.where((want < 0.05) & (counts > 0), scores, low).amax((1, 2))
+    number = shown.sum().clamp(min=1)
+    return (found.sum() + quiet.sum() / 3) / number + (softplus(-inside) * shown).sum() / number + softplus(outside).mean()
 
 
 def train(data: Path, epochs: int, start: Path | None, batch: int = 16) -> None:
@@ -208,26 +219,36 @@ def train(data: Path, epochs: int, start: Path | None, batch: int = 16) -> None:
                  for k, v in part.state_dict().items()}
         first |= {f"stem.{k}": v for k, v in torch.nn.Sequential(m.conv1, m.bn1, m.act1, m.maxpool).state_dict().items()}
     print(net.load_state_dict(first, strict=False).unexpected_keys, len(rows), "clips")
-    net = net.to(device, memory_format=torch.channels_last)
-    new = [p for n, p in net.named_parameters() if n[:2] in ("r3", "r4", "mi")]
-    old = [p for n, p in net.named_parameters() if n[:2] not in ("r3", "r4", "mi")]
-    opt = torch.optim.AdamW([{"params": old}, {"params": new}], weight_decay=0.02)
+    net.to(device)
+    for part in (net.stem, net.l1):                        # what it knows about edges stays as it is
+        part.requires_grad_(False)
+    smooth = copy.deepcopy(net).eval()                     # a running average of the network, steadier than its last state
+    new = [p for n, p in net.named_parameters() if n[:2] in ("r3", "r4", "mi", "tm")]
+    old = [p for n, p in net.named_parameters() if n[:2] not in ("r3", "r4", "mi", "tm") and p.requires_grad]
+    opt = torch.optim.AdamW([{"params": old}, {"params": new}], weight_decay=0.03)
     steps = len(Samples(data, rows, 0)) // batch
-    plan = torch.optim.lr_scheduler.OneCycleLR(opt, [2e-4, 1e-3], total_steps=epochs * steps, pct_start=0.15)
+    plan = torch.optim.lr_scheduler.OneCycleLR(opt, [3e-4, 1e-3], total_steps=epochs * steps + 1, pct_start=0.1)
+    done = 0
     for epoch in range(epochs):
         net.train()
+        net.stem.eval(), net.l1.eval()
         t, total = time.time(), 0.0
         for x, want, counts in DataLoader(Samples(data, rows, epoch), batch, num_workers=2, drop_last=True):
             with torch.autocast(device, torch.bfloat16):
                 scores = net(x.to(device))
-            loss = focal(scores, want.to(device), counts.to(device))
+            loss = loss_of(scores, want.to(device), counts.to(device))
             opt.zero_grad()
             loss.backward()
             torch.nn.utils.clip_grad_norm_(net.parameters(), 5)
             opt.step()
             plan.step()
             total += loss.item()
-        torch.save({k: v.half() if v.is_floating_point() else v for k, v in net.state_dict().items()}, WEIGHTS)
+            done += 1
+            keep = min(0.998, done / (done + 20))
+            with torch.no_grad():
+                for a, b in zip(smooth.state_dict().values(), net.state_dict().values()):
+                    a.copy_(a * keep + b * (1 - keep) if a.is_floating_point() else b)
+        torch.save({k: v.half() if v.is_floating_point() else v for k, v in smooth.state_dict().items()}, WEIGHTS)
         print(f"epoch {epoch}: loss {total / steps:.3f}, {time.time() - t:.0f} s", flush=True)
 
 
@@ -336,7 +357,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("step", choices=["prepare", "train", "test"])
     ap.add_argument("--data", type=Path, required=True)
-    ap.add_argument("--epochs", type=int, default=10)
+    ap.add_argument("--epochs", type=int, default=24)
     ap.add_argument("--start", type=Path, help="weights to go on from")
     ap.add_argument("--normal", nargs="*", default=[], help="videos of ordinary traffic without an accident")
     ap.add_argument("--choose-threshold", action="store_true")

@@ -22,7 +22,7 @@ import logging
 import secrets
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
@@ -187,6 +187,10 @@ def main(argv: list[str] | None = None) -> None:
             native_fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
             if args.realtime or not is_file:
                 cap = LiveSource(cap, 1 / native_fps if is_file else 0)
+            # A recording that is worked through at its own speed keeps its own time (it ends now); otherwise a slow
+            # computer would stretch it, and speeds and accidents would be judged wrongly.
+            own_time = is_file and not args.realtime
+            began = datetime.now(timezone.utc) - timedelta(seconds=cap.get(cv2.CAP_PROP_FRAME_COUNT) / native_fps) if own_time else None
             idx = 0
             while True:
                 ok, frame = cap.read()
@@ -195,7 +199,7 @@ def main(argv: list[str] | None = None) -> None:
                 idx += 1
                 if idx % args.stride:
                     continue
-                annotated = pipe.process(frame, datetime.now(timezone.utc))
+                annotated = pipe.process(frame, began + timedelta(seconds=(idx - 1) / native_fps) if own_time else datetime.now(timezone.utc))
                 processed += 1
                 fps = tick()
                 if preview:

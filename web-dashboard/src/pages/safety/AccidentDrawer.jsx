@@ -14,6 +14,10 @@ import { fmtDateTime } from '../../utils/format';
 import { LoadError } from '../gates/parts';
 
 const Head = ({ children, sub }) => <div style={{ margin: '22px 0 6px' }}><div className="card-title" style={{ fontSize: 15 }}>{children}</div>{sub && <div className="card-sub">{sub}</div>}</div>;
+// The close-ups are one wide picture: the same place before, during and after. It gets a full row, above the others.
+const wideFirst = (e) => {
+  if (e.target.naturalWidth > 2.2 * e.target.naturalHeight) e.target.closest('.ant-image')?.classList.add('accident-wide');
+};
 const clock = (ms) => new Date(ms).toLocaleTimeString('en-GB');
 
 const Seen = ({ d, onOpen, note }) => (
@@ -73,7 +77,7 @@ const Body = ({ id, onClose }) => {
   const plates = a.vehicles.map((v) => v.plate).filter(Boolean);
   return (
     <>
-      <Image.PreviewGroup><div className="accident-strip" style={pictures.length === 1 ? { gridTemplateColumns: '1fr' } : undefined}>{pictures.map((p, i) => <Image key={p} src={mediaUrl(p)} alt={`Picture ${i + 1} of ${pictures.length}, in time order`} />)}</div></Image.PreviewGroup>
+      <Image.PreviewGroup><div className="accident-strip" style={pictures.length === 1 ? { gridTemplateColumns: '1fr' } : undefined}>{pictures.map((p, i) => <Image key={p} src={mediaUrl(p)} alt={`Picture ${i + 1} of ${pictures.length}, in time order`} onLoad={wideFirst} />)}</div></Image.PreviewGroup>
       <div style={{ marginBottom: 14 }}>
         <b style={{ fontSize: 16 }}>{a.reason}</b>
         <div className="card-sub">{zoneName(a.zoneId)} · {fmtDateTime(a.occurredAt)}

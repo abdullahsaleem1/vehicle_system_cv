@@ -527,7 +527,7 @@ class AnomalyIngest(BaseModel):
     client_event_id: str | None = Field(None, max_length=80, description="Sent again after an outage: stored once")
     details: dict = Field(default_factory=dict)
     snapshot_b64: str | None = None
-    pictures_b64: list[str] = Field(default_factory=list, max_length=4, description="An accident, before to after")
+    pictures_b64: list[str] = Field(default_factory=list, max_length=4, description="An accident, before to after, then close-ups")
 
 
 class AccidentResponse(BaseModel):

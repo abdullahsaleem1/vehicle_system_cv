@@ -293,11 +293,12 @@ class VehiclePipeline:
         for x1, y1, x2, y2 in a.boxes.values() or [(x - reach, y - reach, x + reach, y + reach)]:
             cv2.rectangle(marked, (int(x1), int(y1)), (int(x2), int(y2)), (40, 40, 240), 4)
         pictures = [a.pictures[0], marked, *a.pictures[2:]] if len(a.pictures) > 1 else [marked]
+        near = close_up(a.pictures, x, y, 2.5 * reach)
         self._send({
             "camera_id": self.camera_id, "event_type": "accident", "occurred_at": a.at.isoformat(), "severity": "high",
             "track_id": next(iter(a.boxes), None), "confidence": round(a.confidence, 3), "client_event_id": self._accident_id(a),
             "details": {"track_ids": list(a.boxes), "place": [round(v) for v in a.place]},
-            "snapshot_b64": jpeg_b64(marked), "pictures_b64": [jpeg_b64(p) for p in pictures]})
+            "snapshot_b64": jpeg_b64(under(marked, near)), "pictures_b64": [jpeg_b64(p) for p in [*pictures, near]]})
 
     def _accident_end(self, a: Accident) -> None:
         self._send({
@@ -427,6 +428,25 @@ def open_source(src: str) -> cv2.VideoCapture:
     if not cap.isOpened():
         raise RuntimeError(f"Cannot open video source: {src}")
     return cap
+
+
+def close_up(pictures: list[np.ndarray], x: float, y: float, half: float, size: int = 420) -> np.ndarray:
+    """The same place in each picture, enlarged, side by side. A crash far from the camera is only a dot in the whole
+    picture, and staff could not tell whether it is real."""
+    h, w = pictures[0].shape[:2]
+    side = int(min(max(2 * half, w / 8), h, w))
+    left, top = int(np.clip(x - side / 2, 0, w - side)), int(np.clip(y - side / 2, 0, h - side))
+    parts = [cv2.resize(p[top:top + side, left:left + side], (size, size), interpolation=cv2.INTER_CUBIC if side < size else cv2.INTER_AREA)
+             for p in pictures]
+    return cv2.hconcat([cv2.copyMakeBorder(p, 0, 0, 0, 6 if k < len(parts) - 1 else 0, cv2.BORDER_CONSTANT, value=(255, 255, 255))
+                        for k, p in enumerate(parts)])
+
+
+def under(picture: np.ndarray, strip: np.ndarray) -> np.ndarray:
+    """The whole picture with the close-ups under it."""
+    w = strip.shape[1]
+    whole = cv2.resize(picture, (w, round(picture.shape[0] * w / picture.shape[1])), interpolation=cv2.INTER_AREA)
+    return cv2.vconcat([whole, strip])
 
 
 class LiveSource:

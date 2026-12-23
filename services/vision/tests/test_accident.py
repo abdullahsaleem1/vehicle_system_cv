@@ -1,12 +1,14 @@
 """The accident watcher around the network: when it reports, which vehicles it names, and who drove away."""
+import base64
 from datetime import datetime, timedelta, timezone
 
+import cv2
 import numpy as np
 import pytest
 
 torch = pytest.importorskip("torch")
 
-from ivvsp_vision.accident import AccidentWatcher, small_grey  # noqa: E402
+from ivvsp_vision.accident import GROUPS, AccidentWatcher, small_grey  # noqa: E402
 
 START = datetime(2027, 1, 1, 12, tzinfo=timezone.utc)
 CAR, OTHER, FAR = (300.0, 200.0, 380.0, 260.0), (370.0, 200.0, 450.0, 260.0), (20.0, 20.0, 60.0, 50.0)
@@ -21,7 +23,7 @@ class WhiteIsAnAccident:
         return torch.nn.functional.avg_pool2d(x[:, 1:2], 16)
 
     def judge(self, groups):
-        return (groups[:, 1] - 0.8) * 100
+        return (groups[:, GROUPS.index(0)] - 0.8) * 100
 
 
 def play(watcher, seconds, fps, crash_at, cars, start=0.0):
@@ -44,7 +46,7 @@ def test_one_accident_is_reported_once_and_in_time(fps):
     new, _ = play(AccidentWatcher(net=net), 12, fps, 5.0, lambda t: {1: CAR, 2: OTHER, 3: FAR})
     assert len(new) == 1
     t, a = new[0]
-    assert t - 5.0 < 2.0                                             # noticed within two seconds
+    assert t - 5.0 < 4.0                                             # noticed within four seconds
     assert abs((a.at - START).total_seconds() - 5.0) < 0.8           # and dated to when it happened
     assert set(a.boxes) == {1, 2}
     assert 336 <= a.place[0] <= 400 and 192 <= a.place[1] <= 256
@@ -96,7 +98,9 @@ def test_the_pipeline_sends_an_accident_and_then_who_left():
     pipe._accident(a)
     pipe._accident_end(a)
     first, last = sent
-    assert (first["event_type"], first["details"]["track_ids"], len(first["pictures_b64"])) == ("accident", [1, 2], 3)
+    assert (first["event_type"], first["details"]["track_ids"], len(first["pictures_b64"])) == ("accident", [1, 2], 4)
+    whole = cv2.imdecode(np.frombuffer(base64.b64decode(first["snapshot_b64"]), np.uint8), 1)
+    assert whole.shape[0] > whole.shape[1] * 360 / 640 + 300          # the close-ups are under the picture
     assert not a.pictures[1].any()                                   # the marks are drawn on a copy
     assert last["details"] == {"accident": first["client_event_id"], "vehicles": [{"track_id": 1, "left_scene": True, "left_after_s": 8.0}]}
     assert last["client_event_id"] != first["client_event_id"] and last["occurred_at"]      # the edge queue needs both
