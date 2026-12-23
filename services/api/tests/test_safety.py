@@ -164,7 +164,10 @@ def test_repeat_drivers_and_a_warning(client, town):
     row = next(r for r in client.get(f"{API}/safety/drivers", headers=town["s_admin"]).json() if r["plate"] == "BAD8181")
     assert row["last_warned_at"] and row["is_resident"]
 
-    # a dismissed alert was not an offence
+    # a dismissed alert was not an offence, unless it was checked and found right
+    client.post(f"{API}/alerts/{first}/actions", headers=town["s_admin"], json={"action": "dismiss", "note": "Verified, no action needed"})
+    assert "BAD8181" in [r["plate"] for r in client.get(f"{API}/safety/drivers", headers=town["s_admin"]).json()]
+    first = next(e["alert_id"] for e in row["events"] if e["kind"] == "wrong_way" and e["alert_id"] != first)
     client.post(f"{API}/alerts/{first}/actions", headers=town["s_admin"], json={"action": "dismiss"})
     assert "BAD8181" not in [r["plate"] for r in client.get(f"{API}/safety/drivers", headers=town["s_admin"]).json()]
 

@@ -142,6 +142,7 @@ const PAGES = {
     'I am on it': 'Take this alert, so that others know someone is on the way',
     Directions: 'Open the camera\'s place in Google Maps',
     'Add evidence': 'Put a photo or video in one of your open cases',
+    'Pictures and 1122': 'See the pictures, call 1122 and say whether it is real',
     Close: 'Dealt with on site. The alert leaves the list',
   },
   reports: {

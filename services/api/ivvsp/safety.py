@@ -128,8 +128,9 @@ def update_accident(db: Session, camera: Camera, reference: str, vehicles: list[
     return a
 
 
-# An alert that staff dismissed was not an offence
-_dismissed = and_(Alert.status == AlertStatus.CLOSED, func.coalesce(Alert.admin_action, "").like("dismiss%"))
+# An alert that staff dismissed was not an offence, unless they wrote that it was verified
+_dismissed = and_(Alert.status == AlertStatus.CLOSED, func.coalesce(Alert.admin_action, "").like("dismiss%"),
+                  not_(func.coalesce(Alert.admin_action, "").ilike("%: verified%")))
 
 
 # --------------------------------------------------------------------------- vehicles without a readable plate

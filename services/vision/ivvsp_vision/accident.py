@@ -219,6 +219,8 @@ class AccidentWatcher:
         return {i: b for i, (_, b) in sorted(best.items(), key=lambda kv: kv[1][0])[:3]}
 
     def _pictures(self, at: datetime) -> list[np.ndarray]:
+        if not self.before:
+            return []
         chosen = [min(self.before, key=lambda f: abs((f[0] - at).total_seconds() - s)) for s in PICTURES_AT]
         return [f for k, (_, f) in enumerate(chosen) if k == 0 or f is not chosen[k - 1][1]]
 

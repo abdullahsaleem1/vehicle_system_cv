@@ -116,6 +116,7 @@ export const alertService = {
   acknowledge: (id) => pick(() => store().ackAlert(id), () => alertAction(id, 'acknowledge')),
   escalate: (id) => pick(() => store().escalateAlert(id), () => alertAction(id, 'escalate')),
   dismiss: (id, reason) => pick(() => store().dismissAlert(id, reason), () => alertAction(id, 'dismiss', { note: reason || null })),
+  close: (id, note) => pick(() => store().dismissAlert(id, note), () => alertAction(id, 'close', { note })),
   linkToCase: (id, caseId) => pick(() => store().linkAlertToCase(id, caseId), async () => {
     const a = await alertAction(id, 'link_case', { case_id: B.idOf(caseId) });
     await refreshCase(caseId);
