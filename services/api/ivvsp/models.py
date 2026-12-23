@@ -255,6 +255,8 @@ class Camera(Base):
     preview_port: Mapped[int | None] = mapped_column(Integer)
     # secret of the running worker's preview: the API signs short-lived viewing links with it, never returns it
     preview_key: Mapped[str | None] = mapped_column(String(64))
+    # Lanes drawn on the camera's picture, for the behaviour rules (schemas.CameraLane)
+    lanes: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     zone: Mapped[Zone] = relationship(back_populates="cameras")
@@ -425,12 +427,18 @@ class Detection(Base):
     vehicle_type_confidence: Mapped[float | None] = mapped_column(Float)
     color: Mapped[str | None] = mapped_column(String(30))
     color_confidence: Mapped[float | None] = mapped_column(Float)
+    make: Mapped[str | None] = mapped_column(String(50))
+    model: Mapped[str | None] = mapped_column(String(50))
+    model_confidence: Mapped[float | None] = mapped_column(Float)
+    body_type: Mapped[str | None] = mapped_column(String(30))
+    body_type_confidence: Mapped[float | None] = mapped_column(Float)
     vehicle_bbox: Mapped[dict | None] = mapped_column(JSONB)
     plate_bbox: Mapped[dict | None] = mapped_column(JSONB)
     snapshot_path: Mapped[str | None] = mapped_column(String(500))
     plate_crop_path: Mapped[str | None] = mapped_column(String(500))
     # Re-ID appearance embedding (L2-normalised float vector)
     embedding: Mapped[list[float] | None] = mapped_column(ARRAY(Float(precision=24)))
+    embedding_version: Mapped[str | None] = mapped_column(String(32))     # only equal versions can be compared
     track_id: Mapped[int | None] = mapped_column(Integer)
     source: Mapped[str] = mapped_column(String(16), default="live")      # live | edge
     # Idempotency key from edge devices, used to deduplicate synced batches (FR-19)

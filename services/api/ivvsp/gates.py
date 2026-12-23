@@ -254,6 +254,7 @@ def event_dict(e: GateEvent) -> dict:
             "visitor_name": v.visitor_pass.visitor_name if v.visitor_pass else None,
             "unit": v.visitor_pass.unit if v.visitor_pass else None,
             "vehicle_type": d.vehicle_type if d else None, "color": d.color if d else None,
+            "make": d.make if d else None, "model": d.model if d else None,
             "snapshot_url": media_url(d.snapshot_path) if d else None}
 
 

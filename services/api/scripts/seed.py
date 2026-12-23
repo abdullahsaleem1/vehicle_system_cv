@@ -26,7 +26,7 @@ from sqlalchemy import func, select  # noqa: E402
 from ivvsp import crypto  # noqa: E402
 from ivvsp.gates import gate_rules, record_passage  # noqa: E402
 from ivvsp.db import SessionLocal  # noqa: E402
-from ivvsp.logic import run_detection_rules  # noqa: E402
+from ivvsp.logic import NAMED_MODELS, run_detection_rules  # noqa: E402
 from ivvsp.models import (  # noqa: E402
     Advisory,
     Camera,
@@ -106,6 +106,18 @@ PROVINCES = [("Punjab", ["LEA", "LEB", "LEC", "LED", "LEE", "LEF", "LEH", "LZ", 
              ("Islamabad", ["ICT", "IDA", "IDB"]),
              ("Sindh", ["BKH", "BMK", "AJR", "KHI"]),
              ("Khyber Pakhtunkhwa", ["PRA", "PRB", "MRD"])]
+
+
+def seen_as(r: RegistryVehicle) -> dict:
+    """What a camera would say about this vehicle: no colour for motorcycles, no name for models it does not know."""
+    body = r.body_type.lower()
+    if body == "motorcycle":
+        return {"vehicle_type": body, "body_type": body, "body_type_confidence": 1.0}
+    named = {"make": r.make, "model": r.model, "model_confidence": 0.94} if r.model.lower() in NAMED_MODELS else {}
+    return {"vehicle_type": "car", "color": r.color.lower(), "color_confidence": 0.82, "body_type": body,
+            "body_type_confidence": 0.9, **named}
+
+
 # One invented gated town. Real societies are not named, because none of this is their data.
 SECTORS = [
     ("Ravi Gardens Sector A", "Main Boulevard, commercial area and Gates 1 and 2", box(31.360, 74.170, 31.375, 74.190)),
@@ -302,7 +314,7 @@ def main() -> int:
             resident_plates.append(car.plate)
 
         # Three days of entries and exits, oldest first, through the same code that handles live cameras
-        look = {r.plate: (r.color.lower(), "motorcycle" if r.body_type == "Motorcycle" else "car") for r in rows}
+        look = {r.plate: seen_as(r) for r in rows}
         visitor_plates = [c.plate for c in cars[40:100]]
         passages = []
         for day in range(3):
@@ -322,10 +334,9 @@ def main() -> int:
                     passages.append((go, plate, GateDirection.EXIT, rng.choice(gates)))
         for ts, plate, way, g in sorted(passages, key=lambda x: x[0]):
             cam = gate_cams[(g.id, way)]
-            color, vtype = look[plate]
-            det = Detection(camera_id=cam.id, zone_id=cam.zone_id, plate=plate, vehicle_type=vtype, color=color,
+            det = Detection(camera_id=cam.id, zone_id=cam.zone_id, plate=plate, **look[plate],
                             plate_confidence=round(rng.uniform(0.8, 0.98), 3), vehicle_confidence=round(rng.uniform(0.8, 0.97), 3),
-                            vehicle_type_confidence=round(rng.uniform(0.7, 0.95), 3), color_confidence=round(rng.uniform(0.6, 0.9), 3),
+                            vehicle_type_confidence=round(rng.uniform(0.7, 0.95), 3),
                             source="seed", detected_at=ts)
             db.add(det)
             db.flush()

@@ -2260,6 +2260,54 @@
             }
           },
           {
+            "name": "make",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Make"
+            }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          },
+          {
+            "name": "body_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Body Type"
+            }
+          },
+          {
             "name": "has_plate",
             "in": "query",
             "required": false,
@@ -2356,6 +2404,67 @@
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/detections/describe": {
+      "get": {
+        "tags": [
+          "Detections"
+        ],
+        "summary": "Search by description, such as \"red Mehran near Gate 2 last night\"",
+        "operationId": "describe_detections_api_v1_detections_describe_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "text",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 200,
+              "title": "Text"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 60,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DescriptionSearch"
+                }
               }
             }
           },
@@ -2521,7 +2630,7 @@
               "type": "number",
               "maximum": 1,
               "minimum": 0,
-              "default": 0.75,
+              "default": 0.5,
               "title": "Threshold"
             }
           },
@@ -8317,6 +8426,28 @@
               }
             ],
             "title": "Vehicle Color"
+          },
+          "vehicle_make": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Make"
+          },
+          "vehicle_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Model"
           }
         },
         "type": "object",
@@ -8406,6 +8537,32 @@
               }
             ],
             "title": "Confidence"
+          },
+          "plate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate",
+            "description": "The vehicle's plate, if it was read"
+          },
+          "client_event_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Event Id",
+            "description": "Sent again after an outage: stored once"
           },
           "details": {
             "additionalProperties": true,
@@ -8838,6 +8995,102 @@
         ],
         "title": "CameraIn"
       },
+      "CameraLane": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "polygon": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number",
+                  "maximum": 1.0,
+                  "minimum": 0.0
+                },
+                {
+                  "type": "number",
+                  "maximum": 1.0,
+                  "minimum": 0.0
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "maxItems": 12,
+            "minItems": 3,
+            "title": "Polygon"
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "prefixItems": [
+                      {
+                        "type": "number",
+                        "maximum": 1.0,
+                        "minimum": 0.0
+                      },
+                      {
+                        "type": "number",
+                        "maximum": 1.0,
+                        "minimum": 0.0
+                      }
+                    ],
+                    "type": "array",
+                    "maxItems": 2,
+                    "minItems": 2
+                  },
+                  {
+                    "prefixItems": [
+                      {
+                        "type": "number",
+                        "maximum": 1.0,
+                        "minimum": 0.0
+                      },
+                      {
+                        "type": "number",
+                        "maximum": 1.0,
+                        "minimum": 0.0
+                      }
+                    ],
+                    "type": "array",
+                    "maxItems": 2,
+                    "minItems": 2
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction",
+            "description": "Allowed direction, from and to"
+          },
+          "no_stopping": {
+            "type": "boolean",
+            "title": "No Stopping",
+            "description": "Raise an alert when a vehicle stops here",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "polygon"
+        ],
+        "title": "CameraLane",
+        "description": "A part of the camera's picture. Points are shares of its width and height."
+      },
       "CameraOut": {
         "properties": {
           "id": {
@@ -8943,6 +9196,14 @@
               }
             ],
             "title": "Preview Port"
+          },
+          "lanes": {
+            "items": {
+              "$ref": "#/components/schemas/CameraLane"
+            },
+            "type": "array",
+            "title": "Lanes",
+            "default": []
           },
           "created_at": {
             "type": "string",
@@ -9082,6 +9343,21 @@
               }
             ],
             "title": "Enabled"
+          },
+          "lanes": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CameraLane"
+                },
+                "type": "array",
+                "maxItems": 12
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lanes"
           }
         },
         "type": "object",
@@ -10400,6 +10676,147 @@
         ],
         "title": "DemoRequestIn"
       },
+      "DescribedDetection": {
+        "properties": {
+          "detection": {
+            "$ref": "#/components/schemas/DetectionOut"
+          },
+          "full_match": {
+            "type": "boolean",
+            "title": "Full Match",
+            "description": "False: a near colour, or a detail the camera could not read"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detection",
+          "full_match"
+        ],
+        "title": "DescribedDetection"
+      },
+      "DescriptionSearch": {
+        "properties": {
+          "understood": {
+            "$ref": "#/components/schemas/DescriptionUnderstood"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DescribedDetection"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "understood",
+          "items"
+        ],
+        "title": "DescriptionSearch"
+      },
+      "DescriptionUnderstood": {
+        "properties": {
+          "colors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Colors"
+          },
+          "make": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Make"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "body_types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Body Types"
+          },
+          "plate_part": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate Part"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          },
+          "places": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Places"
+          },
+          "unused": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unused",
+            "description": "Words the search did not understand"
+          }
+        },
+        "type": "object",
+        "required": [
+          "colors",
+          "make",
+          "model",
+          "body_types",
+          "plate_part",
+          "since",
+          "until",
+          "places",
+          "unused"
+        ],
+        "title": "DescriptionUnderstood"
+      },
       "DetectionIngest": {
         "properties": {
           "camera_id": {
@@ -10491,6 +10908,68 @@
             ],
             "title": "Color Confidence"
           },
+          "make": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Make"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "model_confidence": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Confidence"
+          },
+          "body_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Type"
+          },
+          "body_type_confidence": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Type Confidence"
+          },
           "vehicle_bbox": {
             "anyOf": [
               {
@@ -10547,6 +11026,19 @@
               }
             ],
             "title": "Embedding"
+          },
+          "embedding_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embedding Version",
+            "description": "Which model made the embedding"
           },
           "track_id": {
             "anyOf": [
@@ -10703,6 +11195,61 @@
               }
             ],
             "title": "Color Confidence"
+          },
+          "make": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Make"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "model_confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Confidence"
+          },
+          "body_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Type"
+          },
+          "body_type_confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Type Confidence"
           },
           "vehicle_bbox": {
             "anyOf": [
@@ -11047,6 +11594,68 @@
             ],
             "title": "Color Confidence"
           },
+          "make": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Make"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "model_confidence": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Confidence"
+          },
+          "body_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Type"
+          },
+          "body_type_confidence": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Type Confidence"
+          },
           "vehicle_bbox": {
             "anyOf": [
               {
@@ -11103,6 +11712,19 @@
               }
             ],
             "title": "Embedding"
+          },
+          "embedding_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embedding Version",
+            "description": "Which model made the embedding"
           },
           "track_id": {
             "anyOf": [
@@ -11512,6 +12134,28 @@
             ],
             "title": "Color"
           },
+          "make": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Make"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
           "snapshot_url": {
             "anyOf": [
               {
@@ -11542,7 +12186,6 @@
           "visitor_name",
           "unit",
           "vehicle_type",
-          "color",
           "snapshot_url"
         ],
         "title": "GateEventOut"
@@ -13076,6 +13719,61 @@
               }
             ],
             "title": "Color Confidence"
+          },
+          "make": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Make"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "model_confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Confidence"
+          },
+          "body_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Type"
+          },
+          "body_type_confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Type Confidence"
           },
           "vehicle_bbox": {
             "anyOf": [

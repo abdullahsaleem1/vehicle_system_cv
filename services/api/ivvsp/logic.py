@@ -206,7 +206,8 @@ def detection_dict(d: Detection, watchlist_hit: bool = False) -> dict:
         "plate": d.plate, "plate_display": display_plate(d.plate), "plate_confidence": d.plate_confidence,
         "vehicle_confidence": d.vehicle_confidence, "vehicle_type": d.vehicle_type,
         "vehicle_type_confidence": d.vehicle_type_confidence, "color": d.color,
-        "color_confidence": d.color_confidence, "vehicle_bbox": d.vehicle_bbox, "plate_bbox": d.plate_bbox,
+        "color_confidence": d.color_confidence, "make": d.make, "model": d.model, "model_confidence": d.model_confidence,
+        "body_type": d.body_type, "body_type_confidence": d.body_type_confidence, "vehicle_bbox": d.vehicle_bbox, "plate_bbox": d.plate_bbox,
         "snapshot_url": media_url(d.snapshot_path), "plate_crop_url": media_url(d.plate_crop_path),
         "track_id": d.track_id, "source": d.source, "detected_at": d.detected_at,
         "watchlist_hit": watchlist_hit, "corrected_at": d.corrected_at,
@@ -226,6 +227,8 @@ def alert_dict(a: Alert) -> dict:
         "camera_id": a.detection.camera_id if a.detection is not None else None,
         "vehicle_type": a.detection.vehicle_type if a.detection is not None else None,
         "vehicle_color": a.detection.color if a.detection is not None else None,
+        "vehicle_make": a.detection.make if a.detection is not None else None,
+        "vehicle_model": a.detection.model if a.detection is not None else None,
         "camera_name": (a.detection.camera.name if a.detection is not None
                         else a.details.get("camera") or a.details.get("camera_b")),
     }
@@ -384,13 +387,17 @@ COLOUR_GROUPS = [{"white", "silver", "grey", "beige"}, {"black", "grey"}, {"blac
 MISMATCH_PLATE_CONF = 0.8      # below this, a misread plate is more likely than a wrong vehicle
 MISMATCH_TYPE_CONF = 0.7
 MISMATCH_COLOUR_CONF = 0.7
+MISMATCH_MAKE_CONF = 0.9
+NAMED_MODELS = {"cuore", "hijet", "mira", "v2", "x-pv", "br-v", "city", "civic", "grace", "vezel", "sportage", "alto", "bolan",
+                "carry", "cultus", "every", "khyber", "liana", "margalla", "mehran", "swift", "wagon r", "aqua", "axio",
+                "corolla", "fortuner", "hiace", "hilux", "land cruiser", "passo", "prado", "premio", "prius", "vitz"}
 # Checked on 653 labelled vehicles (Vehicle-Rear Set01, one frame each) against their true type and colour: at these
 # limits no false type difference and 2 false colour differences. The colour reader is this sure of only 4% of
 # vehicles, so few real colour differences are caught until it is replaced.
 
 
 def vehicle_differences(det: Detection, record: RegistryVehicle) -> list[str]:
-    """What clearly differs between the vehicle seen and the plate's record: "type", "colour" or both.
+    """What clearly differs between the vehicle seen and the plate's record: "type", "make" and "colour".
 
     Only a motorcycle against anything else counts as a different type: the detector mixes up vans, pickups and SUVs.
     """
@@ -398,6 +405,10 @@ def vehicle_differences(det: Detection, record: RegistryVehicle) -> list[str]:
     if det.vehicle_type and (det.vehicle_type_confidence or 0) >= MISMATCH_TYPE_CONF and (
             (det.vehicle_type.lower() == "motorcycle") != (record.body_type.lower() == "motorcycle")):
         out.append("type")
+    # Only for records of a model that the camera can name: it may give an unknown model the name of a similar one
+    if (det.make and (det.model_confidence or 0) >= MISMATCH_MAKE_CONF and record.model.lower() in NAMED_MODELS
+            and det.make.lower() != record.make.lower()):
+        out.append("make")
     seen, known = (det.color or "").lower(), record.color.lower().replace("gray", "grey")
     names = set().union(*COLOUR_GROUPS)
     if (seen in names and known in names and seen != known and (det.color_confidence or 0) >= MISMATCH_COLOUR_CONF
@@ -414,13 +425,14 @@ def mismatch_rule(db: Session, det: Detection, camera: Camera, zone: Zone, plate
     differs = vehicle_differences(det, record) if record else []
     if not differs:
         return
-    seen = " ".join(x for x in (det.color if "colour" in differs else None, det.vehicle_type) if x)
+    seen = " ".join(x for x in (det.color.lower() if "colour" in differs else None,
+                                f"{det.make} {det.model}" if "make" in differs else (det.vehicle_type or "").lower()) if x)
     alert_or_repeat(db, alert_type=AlertType.PLATE_MISMATCH, zone_id=zone.id, plate=plate, detection=det, camera=camera,
-                    severity=Severity.MEDIUM if "type" in differs else Severity.LOW,
+                    severity=Severity.MEDIUM if {"type", "make"} & set(differs) else Severity.LOW,
                     title=f"{display_plate(plate)} is registered to a {record.color.lower()} {record.make} "
-                          f"{record.model}, but the camera saw a {seen.lower()}"[:200],
+                          f"{record.model}, but the camera saw a {seen}"[:200],
                     details={"camera": camera.name, "zone": zone.name, "differs": differs,
-                             "seen": {"type": det.vehicle_type, "color": det.color},
+                             "seen": {"type": det.vehicle_type, "make": det.make, "model": det.model, "color": det.color},
                              "registered": {"make": record.make, "model": record.model, "color": record.color,
                                             "type": record.body_type}, "plate_confidence": det.plate_confidence})
 

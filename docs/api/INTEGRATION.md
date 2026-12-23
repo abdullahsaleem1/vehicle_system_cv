@@ -223,8 +223,8 @@ Role rules (NFR-07):
 | Overview | `GET /stats/overview?day_start=` (KPI tiles; pass the viewer's local midnight as ISO-8601, e.g. `2026-12-17T00:00:00+05:00`, so "today" means their day, default midnight UTC); `GET /stats/detections-timeseries?hours=24`; `GET /stats/breakdown?field=vehicle_type\|color\|alert_type\|zone`; `GET /stats/hotspots` (lat/lng and counts for the map); `GET /alerts/counts` |
 | Live monitoring (FR-02) | `GET /cameras`; WebSocket `detection.created`. **Live video:** call `GET /cameras/{id}/preview` just before showing the video. It returns `{port, path, expires_in}`; use `<img src="http://<host>:<port><path>">`. The link is signed and must be opened within 60 seconds; the worker refuses unsigned requests. |
 | Detection fields | `plate` is null when nothing was read. `plate_crop_url` is set whenever the camera found a plate, read or not: plate null with a crop means **plate unreadable**, plate null without a crop means **no plate in view** (side angle, hidden by a rider). |
-| Detection search (FR-17) | `GET /detections?plate=&zone_id=&camera_id=&vehicle_type=&color=&has_plate=&since=&until=&page=`; `GET /detections/{id}` |
-| Re-ID / vehicle path (FR-18) | `GET /detections/{id}/similar?threshold=0.75&limit=10&hours=24` returns `[{similarity, detection}]`; `GET /vehicles/{plate}/path` returns chronological sightings with camera lat/lng (draw a polyline) |
+| Detection search (FR-17) | `GET /detections?plate=&zone_id=&camera_id=&vehicle_type=&color=&make=&model=&body_type=&has_plate=&since=&until=&page=`; `GET /detections/{id}` |
+| Re-ID / vehicle path (FR-18) | `GET /detections/{id}/similar?limit=10&hours=24` returns `[{similarity, detection}]` (`threshold`, 0.5 by default, keeps 9 in 10 pictures of the same vehicle and 1 in 200 of other vehicles); `GET /vehicles/{plate}/path` returns chronological sightings with camera lat/lng (draw a polyline) |
 | Alerts (FR-04) | `GET /alerts?status=&severity=&alert_type=&plate=&zone_id=`; `GET /alerts/{id}`; `POST /alerts/{id}/actions` with `{"action": "acknowledge\|escalate\|dismiss\|close\|assign\|link_case", "note"?, "assigned_to"?, "case_id"?}`. Types: watchlist_hit, clone, speed, anomaly, suspicious_report, unusual_visit (wrong gate, night entry without a pass, overstay, circling; the reason is in the title). Repeat sightings of a plate update its open alert (`details.sightings`, `details.last_seen_at`, `details.last_camera`) and send `alert.updated`. Alerts carry `camera_id`, `camera_name`, `vehicle_type` and `vehicle_color` for the alert card. |
 | Watchlist (FR-09) | `GET /watchlist`; `POST /watchlist` with `{plate, reason: stolen\|wanted\|suspect\|lost_plate, notes?, expiry_date?}`; `PATCH /watchlist/{id}`; `DELETE /watchlist/{id}` |
 | Cases (FR-05/06) | `GET /cases`; `POST /cases` with `{title, case_type, description, priority, zone_id?, alert_ids?, report_ids?}`; `GET /cases/{id}` (links, `timeline`, evidence; `created_by_name`, `assigned_to_name` and each evidence item's `uploaded_by_name` are included so officers, who cannot list users, see names rather than ids); `POST /cases/{id}/status` with `{status, resolution_notes?}`; `POST /cases/{id}/assign` with `{officer_id}`; `POST /cases/{id}/links` with `{target_type: alert\|report\|complaint\|detection, target_id}`; `POST /cases/{id}/notes` with `{body}`; `POST /cases/{id}/evidence` (multipart `file`, `description?`). Status flow: open → in_progress → under_review → closed (closing needs `resolution_notes` and a zone or super admin). |
@@ -253,6 +253,22 @@ CSV downloads need the bearer header. Fetch them as a blob, or append `?token=` 
 Every search for one plate (`/vehicles/{plate}`, `/vehicles/{plate}/path`, `/detections?plate=`) is written to the audit
 log. Operators get `422` without a `reason` of at least 5 characters. An alert still `new` after 30 minutes
 (`IVVSP_ALERT_ESCALATION_MINUTES`, 0 turns it off) becomes `escalated`, and the society's admins and the owner are told.
+
+### What a vehicle looks like, and what it does
+
+`GET /detections/describe?text=red Mehran near Gate 2 last night` finds vehicles without a plate (`vehicles.search`; each
+search is in the audit log). It understands colours, body types, 33 models, makes, zones, gates, cameras, times and part
+of a plate, in English and some Roman Urdu ("kal", "raat", "laal"). The answer has `understood`, with the words it could
+not use in `unused`, and `items` of `{detection, full_match}`. `full_match: false` means a near colour, or a detail the
+camera could not read.
+
+Detections carry `make`, `model`, `model_confidence`, `body_type` and `body_type_confidence`. Make and model are null
+when the camera is not sure. Signatures are compared only when they come from the same image model (`embedding_version`),
+so vehicles seen before an upgrade do not match vehicles seen after it.
+
+`PATCH /cameras/{id}` with `lanes: [{name, polygon, direction, no_stopping}]` sets the lanes for behaviour alerts. Points
+are shares of the picture's width and height; `direction` is `[from, to]`. The camera worker picks up a change within a
+minute and sends `wrong_way` and `stopped_vehicle` to `POST /ingest/anomalies`. A repeated `client_event_id` is stored once.
 
 ### Webhooks (platform owner)
 

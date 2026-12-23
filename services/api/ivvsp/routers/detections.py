@@ -6,11 +6,11 @@ from datetime import datetime, timedelta, timezone
 
 import numpy as np
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import audit
+from .. import audit, describe
 from ..common import display_plate, normalize_plate, paginate, validate_plate
 from ..corrections import correct_plate
 from ..db import DB
@@ -18,18 +18,22 @@ from ..deps import IngestDevice, ensure_zone_access, require, require_ingest_tok
 from ..gates import circling_rule, gate_rules, publish_event
 from ..logic import (_json, active_watch_entry, alert_dict, detection_dict, raise_alert, run_detection_rules, save_b64_jpeg,
                      trusted_plate_of)
-from ..models import AlertStatus, AlertType, Camera, CameraHealth, Detection, RegistryVehicle, Role, User, Zone
+from ..models import Alert, AlertStatus, AlertType, Camera, CameraHealth, Detection, RegistryVehicle, Role, User, Zone
 from ..realtime import hub
-from ..schemas import AnomalyIngest, DetectionIngest, DetectionOut, PlateCorrection, SimilarDetection, VehicleSummary
+from ..schemas import (AnomalyIngest, DescriptionSearch, DetectionIngest, DetectionOut, PlateCorrection, SimilarDetection,
+                       VehicleSummary)
 
 router = APIRouter(prefix="/api/v1", tags=["Detections"])
 
 ANOMALY_TITLES = {
-    "stopped_vehicle": "Vehicle stopped in lane",
+    "stopped_vehicle": "Vehicle stopped where stopping is not allowed",
     "wrong_way": "Wrong-way driving",
     "sudden_decel": "Sudden hard braking",
     "collision_proxy": "Possible collision",
 }
+# Two pictures of one vehicle from two cameras score this much or more 9 times in 10, and pictures of two different
+# vehicles about 1 time in 200 (docs/report/results/vehicle_details.json)
+SIMILARITY = 0.5
 DETECTION_COUNT_CAP = 10_000      # list totals stop here ("10,000+"), see common.paginate
 
 
@@ -56,12 +60,13 @@ def ingest_detection(db: Session, body: DetectionIngest, *, source: str = "live"
         camera_id=cam.id, zone_id=cam.zone_id, plate=plate, plate_raw=body.plate,
         plate_confidence=body.plate_confidence, vehicle_confidence=body.vehicle_confidence,
         vehicle_type=body.vehicle_type, vehicle_type_confidence=body.vehicle_type_confidence,
-        color=body.color, color_confidence=body.color_confidence,
+        color=body.color, color_confidence=body.color_confidence, make=body.make, model=body.model,
+        model_confidence=body.model_confidence, body_type=body.body_type, body_type_confidence=body.body_type_confidence,
         vehicle_bbox=body.vehicle_bbox.model_dump() if body.vehicle_bbox else None,
         plate_bbox=body.plate_bbox.model_dump() if body.plate_bbox else None,
         snapshot_path=save_b64_jpeg("detections", body.snapshot_b64),
         plate_crop_path=save_b64_jpeg("plates", body.plate_crop_b64),
-        embedding=emb, track_id=body.track_id, source=source, client_event_id=body.client_event_id,
+        embedding=emb, embedding_version=body.embedding_version if emb else None, track_id=body.track_id, source=source, client_event_id=body.client_event_id,
         detected_at=body.detected_at if body.detected_at.tzinfo else body.detected_at.replace(tzinfo=timezone.utc),
     )
     db.add(det)
@@ -107,10 +112,16 @@ def ingest_anomaly(body: AnomalyIngest, device: IngestDevice = Depends(require_i
     cam = db.get(Camera, body.camera_id)
     if cam is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Camera not found")
+    if body.client_event_id:
+        known = db.scalar(select(Alert.id).where(Alert.alert_type == AlertType.ANOMALY, Alert.zone_id == cam.zone_id,
+                                                 Alert.details["client_event_id"].astext == body.client_event_id))
+        if known:
+            return {"alert_id": str(known)}
     snap = save_b64_jpeg("anomalies", body.snapshot_b64)
     title = ANOMALY_TITLES.get(body.event_type, body.event_type.replace("_", " ").capitalize())
     alert = raise_alert(db, alert_type=AlertType.ANOMALY, severity=body.severity, title=f"{title} at {cam.name}",
-                        zone_id=cam.zone_id, details={"event_type": body.event_type, "camera": cam.name,
+                        zone_id=cam.zone_id, plate=normalize_plate(body.plate),
+                        details={"client_event_id": body.client_event_id, "event_type": body.event_type, "camera": cam.name,
                                                       "track_id": body.track_id, "confidence": body.confidence,
                                                       "occurred_at": body.occurred_at.isoformat(),
                                                       "snapshot_path": snap, **body.details})
@@ -132,7 +143,8 @@ def record_plate_search(db: Session, user: User, plate: str, reason: str | None,
 def list_detections(
     request: Request,
     plate: str | None = None, zone_id: uuid.UUID | None = None, camera_id: uuid.UUID | None = None,
-    vehicle_type: str | None = None, color: str | None = None, has_plate: bool | None = None,
+    vehicle_type: str | None = None, color: str | None = None, make: str | None = None, model: str | None = None,
+    body_type: str | None = None, has_plate: bool | None = None,
     since: datetime | None = None, until: datetime | None = None,
     reason: str | None = Query(None, max_length=300, description="Why this plate is searched; operators must give it"),
     page: int = 1, page_size: int = Query(25, le=200),
@@ -154,6 +166,9 @@ def list_detections(
         stmt = stmt.where(Detection.vehicle_type.ilike(vehicle_type))
     if color:
         stmt = stmt.where(Detection.color.ilike(color))
+    for column, value in ((Detection.make, make), (Detection.model, model), (Detection.body_type, body_type)):
+        if value:
+            stmt = stmt.where(func.lower(column) == value.lower())
     if has_plate is True:
         stmt = stmt.where(Detection.plate.is_not(None))
     elif has_plate is False:
@@ -163,6 +178,19 @@ def list_detections(
     if until:
         stmt = stmt.where(Detection.detected_at <= until)
     return paginate(db, stmt, page, page_size, detection_dict, count_cap=DETECTION_COUNT_CAP)
+
+
+@router.get("/detections/describe", response_model=DescriptionSearch,
+            summary='Search by description, such as "red Mehran near Gate 2 last night"')
+def describe_detections(request: Request, text: str = Query(..., min_length=3, max_length=200), limit: int = Query(60, ge=1, le=200),
+                        user: User = Depends(require("vehicles.search")), db: Session = DB):
+    scope = zone_scope(user)
+    d = describe.understand(db, text, scope)
+    found = describe.search(db, d, scope, limit)
+    audit.record(db, "vehicle.described", actor=user, resource_type="search", details={"text": text, "results": len(found)},
+                 request=request)
+    db.commit()
+    return {"understood": d, "items": [{"detection": detection_dict(x), "full_match": full} for x, full in found]}
 
 
 @router.get("/detections/{detection_id}", response_model=DetectionOut)
@@ -202,7 +230,7 @@ def correct_detection(detection_id: uuid.UUID, body: PlateCorrection, request: R
 @router.get("/detections/{detection_id}/similar", response_model=list[SimilarDetection],
             summary="Re-ID: find the same physical vehicle on other cameras by appearance")
 def similar_detections(
-    detection_id: uuid.UUID, hours: int = Query(24, ge=1, le=720), threshold: float = Query(0.75, ge=0, le=1),
+    detection_id: uuid.UUID, hours: int = Query(24, ge=1, le=720), threshold: float = Query(SIMILARITY, ge=0, le=1),
     limit: int = Query(10, ge=1, le=50), user: User = Depends(require("vehicles.search")), db: Session = DB,
 ):
     d = db.get(Detection, detection_id)
@@ -214,11 +242,12 @@ def similar_detections(
     start = d.detected_at - timedelta(hours=hours)
     end = d.detected_at + timedelta(hours=hours)
     stmt = select(Detection).where(Detection.id != d.id, Detection.embedding.is_not(None),
+                                   Detection.embedding_version.is_not_distinct_from(d.embedding_version),
                                    Detection.detected_at.between(start, end))
     scope = zone_scope(user)
     if scope is not None:
         stmt = stmt.where(Detection.zone_id.in_(scope))
-    cands = db.scalars(stmt.limit(20000)).all()
+    cands = db.scalars(stmt.order_by(Detection.detected_at.desc()).limit(20000)).all()
     if not cands:
         return []
     q = np.asarray(d.embedding, dtype=np.float32)

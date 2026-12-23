@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
-from typing import Any
+from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 from .models import (
     AlertStatus,
@@ -280,6 +280,25 @@ class ZoneOut(ORM):
     camera_count: int = 0
 
 
+Share = Annotated[float, Field(ge=0, le=1)]
+
+
+class CameraLane(BaseModel):
+    """A part of the camera's picture. Points are shares of its width and height."""
+    name: str = Field(min_length=1, max_length=60)
+    polygon: list[tuple[Share, Share]] = Field(min_length=3, max_length=12)
+    direction: tuple[tuple[Share, Share], tuple[Share, Share]] | None = Field(None, description="Allowed direction, from and to")
+    no_stopping: bool = Field(False, description="Raise an alert when a vehicle stops here")
+
+    @model_validator(mode="after")
+    def useful(self):
+        if self.direction is None and not self.no_stopping:
+            raise ValueError("A lane needs a direction, no stopping, or both")
+        if self.direction and abs(self.direction[0][0] - self.direction[1][0]) + abs(self.direction[0][1] - self.direction[1][1]) < 0.02:
+            raise ValueError("The two points of the direction are too close together")
+        return self
+
+
 class CameraIn(BaseModel):
     name: str = Field(min_length=2, max_length=100)
     zone_id: uuid.UUID
@@ -304,6 +323,7 @@ class CameraUpdate(BaseModel):
     lng: float | None = None
     is_edge: bool | None = None
     enabled: bool | None = None
+    lanes: list[CameraLane] | None = Field(None, max_length=12)
 
 
 class CameraOut(ORM):
@@ -322,6 +342,7 @@ class CameraOut(ORM):
     last_seen_at: datetime | None
     fps: float | None
     preview_port: int | None = None
+    lanes: list[CameraLane] = []
     created_at: datetime
 
 
@@ -387,11 +408,17 @@ class DetectionIngest(BaseModel):
     vehicle_type_confidence: float | None = Field(None, ge=0, le=1)
     color: str | None = None
     color_confidence: float | None = Field(None, ge=0, le=1)
+    make: str | None = Field(None, max_length=50)
+    model: str | None = Field(None, max_length=50)
+    model_confidence: float | None = Field(None, ge=0, le=1)
+    body_type: str | None = Field(None, max_length=30)
+    body_type_confidence: float | None = Field(None, ge=0, le=1)
     vehicle_bbox: BBox | None = None
     plate_bbox: BBox | None = None
     snapshot_b64: str | None = Field(None, description="JPEG, base64 (no data: prefix)")
     plate_crop_b64: str | None = None
     embedding: list[float] | None = None
+    embedding_version: str | None = Field(None, max_length=32, description="Which model made the embedding")
     track_id: int | None = None
     client_event_id: str | None = Field(None, max_length=80)
     source: str = "live"
@@ -411,6 +438,11 @@ class DetectionOut(ORM):
     vehicle_type_confidence: float | None
     color: str | None
     color_confidence: float | None
+    make: str | None = None
+    model: str | None = None
+    model_confidence: float | None = None
+    body_type: str | None = None
+    body_type_confidence: float | None = None
     vehicle_bbox: dict | None
     plate_bbox: dict | None
     snapshot_url: str | None = None
@@ -457,6 +489,28 @@ class SimilarDetection(BaseModel):
     similarity: float
 
 
+class DescriptionUnderstood(BaseModel):
+    colors: list[str]
+    make: str | None
+    model: str | None
+    body_types: list[str]
+    plate_part: str | None
+    since: datetime | None
+    until: datetime | None
+    places: list[str]
+    unused: list[str] = Field(description="Words the search did not understand")
+
+
+class DescribedDetection(BaseModel):
+    detection: DetectionOut
+    full_match: bool = Field(description="False: a near colour, or a detail the camera could not read")
+
+
+class DescriptionSearch(BaseModel):
+    understood: DescriptionUnderstood
+    items: list[DescribedDetection]
+
+
 class AnomalyIngest(BaseModel):
     """Behavior event from Model 2 (stopped vehicle, wrong way, sudden braking, collision proxy)."""
     camera_id: uuid.UUID
@@ -465,6 +519,8 @@ class AnomalyIngest(BaseModel):
     severity: Severity = Severity.MEDIUM
     track_id: int | None = None
     confidence: float | None = None
+    plate: str | None = Field(None, max_length=20, description="The vehicle's plate, if it was read")
+    client_event_id: str | None = Field(None, max_length=80, description="Sent again after an outage: stored once")
     details: dict = Field(default_factory=dict)
     snapshot_b64: str | None = None
 
@@ -494,6 +550,8 @@ class AlertOut(ORM):
     camera_name: str | None = None
     vehicle_type: str | None = None
     vehicle_color: str | None = None
+    vehicle_make: str | None = None
+    vehicle_model: str | None = None
 
 
 class AlertAction(BaseModel):
@@ -961,7 +1019,9 @@ class GateEventOut(BaseModel):
     visitor_name: str | None
     unit: str | None
     vehicle_type: str | None
-    color: str | None
+    color: str | None = None
+    make: str | None = None
+    model: str | None = None
     snapshot_url: str | None
 
 

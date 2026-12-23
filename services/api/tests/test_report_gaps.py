@@ -137,6 +137,8 @@ def test_manual_escalation_tells_senior_staff(client, town):
     (("Sedan", "White"), {"vehicle_type": "motorcycle", "vehicle_type_confidence": 0.9}, ["type"]),
     (("Motorcycle", "Red"), {"vehicle_type": "car", "vehicle_type_confidence": 0.9, "color": "blue", "color_confidence": 0.9}, ["type", "colour"]),
     (("Sedan", "White"), {"vehicle_type": "car", "vehicle_type_confidence": 0.9, "color": "red", "color_confidence": 0.9}, ["colour"]),
+    (("Sedan", "White"), {"vehicle_type": "car", "make": "Suzuki", "model": "Mehran", "model_confidence": 0.95}, ["make"]),
+    (("Sedan", "White"), {"vehicle_type": "car", "make": "Suzuki", "model": "Mehran", "model_confidence": 0.85}, None),
     (("Sedan", "White"), {"vehicle_type": "car", "vehicle_type_confidence": 0.9, "color": "silver", "color_confidence": 0.9}, None),
     (("Sedan", "White"), {"vehicle_type": "truck", "vehicle_type_confidence": 0.9}, None),
     (("Sedan", "White"), {"vehicle_type": "car", "color": "red", "color_confidence": 0.5}, None),
@@ -152,7 +154,7 @@ def test_mismatch_alert(client, world, town, record, seen, differs):
         assert got == []
     else:
         assert got[0].details["differs"] == differs
-        assert got[0].severity.value == ("medium" if "type" in differs else "low")
+        assert got[0].severity.value == ("medium" if {"type", "make"} & set(differs) else "low")
 
 
 def test_unknown_plate_is_no_mismatch(client, world, town):
