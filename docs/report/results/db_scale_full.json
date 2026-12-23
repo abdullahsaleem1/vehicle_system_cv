@@ -1,0 +1,105 @@
+{
+  "rows": 10000000,
+  "load_seconds": 1048,
+  "detections_in_table": 10000000,
+  "reports_in_table": 1000000,
+  "cases_in_table": 500000,
+  "table_size_with_indexes": "3915 MB",
+  "endpoints": {
+    "GET /detections (newest 25, dashboard default)": {
+      "median_ms": 12.9,
+      "max_ms": 14.7,
+      "runs": 5
+    },
+    "GET /detections?plate=<exact>": {
+      "median_ms": 16.7,
+      "max_ms": 17.4,
+      "runs": 5
+    },
+    "GET /detections?plate=<partial, 5 chars>": {
+      "median_ms": 21.2,
+      "max_ms": 21.5,
+      "runs": 5
+    },
+    "GET /detections?zone_id&since=24h": {
+      "median_ms": 10.5,
+      "max_ms": 11.1,
+      "runs": 5
+    },
+    "GET /detections?vehicle_type=bus&color=red": {
+      "median_ms": 73.7,
+      "max_ms": 74.7,
+      "runs": 5
+    },
+    "GET /vehicles/{plate}/path (30 days)": {
+      "median_ms": 10.0,
+      "max_ms": 11.5,
+      "runs": 5
+    },
+    "GET /stats/overview": {
+      "median_ms": 171.3,
+      "max_ms": 209.3,
+      "runs": 5
+    },
+    "GET /stats/detections-timeseries (24 h)": {
+      "median_ms": 28.8,
+      "max_ms": 29.2,
+      "runs": 5
+    },
+    "GET /stats/breakdown?field=vehicle_type (7 days)": {
+      "median_ms": 345.2,
+      "max_ms": 348.2,
+      "runs": 5
+    },
+    "GET /stats/hotspots": {
+      "median_ms": 4.9,
+      "max_ms": 5.3,
+      "runs": 5
+    },
+    "GET /review/reports (newest 25)": {
+      "median_ms": 43.7,
+      "max_ms": 48.7,
+      "runs": 5
+    },
+    "GET /review/reports?status=pending": {
+      "median_ms": 25.9,
+      "max_ms": 27.3,
+      "runs": 5
+    },
+    "GET /review/reports?plate=<exact>": {
+      "median_ms": 9.4,
+      "max_ms": 9.7,
+      "runs": 5
+    },
+    "GET /cases (newest 25)": {
+      "median_ms": 29.7,
+      "max_ms": 31.1,
+      "runs": 5
+    },
+    "GET /cases?status=open": {
+      "median_ms": 14.9,
+      "max_ms": 16.6,
+      "runs": 5
+    },
+    "GET /cases?q=<part of a number>": {
+      "median_ms": 274.7,
+      "max_ms": 279.0,
+      "runs": 5
+    },
+    "GET /cases/{id}": {
+      "median_ms": 8.8,
+      "max_ms": 9.1,
+      "runs": 5
+    },
+    "GET /citizen/reports (one citizen's own)": {
+      "median_ms": 12.0,
+      "max_ms": 13.1,
+      "runs": 5
+    },
+    "POST /ingest/detections (rules: watchlist + clone check)": {
+      "median_ms": 9.0,
+      "max_ms": 13.1,
+      "runs": 5
+    }
+  }
+}

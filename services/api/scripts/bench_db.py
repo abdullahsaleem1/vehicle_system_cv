@@ -1,7 +1,8 @@
-"""Database scale test (NFR-17): API query times with 10 million detection records.
+"""Database scale test (NFR-17): API query times with 10 million detections, 1 million reports and 500,000 cases.
 
 Creates a separate database ``ivvsp_bench`` (the demo database is never touched), loads
 N synthetic detections spread over 90 days, 10 cameras and 300,000 distinct plates,
+a tenth as many citizen reports (from 50,000 citizens) and half of that in cases over two years,
 then times the real API endpoints in-process (FastAPI TestClient, so routing, SQL,
 pagination and JSON serialisation are all included, network excluded).
 
@@ -26,10 +27,16 @@ REPO = Path(__file__).resolve().parents[3]
 API = REPO / "services" / "api"
 
 
-def env_value(key: str) -> str:
+def env_value(key: str, default: str | None = None) -> str:
+    if os.environ.get(key):
+        return os.environ[key]
+    if not (API / ".env").exists() and default is not None:
+        return default
     for line in (API / ".env").read_text(encoding="utf-8").splitlines():
         if line.startswith(key + "="):
             return line.split("=", 1)[1].strip()
+    if default is not None:
+        return default
     raise SystemExit(f"{key} missing from services/api/.env")
 
 
@@ -39,7 +46,8 @@ BENCH_URL = re.sub(r"/[^/]+$", "/ivvsp_bench", BASE_URL)
 
 def superuser_sql(sql: str) -> None:
     import psycopg
-    dsn = re.sub(r"//[^@]+@", f"//postgres:{env_value('PG_SUPERUSER_PASSWORD')}@", BASE_URL)
+    password = env_value("PG_SUPERUSER_PASSWORD", "")       # without it, the normal user must be allowed to create databases
+    dsn = re.sub(r"//[^@]+@", f"//postgres:{password}@", BASE_URL) if password else BASE_URL
     dsn = re.sub(r"/[^/]+$", "/postgres", dsn).replace("+psycopg", "")
     with psycopg.connect(dsn, autocommit=True) as c:
         c.execute(sql)
@@ -99,9 +107,57 @@ def load(rows: int) -> dict:
                 JOIN _cams c ON c.n = r.cam
             """), {"n": n})
         print(f"  loaded {start + n:,} rows ({time.perf_counter() - t0:.0f} s)", flush=True)
+    load_citizen_side(engine, rows // 10, rows // 20)
+    print(f"  loaded reports and cases ({time.perf_counter() - t0:.0f} s)", flush=True)
     with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-        conn.execute(text("VACUUM ANALYZE detections"))
+        conn.execute(text("VACUUM ANALYZE"))
     return {"rows": rows, "load_seconds": round(time.perf_counter() - t0)}
+
+
+def load_citizen_side(engine, reports: int, cases: int) -> None:
+    """Citizens, their reports with one message each, and cases, half of them linked to a report."""
+    from sqlalchemy import text
+
+    from ivvsp.security import hash_password
+
+    with engine.begin() as conn:
+        conn.execute(text("""
+            INSERT INTO users (id, name, email, password_hash, role, is_verified, is_active, created_at)
+            SELECT gen_random_uuid(), 'Citizen ' || i, 'citizen' || i || '@bench.example.com', :pw, 'citizen', true, true, now()
+            FROM generate_series(1, 50000) i"""), {"pw": hash_password("BenchPass123")})
+        conn.execute(text("CREATE TEMP TABLE _people AS SELECT row_number() OVER () AS n, id FROM users WHERE role = 'citizen'"))
+        conn.execute(text("CREATE TEMP TABLE _zones AS SELECT row_number() OVER () AS n, id FROM zones"))
+        conn.execute(text("ANALYZE _people; ANALYZE _zones"))
+        conn.execute(text("""
+            INSERT INTO reports (id, reference, report_type, citizen_id, plate, description, zone_id, status, created_at, updated_at)
+            SELECT gen_random_uuid(), 'RPT-BENCH-' || r.i,
+                   (ARRAY['suspicious_vehicle','suspicious_vehicle','lost_plate','stolen_plate'])[1 + r.i % 4],
+                   p.id, 'LE' || chr(65 + r.i % 24) || lpad((r.i % 9973)::text, 4, '0'),
+                   'A white car has been parked near the gate since the morning, number ' || r.i, z.id,
+                   (CASE WHEN r.i % 100 < 3 THEN 'pending' WHEN r.i % 100 < 6 THEN 'under_review'
+                         WHEN r.i % 100 < 85 THEN 'resolved' ELSE 'dismissed' END), ts, ts
+            FROM (SELECT i, 1 + (random() * 49999)::int AS person, 1 + i % 5 AS zone, now() - random() * interval '730 days' AS ts
+                  FROM generate_series(1, :n) i) r
+            JOIN _people p ON p.n = r.person JOIN _zones z ON z.n = r.zone"""), {"n": reports})
+        conn.execute(text("""
+            INSERT INTO citizen_updates (id, report_id, step, created_at)
+            SELECT gen_random_uuid(), id, 'received', created_at FROM reports"""))
+        conn.execute(text("""
+            INSERT INTO cases (id, case_number, title, case_type, description, priority, status, zone_id, created_by, created_at,
+                               updated_at)
+            SELECT gen_random_uuid(), 'CASE-BENCH-' || c.i,
+                   (ARRAY['Stolen car','Copied plate','Dangerous driving','Unknown visitor'])[1 + c.i % 4] || ' ' || c.i,
+                   (ARRAY['vehicle_theft','plate_clone','traffic_offence','other'])[1 + c.i % 4], 'Opened by the scale test',
+                   (ARRAY['critical','high','medium','low'])[1 + c.i % 4],
+                   (CASE WHEN c.i % 100 < 5 THEN 'open' WHEN c.i % 100 < 10 THEN 'in_progress' ELSE 'closed' END),
+                   z.id, (SELECT id FROM users WHERE role = 'super_admin' LIMIT 1), ts, ts
+            FROM (SELECT i, 1 + i % 5 AS zone, now() - random() * interval '730 days' AS ts FROM generate_series(1, :n) i) c
+            JOIN _zones z ON z.n = c.zone"""), {"n": cases})
+        conn.execute(text("""
+            INSERT INTO case_links (id, case_id, target_type, target_id, linked_by, created_at)
+            SELECT gen_random_uuid(), c.id, 'report', r.id, c.created_by, c.created_at
+            FROM (SELECT *, row_number() OVER () AS n FROM cases) c
+            JOIN (SELECT id, row_number() OVER () AS n FROM reports) r ON r.n = c.n * 2 WHERE c.n % 2 = 0"""))
 
 
 def timed(client, method: str, url: str, headers: dict, runs: int, **kw) -> dict:
@@ -127,16 +183,22 @@ def run_queries(runs: int) -> dict:
 
     with engine.connect() as c:
         total = c.execute(text("SELECT count(*) FROM detections")).scalar()
+        counts = {t: c.execute(text(f"SELECT count(*) FROM {t}")).scalar() for t in ("reports", "cases")}
         size = c.execute(text("SELECT pg_size_pretty(pg_total_relation_size('detections'))")).scalar()
         zone = c.execute(text("SELECT id FROM zones ORDER BY name LIMIT 1")).scalar()
         cam = c.execute(text("SELECT id FROM cameras ORDER BY name LIMIT 1")).scalar()
         busy = c.execute(text("SELECT plate FROM detections WHERE plate IS NOT NULL LIMIT 1")).scalar()
+        case, linked = c.execute(text("SELECT case_id, target_id FROM case_links WHERE target_type = 'report' LIMIT 1")).one()
+        writer = c.execute(text("SELECT u.email FROM reports r JOIN users u ON u.id = r.citizen_id WHERE r.id = :r"), {"r": linked}).scalar()
+        report_plate = c.execute(text("SELECT plate FROM reports WHERE id = :r"), {"r": linked}).scalar()
     now = datetime.now(timezone.utc)
     since = (now - timedelta(hours=24)).strftime("%Y-%m-%dT%H:%M:%SZ")
     with TestClient(app) as client:
         tok = client.post("/api/v1/auth/login", json={"email": "bench@ivvsp.example.com",
                                                        "password": "BenchPass123"}).json()["access_token"]
         h = {"Authorization": f"Bearer {tok}"}
+        tok = client.post("/api/v1/auth/login", json={"email": writer, "password": "BenchPass123"}).json()["access_token"]
+        citizen_h = {"Authorization": f"Bearer {tok}"}
         ingest_h = {"X-Ingest-Token": env_value("IVVSP_INGEST_TOKEN")}
         q = {
             "GET /detections (newest 25, dashboard default)": ("get", "/api/v1/detections?page_size=25", {}),
@@ -149,8 +211,16 @@ def run_queries(runs: int) -> dict:
             "GET /stats/detections-timeseries (24 h)": ("get", "/api/v1/stats/detections-timeseries?hours=24", {}),
             "GET /stats/breakdown?field=vehicle_type (7 days)": ("get", "/api/v1/stats/breakdown?field=vehicle_type&days=7", {}),
             "GET /stats/hotspots": ("get", "/api/v1/stats/hotspots", {}),
+            "GET /review/reports (newest 25)": ("get", "/api/v1/review/reports", {}),
+            "GET /review/reports?status=pending": ("get", "/api/v1/review/reports?status=pending", {}),
+            "GET /review/reports?plate=<exact>": ("get", f"/api/v1/review/reports?plate={report_plate}", {}),
+            "GET /cases (newest 25)": ("get", "/api/v1/cases", {}),
+            "GET /cases?status=open": ("get", "/api/v1/cases?status=open", {}),
+            "GET /cases?q=<part of a number>": ("get", "/api/v1/cases?q=BENCH-4711", {}),
+            "GET /cases/{id}": ("get", f"/api/v1/cases/{case}", {}),
         }
         res = {name: timed(client, m, url, h, runs) for name, (m, url, _) in q.items()}
+        res["GET /citizen/reports (one citizen's own)"] = timed(client, "get", "/api/v1/citizen/reports", citizen_h, runs)
         # write path at scale: ingest runs the watchlist + clone rules against the big table
         times = []
         for i in range(runs + 1):
@@ -163,7 +233,7 @@ def run_queries(runs: int) -> dict:
                 times.append((time.perf_counter() - t0) * 1000)
         res["POST /ingest/detections (rules: watchlist + clone check)"] = {
             "median_ms": round(statistics.median(times), 1), "max_ms": round(max(times), 1), "runs": runs}
-    return {"detections_in_table": total, "table_size_with_indexes": size, "endpoints": res}
+    return {"detections_in_table": total, **{f"{t}_in_table": n for t, n in counts.items()}, "table_size_with_indexes": size, "endpoints": res}
 
 
 def main() -> None:
@@ -176,6 +246,8 @@ def main() -> None:
     os.environ["IVVSP_DATABASE_URL"] = BENCH_URL
     os.environ["IVVSP_RATE_LIMIT_PER_MINUTE"] = "100000000"
     os.environ["IVVSP_REALTIME_BUS"] = "false"
+    os.environ["IVVSP_MFA_REQUIRED_ROLES"] = ""              # this measures queries, so sign in with a password alone
+    os.environ["IVVSP_CITIZEN_LOGIN_CODE"] = "false"
     sys.path.insert(0, str(API))
     info = {} if a.skip_load else load(a.rows)
     if not a.skip_load:
