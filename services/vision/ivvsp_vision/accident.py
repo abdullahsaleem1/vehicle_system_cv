@@ -123,7 +123,7 @@ class AccidentWatcher:
         self.next_at: datetime | None = None
         self.before: deque[tuple[datetime, np.ndarray]] = deque()       # colour pictures of the last seconds, for the report
         self.tracks: deque[tuple[datetime, dict[int, tuple]]] = deque()
-        self.map: np.ndarray | None = None
+        self.maps: deque[np.ndarray] = deque(maxlen=3)
         self.recent: list[tuple[datetime, float, float]] = []
         self.open: list[Accident] = []
 
@@ -184,16 +184,19 @@ class AccidentWatcher:
         self.greys.clear()
         self.groups.clear()
         self.before.clear()
-        self.n, self.map = -1, None
+        self.n = -1
+        self.maps.clear()
 
     def _check(self, scores: np.ndarray, when: datetime, shape: tuple) -> Accident | None:
-        """An accident is seen in two maps in a row, so that one odd picture is not enough."""
-        last, self.map = self.map, scores
-        if last is None:
+        """The average of three maps in a row counts, so that one odd picture is not enough. The earlier two are spread by
+        a cell, because the vehicles go on moving."""
+        self.maps.append(scores)
+        if len(self.maps) < 3:
             return None
-        both = np.minimum(cv2.dilate(last, np.ones((3, 3), np.uint8)), scores)
-        row, col = np.unravel_index(both.argmax(), both.shape)
-        score = float(both[row, col])
+        near = np.ones((3, 3), np.uint8)
+        mean = (cv2.dilate(self.maps[0], near) + cv2.dilate(self.maps[1], near) + scores) / 3
+        row, col = np.unravel_index(mean.argmax(), mean.shape)
+        score = float(mean[row, col])
         if score < self.threshold:
             return None
         H, W = shape[:2]
