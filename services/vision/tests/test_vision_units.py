@@ -224,7 +224,7 @@ def test_plate_is_read_on_a_car_driving_away_from_a_slow_camera(monkeypatch):
     for i in range(len(boxes)):
         pipe.process(np.zeros((720, 720, 3), np.uint8), t0 + timedelta(seconds=i / 5))
     assert [p["plate"] for p in sent] == ["LEA1856"]
-    assert len(looks) == 5                                    # two agreeing reads, then it stops looking
+    assert len(looks) == 6                                    # three matching reads, then it stops looking
 
 
 def test_a_parked_car_without_a_plate_in_view_is_checked_less_often(monkeypatch):
@@ -236,6 +236,33 @@ def test_a_parked_car_without_a_plate_in_view_is_checked_less_often(monkeypatch)
     for i in range(200):
         pipe.process(np.zeros((320, 320, 3), np.uint8), t0 + timedelta(seconds=i / 5))
     assert 24 < len(looks) < 70                               # 200 frames over 40 s: every frame at first, then one a second
+
+
+def test_tracker_keeps_a_fast_car_on_a_slow_camera():
+    from types import SimpleNamespace
+
+    import yaml
+    from ivvsp_vision.pipeline import TRACKER
+    from ultralytics.engine.results import Boxes
+    from ultralytics.trackers.byte_tracker import BYTETracker
+
+    tracker = BYTETracker(SimpleNamespace(**yaml.safe_load(TRACKER.read_text())))
+    seen = []
+    for i in range(8):                 # each box overlaps the one before by a quarter of the area of both
+        box = np.array([[500, 180 * i, 800, 180 * i + 300, 0.6, 2]], np.float32)
+        seen.append([int(t[4]) for t in tracker.update(Boxes(box, (1800, 1920)), np.zeros((1800, 1920, 3), np.uint8))])
+    assert all(ids == seen[0] and len(ids) == 1 for ids in seen)
+
+
+def test_one_clear_read_beats_two_poor_reads_with_the_same_mistake():
+    from types import SimpleNamespace
+
+    from ivvsp_vision.pipeline import TrackInfo, VehiclePipeline
+
+    pipe, t = VehiclePipeline.__new__(VehiclePipeline), TrackInfo(track_id=1, first_seen=None)
+    for text, conf in (("EYT7400", 0.47), ("EYT7400", 0.67), ("CYT7400", 0.85)):
+        pipe._add_read(t, SimpleNamespace(text=text, ocr_conf=conf, crop=None, box=None))
+    assert t.plate == "CYT7400"
 
 
 # ------------------------------------------------------------------ live view

@@ -71,34 +71,68 @@
   ]
  },
  "live_pipeline_150s_at_5fps": {
-  "before": {
-   "Camera1": {
-    "vehicles": 40,
-    "right": 9
+  "seconds 100-250 (used while tuning)": {
+   "before": {
+    "Camera1": {
+     "vehicles": 40,
+     "right": 9
+    },
+    "Camera2": {
+     "vehicles": 39,
+     "right": 13
+    }
    },
-   "Camera2": {
-    "vehicles": 39,
-    "right": 13
+   "new reader only": {
+    "Camera1": {
+     "vehicles": 40,
+     "right": 19
+    },
+    "Camera2": {
+     "vehicles": 39,
+     "right": 21
+    }
+   },
+   "new reader and new read timing": {
+    "Camera1": {
+     "vehicles": 40,
+     "right": 24
+    },
+    "Camera2": {
+     "vehicles": 39,
+     "right": 24
+    }
+   },
+   "and new tracker settings and vote weights": {
+    "Camera1": {
+     "vehicles": 40,
+     "right": 29
+    },
+    "Camera2": {
+     "vehicles": 39,
+     "right": 30
+    }
    }
   },
-  "new reader only": {
-   "Camera1": {
-    "vehicles": 40,
-    "right": 19
+  "seconds 700-850 (not used while tuning the live pipeline)": {
+   "before": {
+    "Camera1": {
+     "vehicles": 41,
+     "right": 10
+    },
+    "Camera2": {
+     "vehicles": 24,
+     "right": 7
+    }
    },
-   "Camera2": {
-    "vehicles": 39,
-    "right": 21
-   }
-  },
-  "new reader and new read timing": {
-   "Camera1": {
-    "vehicles": 40,
-    "right": 24
-   },
-   "Camera2": {
-    "vehicles": 39,
-    "right": 24
+   "after": {
+    "Camera1": {
+     "vehicles": 41,
+     "right": 37
+    },
+    "Camera2": {
+     "vehicles": 24,
+     "right": 19
+    }
    }
   }
  },

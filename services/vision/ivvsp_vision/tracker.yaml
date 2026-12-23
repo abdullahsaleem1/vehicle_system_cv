@@ -1,0 +1,12 @@
+# ByteTrack settings for fixed cameras that may send only 5 to 10 frames a second.
+#
+# At that speed a moving car overlaps little with where it was one frame ago. The library's defaults (match_thresh 0.8
+# with fuse_score) then drop the car or start a new track for it. Measured with tools/eval_vehicle_rear.py.
+# The pipeline's own check (_switched) still separates two cars if a track jumps from one to the other.
+tracker_type: bytetrack
+track_high_thresh: 0.25
+track_low_thresh: 0.1
+new_track_thresh: 0.25
+track_buffer: 30
+match_thresh: 0.95
+fuse_score: False

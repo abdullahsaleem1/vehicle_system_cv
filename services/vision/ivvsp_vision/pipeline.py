@@ -32,6 +32,7 @@ from .client import jpeg_b64
 
 log = logging.getLogger("ivvsp.vision")
 REPO_ROOT = Path(__file__).resolve().parents[3]
+TRACKER = Path(__file__).with_name("tracker.yaml")
 VEHICLE_WEIGHTS = REPO_ROOT / "model2_behavior" / "models" / "yolo11m.pt"
 
 
@@ -60,7 +61,7 @@ class TrackInfo:
     plate_crop: np.ndarray | None = None
     plate_box: tuple | None = None
     plate_attempts: int = 0
-    plate_votes: dict = field(default_factory=dict)      # text -> summed OCR confidence
+    plate_votes: dict = field(default_factory=dict)      # text -> summed squared confidence
     plate_reads: list = field(default_factory=list)      # (text, conf)
     best_plate_conf: float = 0.0                         # crop of the single best read is kept as evidence
     last_attempt: datetime | None = None
@@ -80,7 +81,7 @@ class PipelineConfig:
     slow_interval: float = 1.0      # ... once max_plate_attempts looks have found no plate (e.g. a parked car, side on)
     min_reread_area: float = 0.3    # stop when the vehicle's box shrinks below this share of its size at the best read
     max_plate_attempts: int = 24
-    confident_votes: float = 1.4    # report immediately once the leading plate has this much summed confidence
+    confident_votes: float = 2.0    # report at once when reads of exactly this plate add up to this confidence
     confident_single: float = 0.9   # ... or one read this confident
     min_vehicle_px: int = 80        # ignore tiny/far vehicles (no readable plate, poor attributes)
     lost_after: int = 30            # frames without a sighting before a track is finalised
@@ -112,7 +113,7 @@ class VehiclePipeline:
             for k in range(len(best)):
                 tally: dict[str, float] = {}
                 for txt, c in same:
-                    tally[txt[k]] = tally.get(txt[k], 0.0) + c
+                    tally[txt[k]] = tally.get(txt[k], 0.0) + c * c
                 chars.append(max(tally, key=tally.get))
             voted = "".join(chars)
             if PLATE_RE.fullmatch(voted):
@@ -120,7 +121,8 @@ class VehiclePipeline:
         return best
 
     def _add_read(self, t: TrackInfo, read) -> None:
-        t.plate_votes[read.text] = t.plate_votes.get(read.text, 0.0) + read.ocr_conf
+        # Votes count by squared confidence, so two poor reads with the same mistake do not beat one clear read
+        t.plate_votes[read.text] = t.plate_votes.get(read.text, 0.0) + read.ocr_conf ** 2
         t.plate_reads.append((read.text, read.ocr_conf))
         if read.ocr_conf > t.best_plate_conf:
             t.best_plate_conf, t.plate_crop, t.plate_box = read.ocr_conf, read.crop, read.box
@@ -132,8 +134,8 @@ class VehiclePipeline:
     def _plate_confident(self, t: TrackInfo) -> bool:
         if not t.plate:
             return False
-        agree = self._agreeing(t, t.plate)
-        return sum(agree) >= self.cfg.confident_votes or max(agree, default=0.0) >= self.cfg.confident_single
+        same = [c for txt, c in t.plate_reads if txt == t.plate]
+        return sum(same) >= self.cfg.confident_votes or max(same, default=0.0) >= self.cfg.confident_single
 
     def _repeat(self, t: TrackInfo, when: datetime) -> bool:
         """True if this camera already reported this vehicle's plate moments ago. The same vehicle can be tracked
@@ -250,7 +252,7 @@ class VehiclePipeline:
         self.stats["frames"] += 1
         H, W = frame.shape[:2]
         res = self.model.track(frame, persist=True, classes=list(VEHICLE_CLASSES), conf=self.cfg.vehicle_conf,
-                               imgsz=self.cfg.imgsz, device=self.device, tracker="bytetrack.yaml",
+                               imgsz=self.cfg.imgsz, device=self.device, tracker=str(TRACKER),
                                verbose=False)[0]
         annotated = frame.copy()
         boxes = res.boxes
