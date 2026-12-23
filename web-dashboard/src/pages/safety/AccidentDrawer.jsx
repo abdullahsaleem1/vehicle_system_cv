@@ -90,6 +90,8 @@ const Body = ({ id, onClose }) => {
         </div>
       ))}
 
+      {a.leads.length > 0 && <><Head sub="These look like a vehicle that left with an unread plate. Compare the pictures before you act.">May be the vehicle that left</Head>
+        {a.leads.map((d) => <Seen key={d.id} d={d} onOpen={setSeen} note={` · ${Math.round(d.similarity * 100)}% alike`} />)}</>}
       {a.seenAfter.length > 0 && <><Head sub="Other cameras nearby in the next 10 minutes. The vehicles of this accident come first.">Seen after the accident</Head>
         {a.seenAfter.slice(0, 15).map((d) => <Seen key={d.id} d={d} onOpen={setSeen} note={d.involved ? ' · was in this accident' : d.km != null ? ` · ${d.km} km away` : ''} />)}</>}
       {a.witnesses.length > 0 && <><Head sub="Passed the same camera from 2 minutes before to 10 minutes after.">Possible witnesses</Head>

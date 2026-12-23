@@ -177,3 +177,45 @@ def test_dangerous_roads(client, town):
     assert row["wrong_way"] == before.get("Road 1", {"wrong_way": 0})["wrong_way"] + 1
     assert {r["zone_name"] for r in after} == {"Safety Zone"} and row["lat"] == pytest.approx(31.414)
     assert [r["accidents"] for r in after] == sorted((r["accidents"] for r in after), reverse=True)
+
+
+def look(*mix):
+    """A signature: the same mix looks the same."""
+    v = [0.0] * 512
+    for i, x in mix:
+        v[i] = x
+    return {"embedding": v, "embedding_version": "test-1"}
+
+
+def test_a_stolen_car_without_its_plate_is_found_by_its_looks(client, town):
+    sighting(client, town["a"], 201, "STL2010", color="Red", **look((0, 1.0)))
+    client.post(f"{API}/watchlist", headers=town["s_admin"], json={"plate": "STL-2010", "reason": "stolen"}).raise_for_status()
+
+    def found():
+        rows = client.get(f"{API}/alerts", params={"alert_type": "watchlist_hit", "plate": "STL2010"}, headers=town["s_operator"]).json()["items"]
+        return [a for a in rows if a["details"].get("by_looks")]
+    sighting(client, town["b"], 202, None, color="White", **look((0, 0.9), (1, 0.4)))      # alike, but another colour
+    sighting(client, town["b"], 203, None, color="Red", **look((0, 0.4), (1, 0.9)))        # a red car, not alike
+    sighting(client, town["b"], 204, "OTH2040", color="Red", **look((0, 0.9), (1, 0.4)))   # alike, but its plate was read
+    assert found() == []
+    sighting(client, town["b"], 205, None, color="Red", **look((0, 0.9), (1, 0.4)))
+    sighting(client, town["b"], 206, None, color="Red", **look((0, 0.9), (1, 0.4)))        # told once an hour
+    (a,) = found()
+    assert a["severity"] == "medium" and a["title"] == "Looks like the stolen STL-2010, with no readable plate" and a["details"]["unconfirmed"]
+
+
+def test_a_vehicle_that_left_an_accident_is_followed(client, town):
+    now = datetime.now(timezone.utc) + timedelta(minutes=70)
+    ref = uuid.uuid4().hex
+    aid = incident(client, town["a"], "accident", [301, 302], at=now, ref=ref)
+    sighting(client, town["a"], 301, None, at=now + timedelta(seconds=2), color="Blue", **look((7, 1.0)))
+    sighting(client, town["b"], 11, "LFT3011", at=now + timedelta(minutes=2), color="Blue", **look((7, 1.0)))     # not known yet that it left
+    client.post(f"{API}/ingest/anomalies", headers=INGEST, json={
+        "camera_id": str(town["a"]), "event_type": "accident_update", "occurred_at": now.isoformat(),
+        "details": {"accident": ref, "vehicles": [{"track_id": 301, "left_scene": True, "left_after_s": 5}]}})
+    sighting(client, town["b"], 12, "LFT3011", at=now + timedelta(minutes=14), color="Blue", **look((7, 0.9), (8, 0.3)))
+    sighting(client, town["b"], 13, "XXX3013", at=now + timedelta(minutes=15), color="Blue", **look((9, 1.0)))
+    a = client.get(f"{API}/safety/accidents/{aid}", headers=town["s_operator"]).json()
+    assert [(d["plate"], d["camera_name"]) for d in a["leads"]] == [("LFT3011", "Road 1")]
+    notes = client.get(f"{API}/notifications", headers=town["s_admin"]).json()
+    assert any(n["title"].startswith("May be the vehicle that left") and "LFT-3011" in n["body"] for n in notes)

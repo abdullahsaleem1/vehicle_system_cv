@@ -129,6 +129,13 @@ GATES = [  # name, sector index, lat, lng, one camera for both directions?
     ("Gate 3 School Road", 1, 31.3790, 74.1702, False),
     ("Gate 4 Canal Side", 1, 31.3898, 74.1800, True),
 ]
+ROAD_CAMERAS = [  # inside the town, away from the gates: name, sector index, lat, lng
+    ("Main Boulevard Roundabout", 0, 31.3655, 74.1800),
+    ("Market Road Crossing", 0, 31.3690, 74.1848),
+    ("Park Avenue", 0, 31.3725, 74.1762),
+    ("School Road Crossing", 1, 31.3795, 74.1765),
+    ("Canal Road", 1, 31.3862, 74.1825),
+]
 # Plates seen in the repository's sample images; included so live demos find registry records.
 KNOWN_PLATES = ["JGL2195", "LEA1856", "LEF3503", "LE4787", "LEB5521", "LEH8899"]
 
@@ -273,6 +280,9 @@ def main() -> int:
                 db.add(c)
                 for d in ([GateDirection.ENTRY, GateDirection.EXIT] if shared else [way]):
                     gate_cams[(g.id, d)] = c
+        for n, (name, si, lat, lng) in enumerate(ROAD_CAMERAS):
+            db.add(Camera(name=name, zone_id=sectors[si].id, ip_address=f"10.20.9.{n + 11}", stream_url=f"rtsp://10.20.9.{n + 11}:554/stream1",
+                          lat=lat, lng=lng, health_status=CameraHealth.OFFLINE))
         db.flush()
 
         def add_town_staff(name, email, role, phone, where, zone_list=(), gate_list=()):
@@ -408,7 +418,7 @@ def main() -> int:
             "| Role | Email | Password | Works at |\n|---|---|---|---|\n"
             + "".join(f"| {r} | {e} | `{p}` | {z} |\n" for r, e, p, z in creds)
             + "\nThe Demo Citizen owns plate **LEA-1856** in the simulated registry (auto-verifies in My Vehicles).\n")
-        print(f"Seeded {len(zones)} city zones, {len(cams)} city cameras, Ravi Gardens with {len(gates)} gates, {len(creds)} users, {len(rows)} registry vehicles, "
+        print(f"Seeded {len(zones)} city zones, {len(cams)} city cameras, Ravi Gardens with {len(gates)} gates and {len(ROAD_CAMERAS)} road cameras, {len(creds)} users, {len(rows)} registry vehicles, "
               f"3 watchlist entries, {args.history} synthetic detections.")
         if args.print:
             print(accounts)

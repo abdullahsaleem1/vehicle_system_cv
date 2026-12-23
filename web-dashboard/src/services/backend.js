@@ -212,6 +212,7 @@ export const toDashAccident = (a) => ({
     left: v.left_scene ?? null, leftAfter: v.left_after_s ?? null, detectionId: v.detection_id || null,
   })),
   response: a.details?.response || {},
+  leads: (a.leads || []).map((d) => ({ ...toDashDetection(d), similarity: d.similarity })),
   witnesses: (a.witnesses || []).map(toDashDetection),
   seenAfter: (a.seen_after || []).map((d) => ({ ...toDashDetection(d), involved: d.involved, km: d.distance_km })),
 });

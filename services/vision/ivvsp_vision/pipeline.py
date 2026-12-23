@@ -16,6 +16,7 @@ serves the live worker (POST to the API) and the edge agent (SQLite cache).
 from __future__ import annotations
 
 import logging
+import os
 import threading
 import time
 import uuid
@@ -27,6 +28,8 @@ from typing import Callable
 import cv2
 import numpy as np
 
+from .accident import WEIGHTS as ACCIDENT_WEIGHTS
+from .accident import Accident, AccidentWatcher
 from .anpr import PLATE_RE, PlateReader
 from .behaviour import BehaviourWatcher
 from .client import jpeg_b64
@@ -183,11 +186,12 @@ class VehiclePipeline:
 
     def __init__(self, camera_id: str, sink: Callable[[dict], None], cfg: PipelineConfig | None = None,
                  device: str | int | None = None, on_incident: Callable[[dict], None] | None = None,
-                 lanes: list[dict] | None = None) -> None:
+                 lanes: list[dict] | None = None, accidents: bool | None = None) -> None:
         import torch
         from ultralytics import YOLO
 
         self.camera_id = camera_id
+        self.run = uuid.uuid4().hex[:8]                    # tells this run's accidents from those of earlier runs
         self.sink = sink
         self.on_incident = on_incident
         self.behaviour = BehaviourWatcher(lanes)
@@ -200,6 +204,9 @@ class VehiclePipeline:
         self.model.add_callback("on_predict_postprocess_end", self._keep_detected)
         self.plates = PlateReader(device=self.device)
         self.reader = VehicleReader(device=self.device)
+        if accidents is None:
+            accidents = os.environ.get("IVVSP_ACCIDENTS", "true").lower() != "false" and ACCIDENT_WEIGHTS.exists()
+        self.accidents = AccidentWatcher(device=self.device) if accidents and on_incident else None
         self.tracks: dict[int, TrackInfo] = {}
         self.recent_plates: dict[str, tuple[datetime, float]] = {}   # plate -> (last reported, confidence)
         self.frame_idx = 0
@@ -270,14 +277,40 @@ class VehiclePipeline:
         known = [self.tracks[i] for i in found["track_ids"] if i in self.tracks]
         self.stats["incidents"] += 1
         log.info("%s: tracks %s, %s", found["event_type"], found["track_ids"], found["reason"])
+        self._send({
+            "camera_id": self.camera_id, "event_type": found["event_type"], "occurred_at": when.isoformat(),
+            "severity": found["severity"], "track_id": found["track_ids"][0], "confidence": found["confidence"],
+            "plate": next((t.plate for t in known if t.plate and self._plate_confident(t)), None),
+            "client_event_id": f"{self.camera_id[:8]}-b-{uuid.uuid4().hex[:18]}",
+            "details": {"track_ids": found["track_ids"], "lane": found["lane"], "reason": found["reason"]},
+            "snapshot_b64": jpeg_b64(picture)})
+
+    def _accident(self, a: Accident) -> None:
+        self.stats["incidents"] += 1
+        log.warning("possible accident (%.2f), tracks %s", a.confidence, list(a.boxes))
+        x, y, reach = a.place
+        marked = a.pictures[1 if len(a.pictures) > 1 else 0].copy()
+        for x1, y1, x2, y2 in a.boxes.values() or [(x - reach, y - reach, x + reach, y + reach)]:
+            cv2.rectangle(marked, (int(x1), int(y1)), (int(x2), int(y2)), (40, 40, 240), 4)
+        pictures = [a.pictures[0], marked, *a.pictures[2:]] if len(a.pictures) > 1 else [marked]
+        self._send({
+            "camera_id": self.camera_id, "event_type": "accident", "occurred_at": a.at.isoformat(), "severity": "high",
+            "track_id": next(iter(a.boxes), None), "confidence": round(a.confidence, 3), "client_event_id": self._accident_id(a),
+            "details": {"track_ids": list(a.boxes), "place": [round(v) for v in a.place]},
+            "snapshot_b64": jpeg_b64(marked), "pictures_b64": [jpeg_b64(p) for p in pictures]})
+
+    def _accident_end(self, a: Accident) -> None:
+        self._send({
+            "camera_id": self.camera_id, "event_type": "accident_update", "occurred_at": a.at.isoformat(),
+            "client_event_id": self._accident_id(a) + "-end",
+            "details": {"accident": self._accident_id(a), "vehicles": [{"track_id": i, **v} for i, v in a.vehicles.items()]}})
+
+    def _accident_id(self, a: Accident) -> str:
+        return f"{self.camera_id[:8]}-{self.run}-{a.reference}"
+
+    def _send(self, incident: dict) -> None:
         try:
-            self.on_incident({
-                "camera_id": self.camera_id, "event_type": found["event_type"], "occurred_at": when.isoformat(),
-                "severity": found["severity"], "track_id": found["track_ids"][0], "confidence": found["confidence"],
-                "plate": next((t.plate for t in known if t.plate and self._plate_confident(t)), None),
-                "client_event_id": f"{self.camera_id[:8]}-b-{uuid.uuid4().hex[:18]}",
-                "details": {"track_ids": found["track_ids"], "lane": found["lane"], "reason": found["reason"]},
-                "snapshot_b64": jpeg_b64(picture)})
+            self.on_incident(incident)
         except Exception as exc:
             log.warning("incident not sent: %s", exc)
 
@@ -359,6 +392,12 @@ class VehiclePipeline:
         if self.on_incident:
             for incident in self.behaviour.update(seen, (W, H), when):
                 self._incident(incident, frame, when)
+        if self.accidents:
+            new, ended = self.accidents.update(seen, frame, when)
+            for a in new:
+                self._accident(a)
+            for a in ended:
+                self._accident_end(a)
 
         # finalise tracks that left the view
         for tid in [k for k, t in self.tracks.items() if self._gone(t, when)]:
@@ -376,6 +415,8 @@ class VehiclePipeline:
         """Start fresh track ids (used when a demo video loops)."""
         self.flush()
         self.behaviour.reset()
+        if self.accidents:
+            self.accidents.reset()
         predictor = getattr(self.model, "predictor", None)
         for tracker in getattr(predictor, "trackers", None) or []:
             tracker.reset()

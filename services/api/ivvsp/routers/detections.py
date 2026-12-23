@@ -78,6 +78,7 @@ def ingest_detection(db: Session, body: DetectionIngest, *, source: str = "live"
     if plate_ok:
         circling_rule(db, det, cam, zone, plate_ok)
     safety.join_vehicle(db, det, cam, zone)
+    safety.look_rules(db, det, cam, zone, plate_ok)
     if source == "live":
         cam.last_seen_at = datetime.now(timezone.utc)
         if cam.health_status != CameraHealth.ONLINE:

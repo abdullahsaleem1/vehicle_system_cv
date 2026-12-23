@@ -17,12 +17,15 @@ import uuid
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
+import numpy as np
 from sqlalchemy import and_, func, not_, or_, select
 from sqlalchemy.orm import Session
 
 from .common import display_plate, haversine_km
-from .logic import (LOCAL_TZ, _json, alert_dict, detection_dict, media_url, raise_alert, trusted_plate_of, zone_managers)
-from .models import (Alert, AlertStatus, AlertType, Camera, Detection, RegistryVehicle, Role, Severity, StaffZone, User, Zone)
+from .logic import (COLOUR_GROUPS, LOCAL_TZ, _json, alert_dict, detection_dict, media_url, notify, raise_alert, trusted_plate_of,
+                    zone_managers)
+from .models import (Alert, AlertStatus, AlertType, Camera, Detection, RegistryVehicle, Role, Severity, StaffZone, User,
+                     WatchlistEntry, WatchReason, WatchStatus, Zone)
 from .realtime import hub
 
 JOIN_WINDOW = timedelta(minutes=10)       # a worker counts its tracks from 1 again after a restart
@@ -125,6 +128,99 @@ def update_accident(db: Session, camera: Camera, reference: str, vehicles: list[
     return a
 
 
+# An alert that staff dismissed was not an offence
+_dismissed = and_(Alert.status == AlertStatus.CLOSED, func.coalesce(Alert.admin_action, "").like("dismiss%"))
+
+
+# --------------------------------------------------------------------------- vehicles without a readable plate
+# On two street cameras, 71% of the pictures of one vehicle score this or more, and 0.11% of the pictures of two
+# different vehicles (docs/report/results/vehicle_details.json). Several vehicles are compared here at once, so the limit
+# is higher than for a search made by a person.
+ALIKE = 0.6
+LOOK_BACK = timedelta(days=30)            # how old a picture of a stolen vehicle may be
+FOLLOW = timedelta(hours=24)              # how long a vehicle that left an accident is looked for
+SAME_LOOK = timedelta(hours=1)
+
+
+def _alike(a: Detection, b: Detection) -> float:
+    """How much two sightings look like one vehicle: 0 when their kind, make or colour clearly differs."""
+    if not a.embedding or not b.embedding or a.embedding_version != b.embedding_version:
+        return 0.0
+    if a.vehicle_type and b.vehicle_type and (a.vehicle_type == "motorcycle") != (b.vehicle_type == "motorcycle"):
+        return 0.0
+    if a.make and b.make and (a.make, a.model) != (b.make, b.model):
+        return 0.0
+    names, mine, theirs = set().union(*COLOUR_GROUPS), (a.color or "").lower(), (b.color or "").lower()
+    if mine in names and theirs in names and mine != theirs and not any({mine, theirs} <= g for g in COLOUR_GROUPS):
+        return 0.0
+    return float(np.dot(a.embedding, b.embedding))
+
+
+def _best(det: Detection, others: list[Detection]) -> tuple[float, Detection | None]:
+    return max(((_alike(det, o), o) for o in others), key=lambda x: x[0], default=(0.0, None))
+
+
+def look_rules(db: Session, det: Detection, camera: Camera, zone: Zone, plate: str | None) -> None:
+    """Follow a vehicle by its looks when its plate cannot be read: a stolen one whose plate was taken off or covered,
+    and one that drove away from an accident. Both are leads for a person to check, and the alert says so."""
+    if not det.embedding:
+        return
+    if plate is None:
+        _stolen_look(db, det, camera, zone)
+    _left_accident(db, det, camera, zone, plate)
+
+
+def _stolen_look(db: Session, det: Detection, camera: Camera, zone: Zone) -> None:
+    today = det.detected_at.astimezone(LOCAL_TZ).date()
+    wanted = set(db.scalars(select(WatchlistEntry.plate).where(
+        WatchlistEntry.status == WatchStatus.ACTIVE, WatchlistEntry.reason == WatchReason.STOLEN,
+        or_(WatchlistEntry.expiry_date.is_(None), WatchlistEntry.expiry_date >= today))))
+    if not wanted:
+        return
+    known = db.scalars(select(Detection).where(
+        Detection.plate.in_(wanted), Detection.embedding.is_not(None), Detection.embedding_version == det.embedding_version,
+        Detection.detected_at.between(det.detected_at - LOOK_BACK, det.detected_at))
+        .order_by(Detection.detected_at.desc()).limit(500)).all()
+    score, match = _best(det, known)
+    if score < ALIKE:
+        return
+    recent = db.scalar(select(Alert.id).where(
+        Alert.alert_type == AlertType.WATCHLIST_HIT, Alert.zone_id == zone.id, Alert.plate == match.plate,
+        Alert.created_at > datetime.now(timezone.utc) - SAME_LOOK, Alert.details["by_looks"].astext == "true").limit(1))
+    if recent is None:
+        raise_alert(db, alert_type=AlertType.WATCHLIST_HIT, severity=Severity.MEDIUM, zone_id=zone.id, plate=match.plate,
+                    title=f"Looks like the stolen {display_plate(match.plate)}, with no readable plate"[:200],
+                    detection=det, related_detection_id=match.id,
+                    details={"camera": camera.name, "zone": zone.name, "reason": "stolen", "by_looks": True,
+                             "unconfirmed": True, "similarity": round(score, 2)})
+
+
+def _left_accident(db: Session, det: Detection, camera: Camera, zone: Zone, plate: str | None) -> None:
+    rows = db.scalars(select(Alert).where(
+        Alert.alert_type == AlertType.ACCIDENT, not_(_dismissed), Alert.created_at > datetime.now(timezone.utc) - FOLLOW,
+        Alert.details["vehicles"].contains([{"left_scene": True, "plate": None}])).with_for_update(of=Alert)).all()
+    for a in rows:
+        if det.detected_at <= occurred(a) or (det.camera_id == camera.id and det.track_id in a.details["track_ids"]
+                                              and str(camera.id) == a.details["camera_id"]):
+            continue
+        ids = [uuid.UUID(v["detection_id"]) for v in a.details["vehicles"]
+               if v.get("left_scene") and not v.get("plate") and v.get("detection_id")]
+        score, match = _best(det, list(db.scalars(select(Detection).where(Detection.id.in_(ids)))))
+        if score < ALIKE or db.scalar(select(Zone.society_id).where(Zone.id == a.zone_id)) != zone.society_id:
+            continue
+        leads = a.details.get("leads", [])
+        if any(x["camera_id"] == str(camera.id) and abs(datetime.fromisoformat(x["at"]) - det.detected_at) < JOIN_WINDOW for x in leads):
+            continue
+        a.details = {**a.details, "leads": (leads + [{
+            "detection_id": str(det.id), "track_id": match.track_id, "camera_id": str(camera.id), "camera": camera.name,
+            "plate": plate, "at": det.detected_at.isoformat(), "similarity": round(score, 2)}])[-20:]}
+        db.flush()
+        hub.publish("alert.updated", _json(alert_dict(a)), zone_id=a.zone_id)
+        notify(db, zone_managers(db, a.zone_id), kind="alert", title=f"May be the vehicle that left: {a.title}"[:200],
+               body=f"Seen at {camera.name}" + (f" with plate {display_plate(plate)}" if plate else "") + ". Please check the pictures.",
+               ref_type="alert", ref_id=a.id)
+
+
 # --------------------------------------------------------------------------- what staff see
 def _seen(d: Detection, *, km: float | None = None) -> dict:
     return {**detection_dict(d), "distance_km": round(km, 2) if km is not None else None}
@@ -136,6 +232,12 @@ def accident_view(db: Session, a: Alert, scope: frozenset | None) -> dict:
     camera = db.get(Camera, uuid.UUID(a.details["camera_id"])) if a.details.get("camera_id") else None
     data = {**alert_dict(a), "occurred_at": when, "pictures": [media_url(p) for p in a.details.get("pictures", [])],
             "lat": camera.lat if camera else None, "lng": camera.lng if camera else None, "witnesses": [], "seen_after": []}
+    leads = {x["detection_id"]: x for x in a.details.get("leads", [])}
+    stmt = select(Detection).where(Detection.id.in_([uuid.UUID(i) for i in leads]))
+    if scope is not None:
+        stmt = stmt.where(Detection.zone_id.in_(scope))
+    data["leads"] = [{**_seen(d), "similarity": leads[str(d.id)]["similarity"]}
+                     for d in db.scalars(stmt.order_by(Detection.detected_at))] if leads else []
     if camera is None:
         return data
     involved = {v["track_id"] for v in a.details.get("vehicles", [])}
@@ -161,10 +263,6 @@ def accident_view(db: Session, a: Alert, scope: frozenset | None) -> dict:
                               for d in db.scalars(later.order_by(Detection.detected_at).limit(100))]
         data["seen_after"].sort(key=lambda x: not x["involved"])
     return data
-
-
-# An alert that staff dismissed was not an offence
-_dismissed = and_(Alert.status == AlertStatus.CLOSED, func.coalesce(Alert.admin_action, "").like("dismiss%"))
 
 
 def _incident_rows(db: Session, scope: frozenset | None, since: datetime) -> list[Alert]:

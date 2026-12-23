@@ -1,0 +1,102 @@
+"""The accident watcher around the network: when it reports, which vehicles it names, and who drove away."""
+from datetime import datetime, timedelta, timezone
+
+import numpy as np
+import pytest
+
+torch = pytest.importorskip("torch")
+
+from ivvsp_vision.accident import AccidentWatcher, small_grey  # noqa: E402
+
+START = datetime(2027, 1, 1, 12, tzinfo=timezone.utc)
+CAR, OTHER, FAR = (300.0, 200.0, 380.0, 260.0), (370.0, 200.0, 450.0, 260.0), (20.0, 20.0, 60.0, 50.0)
+
+
+class WhiteIsAnAccident:
+    """Stands in for the network: a white patch in the judged moment's picture is an accident at that place."""
+    calls = 0
+
+    def look(self, x):
+        self.calls += 1
+        return torch.nn.functional.avg_pool2d(x[:, 1:2], 16)
+
+    def judge(self, groups):
+        return (groups[:, 1] - 0.8) * 100
+
+
+def play(watcher, seconds, fps, crash_at, cars, start=0.0):
+    """``cars``: second -> {track: box}. Returns the new and the finished accidents with the second they came."""
+    new, ended = [], []
+    for k in range(int(seconds * fps)):
+        t = start + k / fps
+        frame = np.zeros((360, 640, 3), np.uint8)
+        if crash_at is not None and crash_at <= t < crash_at + 1.2:
+            frame[192:256, 336:400] = 255
+        a, b = watcher.update([(i, box, 0.9, 2, "car") for i, box in cars(t).items()], frame, START + timedelta(seconds=t))
+        new += [(t, x) for x in a]
+        ended += [(t, x) for x in b]
+    return new, ended
+
+
+@pytest.mark.parametrize("fps", [4, 6, 15, 25])
+def test_one_accident_is_reported_once_and_in_time(fps):
+    net = WhiteIsAnAccident()
+    new, _ = play(AccidentWatcher(net=net), 12, fps, 5.0, lambda t: {1: CAR, 2: OTHER, 3: FAR})
+    assert len(new) == 1
+    t, a = new[0]
+    assert t - 5.0 < 2.0                                             # noticed within two seconds
+    assert abs((a.at - START).total_seconds() - 5.0) < 0.8           # and dated to when it happened
+    assert set(a.boxes) == {1, 2}
+    assert 336 <= a.place[0] <= 400 and 192 <= a.place[1] <= 256
+    assert net.calls <= 12 * 3 + 2                                   # the network looks 3 times a second at any frame rate
+
+
+def test_nothing_happens_in_ordinary_traffic():
+    assert play(AccidentWatcher(net=WhiteIsAnAccident()), 10, 10, None, lambda t: {1: CAR}) == ([], [])
+
+
+def test_who_drove_away():
+    def cars(t):
+        gone = CAR if t < 9 else tuple(v - (t - 9) * 60 if k % 2 == 0 else v for k, v in enumerate(CAR))
+        return {2: OTHER, **({1: gone} if t < 14 else {})}
+    _, ended = play(AccidentWatcher(net=WhiteIsAnAccident()), 60, 6, 5.0, cars)
+    (_, a), = ended
+    assert a.vehicles[2] == {"left_scene": False, "left_after_s": None}
+    assert a.vehicles[1]["left_scene"] and 7 < a.vehicles[1]["left_after_s"] < 10
+
+
+def test_a_vehicle_lost_at_the_place_is_not_called_a_runaway():
+    """The tracker often loses a wrecked car. That is not proof that it drove off."""
+    _, ended = play(AccidentWatcher(net=WhiteIsAnAccident()), 60, 6, 5.0, lambda t: {2: OTHER, **({1: CAR} if t < 7 else {})})
+    assert 1 not in ended[0][1].vehicles and ended[0][1].vehicles[2]["left_scene"] is False
+
+
+def test_a_gap_in_the_video_is_not_an_accident():
+    w = AccidentWatcher(net=WhiteIsAnAccident())
+    play(w, 3, 10, None, lambda t: {})
+    new, _ = play(w, 0.6, 10, 60.0, lambda t: {}, start=60.0)        # the picture jumps; too little of it to judge yet
+    assert new == []
+
+
+def test_picture_size():
+    for shape in ((1080, 1920, 3), (480, 640, 3), (1920, 1080, 3), (288, 352, 3)):
+        g = small_grey(np.zeros(shape, np.uint8))
+        assert g.shape[0] % 16 == 0 and g.shape[1] % 16 == 0 and g.size <= 640 * 370
+
+
+def test_the_pipeline_sends_an_accident_and_then_who_left():
+    from collections import Counter
+
+    from ivvsp_vision.accident import Accident
+    from ivvsp_vision.pipeline import VehiclePipeline
+    pipe, sent = VehiclePipeline.__new__(VehiclePipeline), []
+    pipe.camera_id, pipe.run, pipe.stats, pipe.on_incident = "0123456789", "run1", Counter(), sent.append
+    a = Accident("acc-0", START, (340, 230, 80), 0.91, {1: CAR, 2: OTHER}, [np.zeros((360, 640, 3), np.uint8)] * 3,
+                 vehicles={1: {"left_scene": True, "left_after_s": 8.0}})
+    pipe._accident(a)
+    pipe._accident_end(a)
+    first, last = sent
+    assert (first["event_type"], first["details"]["track_ids"], len(first["pictures_b64"])) == ("accident", [1, 2], 3)
+    assert not a.pictures[1].any()                                   # the marks are drawn on a copy
+    assert last["details"] == {"accident": first["client_event_id"], "vehicles": [{"track_id": 1, "left_scene": True, "left_after_s": 8.0}]}
+    assert last["client_event_id"] != first["client_event_id"] and last["occurred_at"]      # the edge queue needs both

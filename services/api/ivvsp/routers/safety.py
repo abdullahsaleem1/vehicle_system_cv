@@ -33,7 +33,7 @@ def _accident(db: Session, user: User, alert_id: uuid.UUID, *, lock: bool = Fals
 def get_accident(alert_id: uuid.UUID, user: User = Depends(require("alerts.view")), db: Session = DB):
     data = accident_view(db, _accident(db, user, alert_id), zone_scope(user))
     if not can(user, "vehicles.search"):                   # the same limit as the detection search
-        data["witnesses"] = data["seen_after"] = []
+        data["witnesses"] = data["seen_after"] = data["leads"] = []
     return data
 
 
