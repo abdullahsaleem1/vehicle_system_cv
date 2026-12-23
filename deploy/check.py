@@ -5,12 +5,14 @@
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import secrets
 import socket
 import ssl
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -36,7 +38,13 @@ def main() -> int:
     domain, tls = env("DOMAIN"), ssl.create_default_context()
     if env("TLS") == "internal":
         # our own certificate: trust exactly the root that this server made, so a wrong certificate still fails
-        root = compose("exec", "-T", "web", "cat", "/data/caddy/pki/authorities/local/root.crt").stdout
+        for _ in range(60):                        # a server that has just started is still making it
+            root = compose("exec", "-T", "web", "cat", "/data/caddy/pki/authorities/local/root.crt").stdout
+            if root:
+                break
+            time.sleep(1)
+        else:
+            raise SystemExit("The web server has not made its certificate. See: docker compose -f deploy/compose.yaml logs web")
         tls = ssl.create_default_context(cadata=root)
         tls.verify_flags &= ~ssl.VERIFY_X509_STRICT
     if domain == "localhost":                      # browsers know that app.localhost is this computer; Python may not
@@ -57,6 +65,16 @@ def main() -> int:
         except urllib.error.HTTPError as exc:
             return exc
 
+    for name in ("", "app.", "console.", "api."):  # each name gets its own certificate, which takes a moment at the first start
+        for left in range(59, -1, -1):
+            try:
+                get(f"https://{name}{domain}/").close()
+                break
+            except (OSError, http.client.HTTPException) as exc:
+                if not left:
+                    look(f"{name}{domain} can be reached", False, exc)
+                    return 1
+                time.sleep(1)
     for name, path in (("", "/"), ("", "/ur/"), ("app.", "/register"), ("console.", "/login")):
         r = get(f"https://{name}{domain}{path}")
         look(f"{name}{domain}{path} answers", r.status == 200 and b"<html" in r.read(2000).lower(), r.status)

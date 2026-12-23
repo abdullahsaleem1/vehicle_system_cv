@@ -142,8 +142,6 @@ app = FastAPI(
     redoc_url="/redoc" if settings.docs_enabled else None,
     openapi_url="/openapi.json" if settings.docs_enabled else None,
 )
-app.add_middleware(CORSMiddleware, allow_origins=settings.cors_list, allow_credentials=False,
-                   allow_methods=["*"], allow_headers=["*"])
 
 
 @app.middleware("http")
@@ -176,6 +174,11 @@ async def guard(request: Request, call_next):
     if request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https":
         h["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     return response
+
+
+# added last, so it is outermost: a "too many requests" answer needs these headers too, or browsers hide it from the page
+app.add_middleware(CORSMiddleware, allow_origins=settings.cors_list, allow_credentials=False,
+                   allow_methods=["*"], allow_headers=["*"])
 
 
 for r in (auth, users, zones, detections, alerts, watchlist, cases, citizen, review, notifications,

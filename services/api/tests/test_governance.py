@@ -126,8 +126,10 @@ def test_rate_limit_middleware_returns_429(client, monkeypatch):
     pre = [client.options("/api/v1/auth/me", headers={"Origin": "http://localhost:5173",
                                                      "Access-Control-Request-Method": "GET"}).status_code for _ in range(3)]
     assert 429 not in pre
-    codes = [client.get("/api/v1/auth/me").status_code for _ in range(3)]
-    assert codes[-1] == 429
+    last = [client.get("/api/v1/auth/me", headers={"Origin": "http://localhost:5173"}) for _ in range(3)][-1]
+    assert last.status_code == 429
+    # without this header the browser hides the answer, and the page says "cannot reach the server"
+    assert last.headers.get("access-control-allow-origin")
 
 
 # ------------------------------------------------------------------ analytics & health
