@@ -23,6 +23,7 @@ export const queryKeys = {
   myVehicles: () => ['vehicles', 'mine'],
   detections: (params) => ['detections', params ?? {}],
   profile: () => ['profile'],
+  notifications: () => ['notifications'],
 };
 
 /**
@@ -199,4 +200,23 @@ function cleanParams(params) {
   if (!params) return undefined;
   const entries = Object.entries(params).filter(([, value]) => value !== null && value !== undefined && value !== '');
   return entries.length ? Object.fromEntries(entries) : undefined;
+}
+
+/** Messages to this citizen, newest first. Checked every minute while the app is open. */
+export function useNotifications() {
+  return useQuery({
+    queryKey: queryKeys.notifications(),
+    staleTime: 15_000,
+    refetchInterval: 60_000,
+    queryFn: async () => unwrap(await endpoints.notifications.mine()),
+  });
+}
+
+/** Mark one message read, or all of them with `null`. */
+export function useMarkNotificationsRead() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id) => endpoints.notifications.markRead(id),
+    onSettled: () => client.invalidateQueries({ queryKey: queryKeys.notifications() }),
+  });
 }

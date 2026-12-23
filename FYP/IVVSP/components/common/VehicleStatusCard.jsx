@@ -70,6 +70,8 @@ export default function VehicleStatusCard({ status, plate, details, checkedAt, c
         </View>
       ) : null}
 
+      {/* The registry is invented data, so a result must never look like an official one. */}
+      <Text style={styles.timestamp}>Demo registry data, not an official record</Text>
       {checkedAt && compact ? (
         <Text style={styles.timestamp}>Last checked {formatDateTime(checkedAt)}</Text>
       ) : null}

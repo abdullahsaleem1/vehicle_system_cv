@@ -8,7 +8,7 @@ import PrimaryButton from '../../components/common/PrimaryButton';
 import { LoadingState, ErrorState, EmptyState } from '../../components/common/States';
 import VehicleStatusCard from '../../components/common/VehicleStatusCard';
 import ReportCard from '../../components/reports/ReportCard';
-import { useMyReports, useVehicleStatus } from '../../hooks/queries';
+import { useMyReports, useNotifications, useVehicleStatus } from '../../hooks/queries';
 import { getLastPlate, saveLastPlate } from '../../services/secureStore';
 import { useAuthStore } from '../../store/authStore';
 import { normalizePlate, validatePlate } from '../../utils/plate';
@@ -47,6 +47,7 @@ export default function HomeScreen() {
 
   const status = useVehicleStatus(submittedPlate);
   const reports = useMyReports();
+  const unread = (useNotifications().data ?? []).filter((n) => !n.read).length;
 
   const openReports = useMemo(() => reports.data?.reports ?? [], [reports.data]);
 
@@ -92,6 +93,16 @@ export default function HomeScreen() {
             <Text style={styles.roleLabel}>Citizen</Text>
           </View>
         </View>
+        <Pressable
+          onPress={() => router.push('/(modal)/notifications')}
+          accessibilityRole="button"
+          accessibilityLabel={unread ? `Notifications, ${unread} unread` : 'Notifications'}
+          hitSlop={8}
+          style={styles.bell}
+          testID="home-notifications"
+        >
+          <Icon source={unread ? 'bell-badge' : 'bell-outline'} size={24} color={palette.blue600} />
+        </Pressable>
         <PrimaryButton
           label="Profile"
           icon="account-circle"
@@ -405,6 +416,7 @@ const styles = StyleSheet.create({
   greetingName: { fontSize: 22, fontWeight: '800', color: palette.slate900, flexShrink: 1 },
   roleLabel: { fontSize: 13, fontWeight: '700', color: palette.slate500 },
   profileButton: { marginTop: 0 },
+  bell: { padding: spacing.sm },
 
   hero: {
     flexDirection: 'row',

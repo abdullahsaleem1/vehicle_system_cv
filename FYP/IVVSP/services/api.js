@@ -523,6 +523,13 @@ export const endpoints = {
       return ok(ack(data, 'TRAFFIC_COMPLAINT'));
     },
   },
+
+  notifications: {
+    mine: async () => ok((await api.get('/notifications')).data.map((n) => ({
+      id: String(n.id), kind: n.kind, title: n.title, body: n.body, refType: n.ref_type, read: n.read, createdAt: n.created_at,
+    }))),
+    markRead: async (id) => ok((await api.post(id ? `/notifications/${id}/read` : '/notifications/read-all')).data),
+  },
   health: async () => ok((await api.get('/system/ping')).data),
 };
 
