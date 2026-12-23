@@ -32,7 +32,7 @@ import requests
 
 from .client import ApiClient
 from .pipeline import PipelineConfig, VehiclePipeline, fps_meter, open_source
-from .worker import Preview, resolve_camera
+from .worker import Preview, refresh_lanes, resolve_camera
 
 log = logging.getLogger("ivvsp.edge")
 CACHE_DIR = Path(__file__).resolve().parents[1] / "cache"
@@ -51,7 +51,7 @@ class EdgeQueue:
     def put(self, payload: dict) -> None:
         with self.lock:
             self.db.execute("INSERT OR IGNORE INTO queue (client_event_id, detected_at, payload) VALUES (?,?,?)",
-                            (payload["client_event_id"], payload["detected_at"], json.dumps(payload)))
+                            (payload["client_event_id"], payload.get("detected_at") or payload["occurred_at"], json.dumps(payload)))
 
     def peek(self, n: int) -> list[tuple[int, dict]]:
         with self.lock:
@@ -88,11 +88,16 @@ class Syncer(threading.Thread):
                 self._came_online()
                 self.stop_event.wait(1)
                 continue
-            body = {"camera_id": self.camera_id, "events": [p for _, p in rows],
+            # behaviour incidents have no "detected_at"; the server ignores one it already has
+            seen = [p for _, p in rows if "detected_at" in p]
+            body = {"camera_id": self.camera_id, "events": seen,
                     "offline_from": self.offline_since.isoformat() if self.offline_since else None,
                     "offline_to": datetime.now(timezone.utc).isoformat()}
             try:
-                res = self.api.edge_sync(body)
+                for _, p in rows:
+                    if "detected_at" not in p:
+                        self.api.post_anomaly(p)
+                res = self.api.edge_sync(body) if seen else {"inserted": 0, "duplicates": 0, "errors": 0}
             except requests.RequestException as exc:
                 self._went_offline(exc)
                 self.stop_event.wait(5)
@@ -154,7 +159,7 @@ def main(argv: list[str] | None = None) -> None:
         payload["source"] = "edge"
         queue.put(payload)
 
-    pipe = VehiclePipeline(cam["id"], sink=sink, cfg=PipelineConfig())
+    pipe = VehiclePipeline(cam["id"], sink=sink, cfg=PipelineConfig(), on_incident=queue.put, lanes=cam.get("lanes"))
     if args.simulate_outage:              # start the clock once the models are loaded
         syncer.blocked_until = time.time() + args.simulate_outage
         log.warning("simulating a %ss network outage", args.simulate_outage)
@@ -183,6 +188,7 @@ def main(argv: list[str] | None = None) -> None:
                         api.heartbeat(cam["id"], syncer.status(), fps=round(fps, 1),
                                       detail=f"{queue.size()} queued", preview_port=args.preview_port or None,
                                       preview_key=preview.key if preview else None)
+                        refresh_lanes(api, cam["id"], pipe)
                     last_hb = time.time()
                     log.info("fps=%.1f queued=%d synced=%d %s", fps, queue.size(), syncer.synced, pipe.stats)
                 if args.max_frames and processed >= args.max_frames:

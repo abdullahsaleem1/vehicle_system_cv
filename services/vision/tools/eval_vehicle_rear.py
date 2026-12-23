@@ -32,14 +32,21 @@ FIRST_LABEL = 100
 EPOCH = datetime(2026, 1, 1, tzinfo=timezone.utc)
 
 
-def load_labels(path: str) -> list[dict]:
+def load_vehicles(path: str | Path) -> list[dict]:
+    """Every labelled vehicle that lines up with the video, with its plate, make, model and colour."""
     rows = []
     for v in ET.parse(path).getroot().iter("vehicle"):
         region = v.find("region")
-        if v.get("plate") == "True" and region is not None and int(v.get("iframe")) >= FIRST_LABEL:
+        if region is not None and int(v.get("iframe")) >= FIRST_LABEL:
             rows.append({"frame": int(v.get("iframe")) + LABEL_LAG, "plate": v.get("placa").replace("-", "").upper(),
-                         "motorcycle": v.get("moto") == "True", "box": [int(region.get(k)) for k in "xywh"]})
+                         "motorcycle": v.get("moto") == "True", "box": [int(region.get(k)) for k in "xywh"],
+                         "readable": v.get("plate") == "True", "color": v.get("color") or "",
+                         "brand": v.get("brand") or "", "model": v.get("model") or ""})
     return rows
+
+
+def load_labels(path: str | Path) -> list[dict]:
+    return [v for v in load_vehicles(path) if v["readable"]]
 
 
 def eval_frames(video: str, labels: list[dict], engine: str, device: str | int) -> list[dict]:

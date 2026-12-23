@@ -1,0 +1,49 @@
+{
+ "video": "Camera1/Set01.mp4",
+ "mode": "pipeline",
+ "engine": "vote",
+ "start": 700.0,
+ "seconds": 150.0,
+ "fps": 5.0,
+ "sent_but_not_labelled": [
+  "AUR1860",
+  "AYO9709",
+  "BDC030",
+  "AWU5958",
+  "SSM0604",
+  "AHZ0105",
+  "AYA9089",
+  "AQY6697",
+  "AWB3818",
+  "ASI5620",
+  "AXS1601",
+  "AQS8968",
+  "AXE2587",
+  "WDM5279",
+  "BER0157",
+  "MJE9433",
+  "AXK4787",
+  "CNC7708",
+  "AWV2181",
+  "AUD6753",
+  "DC081"
+ ],
+ "all": {
+  "vehicles": 41,
+  "right": 37,
+  "right_pct": 90.2,
+  "nothing_read": 4
+ },
+ "cars": {
+  "vehicles": 39,
+  "right": 36,
+  "right_pct": 92.3,
+  "nothing_read": 3
+ },
+ "motorcycles": {
+  "vehicles": 2,
+  "right": 1,
+  "right_pct": 50.0,
+  "nothing_read": 1
+ }
+}

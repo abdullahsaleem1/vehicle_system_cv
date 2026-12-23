@@ -1,0 +1,57 @@
+{
+ "color": {
+  "vehicles": 602,
+  "right": 512,
+  "sure": 374,
+  "sure_and_right": 349,
+  "note": "labels come from the registration papers; some are visibly wrong, such as orange taxis labelled black"
+ },
+ "model_karachi_test": {
+  "pictures": 751,
+  "shape_right": 719,
+  "model_right": 723,
+  "make_right": 739,
+  "sure": 601,
+  "sure_and_model_right": 597
+ },
+ "unlisted_models": {
+  "vehicles": 578,
+  "wrongly_named": 42
+ },
+ "body_vehicle_rear": {
+  "vehicles": 413,
+  "right": 310
+ },
+ "body_karachi_test": {
+  "pictures": 751,
+  "right": 729
+ },
+ "matching": {
+  "searches": 108,
+  "vehicles_searched": 133,
+  "right_first": 105,
+  "right_in_first_5": 108,
+  "at_similarity": {
+   "0.4": {
+    "same_vehicle_kept_pct": 98.1,
+    "other_vehicles_kept_pct": 1.23
+   },
+   "0.45": {
+    "same_vehicle_kept_pct": 96.3,
+    "other_vehicles_kept_pct": 0.84
+   },
+   "0.5": {
+    "same_vehicle_kept_pct": 90.7,
+    "other_vehicles_kept_pct": 0.48
+   },
+   "0.55": {
+    "same_vehicle_kept_pct": 80.6,
+    "other_vehicles_kept_pct": 0.27
+   },
+   "0.6": {
+    "same_vehicle_kept_pct": 71.3,
+    "other_vehicles_kept_pct": 0.11
+   }
+  }
+ }
+}

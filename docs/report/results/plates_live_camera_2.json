@@ -1,0 +1,31 @@
+{
+ "video": "Camera2/Set01.mp4",
+ "mode": "pipeline",
+ "engine": "vote",
+ "start": 700.0,
+ "seconds": 150.0,
+ "fps": 5.0,
+ "sent_but_not_labelled": [
+  "AUI6721",
+  "BDC036",
+  "DNA7984"
+ ],
+ "all": {
+  "vehicles": 24,
+  "right": 22,
+  "right_pct": 91.7,
+  "nothing_read": 2
+ },
+ "cars": {
+  "vehicles": 22,
+  "right": 22,
+  "right_pct": 100.0,
+  "nothing_read": 0
+ },
+ "motorcycles": {
+  "vehicles": 2,
+  "right": 0,
+  "right_pct": 0.0,
+  "nothing_read": 2
+ }
+}
