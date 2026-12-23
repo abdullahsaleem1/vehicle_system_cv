@@ -2,7 +2,7 @@
 import {
   DashboardOutlined, VideoCameraOutlined, AlertOutlined, FileSearchOutlined, UnorderedListOutlined, SettingOutlined,
   AuditOutlined, InboxOutlined, CarOutlined, SafetyOutlined, TeamOutlined, QuestionCircleOutlined, SwapOutlined, IdcardOutlined,
-  HomeOutlined, LoginOutlined, LockOutlined,
+  HomeOutlined, LoginOutlined, LockOutlined, CompassOutlined, ApiOutlined,
 } from '@ant-design/icons';
 import { ROLE_BASE, ROLE_LABEL } from '../../data/constants';
 
@@ -13,6 +13,7 @@ const ITEMS = [
   { module: 'dashboard', group: 'Overview', path: 'dashboard', icon: <DashboardOutlined />, label: 'Dashboard' },
   { module: 'live-monitor', group: 'Overview', path: 'live-monitor', icon: <VideoCameraOutlined />, label: 'Live Monitor' },
   { module: 'alerts', group: 'Operations', path: 'alerts', icon: <AlertOutlined />, label: 'Alerts' },
+  { module: 'patrol', group: 'Operations', path: 'patrol', icon: <CompassOutlined />, label: 'Patrol' },
   { module: 'reports', group: 'Operations', path: 'reports', icon: <InboxOutlined />, label: 'Citizen Reports' },
   { module: 'watchlist', group: 'Operations', path: 'watchlist', icon: <UnorderedListOutlined />, label: 'Watchlist' },
   { module: 'vehicle-tracking', group: 'Operations', path: 'vehicle-tracking', icon: <CarOutlined />, label: 'Vehicle Tracking' },
@@ -24,6 +25,7 @@ const ITEMS = [
   { module: 'gates', group: 'Administration', path: 'gates', icon: <LoginOutlined />, label: 'Societies & Gates' },
   { module: 'users', group: 'Administration', path: 'users', icon: <TeamOutlined />, label: 'User Management' },
   { module: 'roles', group: 'Administration', path: 'roles', icon: <LockOutlined />, label: 'Role Permissions' },
+  { module: 'webhooks', group: 'Administration', path: 'webhooks', icon: <ApiOutlined />, label: 'Webhooks' },
   { module: 'audit-logs', group: 'Administration', path: 'audit-logs', icon: <AuditOutlined />, label: 'Audit Logs' },
   { module: 'privacy', group: 'Administration', path: 'privacy', icon: <SafetyOutlined />, label: 'Privacy & Compliance' },
   { module: 'help', group: 'Support', path: 'help', icon: <QuestionCircleOutlined />, label: 'Help & Guide' },

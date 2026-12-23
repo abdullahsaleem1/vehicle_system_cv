@@ -75,3 +75,18 @@ export const PathMap = ({ points, height = 300 }) => {
     </Base>
   );
 };
+
+// The officer (blue) and the open alerts around them, coloured by severity
+const SEVERITY_COLOR = { high: COLORS.dotDanger, medium: COLORS.dotWarning, low: COLORS.primary };
+export const PatrolMap = ({ me, alerts, height = 280 }) => {
+  const spots = alerts.map((a) => [a.place.lat, a.place.lng]);
+  return (
+    <Base height={height}>
+      <Fit points={me ? [[me.lat, me.lng], ...spots.slice(0, 5)] : spots} />
+      {alerts.map((a) => (
+        <CircleMarker key={a.id} center={[a.place.lat, a.place.lng]} radius={8} pathOptions={{ color: '#fff', weight: 1.5, fillColor: SEVERITY_COLOR[a.severity], fillOpacity: 1 }}><Tooltip>{a.reason}</Tooltip></CircleMarker>
+      ))}
+      {me && <CircleMarker center={[me.lat, me.lng]} radius={10} pathOptions={{ color: '#fff', weight: 3, fillColor: '#2563EB', fillOpacity: 1 }}><Tooltip permanent>You</Tooltip></CircleMarker>}
+    </Base>
+  );
+};

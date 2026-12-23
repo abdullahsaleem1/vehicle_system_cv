@@ -7,6 +7,7 @@ import ModuleGate from '../components/common/ModuleGate';
 import AppLayout from '../components/layout/AppLayout';
 import { homePath } from '../components/layout/menuConfig';
 import useAuthStore from '../store/authStore';
+import { USE_MOCK_DATA } from '../config';
 import { ROLE_BASE } from '../data/constants';
 import Unauthorized from '../pages/Unauthorized';
 import NotFound from '../pages/NotFound';
@@ -21,7 +22,7 @@ const Cases = lazy(() => import('../pages/cases/Cases'));
 const CaseDetail = lazy(() => import('../pages/cases/CaseDetail'));
 const Reports = lazy(() => import('../pages/reports/Reports'));
 const Watchlist = lazy(() => import('../pages/watchlist/Watchlist'));
-const VehicleTracking = lazy(() => import('../pages/tracking/VehicleTracking'));
+const VehicleTracking = lazy(() => (USE_MOCK_DATA ? import('../pages/tracking/VehicleTracking') : import('../pages/tracking/TrackVehicle')));
 const Zones = lazy(() => import('../pages/zones/Zones'));
 const AuditLogs = lazy(() => import('../pages/audit/AuditLogs'));
 const Privacy = lazy(() => import('../pages/privacy/Privacy'));
@@ -31,6 +32,8 @@ const Passes = lazy(() => import('../pages/gates/Passes'));
 const Residents = lazy(() => import('../pages/gates/Residents'));
 const Gates = lazy(() => import('../pages/gates/Gates'));
 const Roles = lazy(() => import('../pages/users/Roles'));
+const Patrol = lazy(() => import('../pages/patrol/Patrol'));
+const Webhooks = lazy(() => import('../pages/webhooks/Webhooks'));
 const Help = lazy(() => import('../pages/help/Help'));
 
 const PAGES = [
@@ -38,6 +41,7 @@ const PAGES = [
   ['reports', 'reports', Reports], ['watchlist', 'watchlist', Watchlist], ['vehicle-tracking', 'vehicle-tracking', VehicleTracking],
   ['zones', 'zones', Zones], ['audit-logs', 'audit-logs', AuditLogs], ['privacy', 'privacy', Privacy], ['users', 'users', Users], ['help', 'help', Help],
   ['gate-log', 'gate-log', GateLog], ['passes', 'passes', Passes], ['residents', 'residents', Residents], ['gates', 'gates', Gates], ['roles', 'roles', Roles],
+  ['patrol', 'patrol', Patrol], ['webhooks', 'webhooks', Webhooks],
 ];
 
 const Home = () => <Navigate to={homePath(useAuthStore((s) => s.user))} replace />;

@@ -161,6 +161,12 @@ export const toDashDetection = (d) => ({
   speed: null, direction: null, lowLight: false,
   synced: true, cached: d.source === 'edge', watchlistHit: !!d.watchlist_hit, clone: false, alertId: null,
   snapshot: d.snapshot_url || null, plateCrop: d.plate_crop_url || null,
+  correctedAt: ts(d.corrected_at), plateAsRead: fmtPlate(d.plate_as_read),
+});
+
+export const toDashVehicle = (v) => ({
+  plate: v.plate_display, registry: v.registry, watchReason: v.watchlist_reason ? WATCH_REASON[v.watchlist_reason] || title(v.watchlist_reason) : null,
+  sightings: v.sightings.map((s) => ({ ...toDashDetection(s), zoneName: s.zone_name, lat: s.lat, lng: s.lng })),
 });
 
 // ---------------------------------------------------------------- alerts

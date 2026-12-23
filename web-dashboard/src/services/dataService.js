@@ -305,6 +305,21 @@ export const notificationService = {
 
 // ------------------------------------------------------------------ backend-only lookups
 // Re-ID (FR-18): detections that look like this vehicle, by appearance embedding.
+export const detectionService = {
+  correctPlate: async (id, plate) => upsert('detections', B.toDashDetection(await http.post(path(E.detectionPlate, { id }), { plate }))),
+};
+export const vehicleService = {
+  summary: async (plate, { reason, hours }) => B.toDashVehicle(await http.get(path(E.vehicle, { plate: B.apiPlate(plate) }), { hours, ...(reason ? { reason } : {}) })),
+};
+export const webhookService = {
+  list: () => http.get(E.webhooks),
+  events: () => http.get(E.webhookEvents),
+  create: (d) => http.post(E.webhooks, d),
+  update: (id, d) => http.patch(path(E.webhook, { id }), d),
+  remove: (id) => http.del(path(E.webhook, { id })),
+  test: (id) => http.post(path(E.webhookTest, { id })),
+  deliveries: (id) => http.get(path(E.webhookDeliveries, { id })),
+};
 export const reidService = {
   similar: async (detectionId, limit = 8) => {
     if (USE_MOCK_DATA) return [];

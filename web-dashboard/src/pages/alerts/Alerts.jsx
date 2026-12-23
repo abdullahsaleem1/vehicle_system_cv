@@ -38,13 +38,13 @@ const Alerts = () => {
   const openCases = cases.filter((c) => c.status !== 'Closed');
 
   const doAck = (a) => run(() => alertService.acknowledge(a.id), { success: `${a.id} acknowledged`, key: `ack-${a.id}` });
-  const doEsc = (a) => run(() => alertService.escalate(a.id), { success: `${a.id} escalated to the senior administrator`, key: `esc-${a.id}` });
+  const doEsc = (a) => run(() => alertService.escalate(a.id), { success: `${a.id} escalated to senior administrators`, key: `esc-${a.id}` });
 
   const actions = (a) => (a.status === 'Closed' ? null : (
     <Space size={4} onClick={(e) => e.stopPropagation()}>
       {a.status !== 'Acknowledged' && <Tooltip title="Acknowledge"><Button size="small" type="primary" icon={<CheckOutlined />} loading={busy === `ack-${a.id}`} onClick={() => doAck(a)} aria-label="Acknowledge" /></Tooltip>}
       {a.status !== 'Escalated' && user.role !== 'super_admin' && (
-        <Popconfirm title="Escalate this alert?" description="The super administrator will be notified." onConfirm={() => doEsc(a)}><Tooltip title="Escalate"><Button size="small" icon={<ArrowUpOutlined />} loading={busy === `esc-${a.id}`} aria-label="Escalate" /></Tooltip></Popconfirm>
+        <Popconfirm title="Escalate this alert?" description="Senior administrators will be notified." onConfirm={() => doEsc(a)}><Tooltip title="Escalate"><Button size="small" icon={<ArrowUpOutlined />} loading={busy === `esc-${a.id}`} aria-label="Escalate" /></Tooltip></Popconfirm>
       )}
       <Tooltip title="Link to case"><Button size="small" icon={<LinkOutlined />} aria-label="Link to case" onClick={() => { setLinkFor(a); setLinkCase(null); }} /></Tooltip>
       <Tooltip title="Dismiss"><Button size="small" danger icon={<CloseOutlined />} aria-label="Dismiss" onClick={() => { setDismissFor(a); setReason(DISMISS[0]); }} /></Tooltip>
@@ -64,7 +64,7 @@ const Alerts = () => {
 
   return (
     <div>
-      <PageTop title="Alert Management" sub="Alerts are raised automatically from watchlist matches, clone plates, speed anomalies and plate anomalies. Unacknowledged alerts escalate after 30 minutes." />
+      <PageTop title="Alert Management" sub="Alerts are raised automatically from watchlist matches, cloned plates, plates on the wrong vehicle, speed and unusual visits. Unacknowledged alerts escalate after 30 minutes." />
 
       <StatusStrip active={f.status} onSelect={(st) => setF({ ...f, status: f.status === st ? 'open' : st })}
         items={['New', 'Acknowledged', 'Escalated', 'Closed'].map((st) => ({ key: st, label: st, value: count(st), color: ALERT_STATUS_STYLE[st].solid }))} />
@@ -91,6 +91,7 @@ const Alerts = () => {
               <Descriptions.Item label="Reason">{live.reason}</Descriptions.Item>
               <Descriptions.Item label="Vehicle"><VehicleChip color={live.color} type={live.vehicleType} /></Descriptions.Item>
               <Descriptions.Item label="Location">{zoneName(live.zoneId)} · {live.cameraId}</Descriptions.Item>
+              {live.details?.registered && <Descriptions.Item label="Plate's record">{live.details.registered.color} {live.details.registered.make} {live.details.registered.model} ({live.details.registered.type})<div className="card-sub">Demo registry data</div></Descriptions.Item>}
               <Descriptions.Item label="Raised">{fmtDateTime(live.ts)}</Descriptions.Item>
               <Descriptions.Item label="Linked case">{live.caseId ? <a onClick={() => nav(`${base}/cases/${live.caseId}`)}>{live.caseId}</a> : 'None'}</Descriptions.Item>
               {live.closedReason && <Descriptions.Item label="Closed because">{live.closedReason}</Descriptions.Item>}

@@ -12,7 +12,7 @@ import useDataStore from '../../store/dataStore';
 import { inReach } from '../../utils/access';
 import { fmtDateTime, timeAgo, normalizePlate } from '../../utils/format';
 
-// FR-17 / FR-18: follow a vehicle across the camera network using plate + Re-ID appearance matching.
+// Demo mode only (TrackVehicle.jsx asks the server). FR-17 / FR-18: follow a vehicle across the camera network using plate + Re-ID appearance matching.
 const VehicleTracking = () => {
   const [params, setParams] = useSearchParams();
   const { detections, cameras, user } = useScoped();

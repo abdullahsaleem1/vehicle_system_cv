@@ -12,7 +12,8 @@ import useAuthStore from '../../store/authStore';
 import { useLookups, useAction } from '../../hooks/useData';
 import { fmtDateTime } from '../../utils/format';
 import { ROLE_BASE } from '../../data/constants';
-import { inReach } from '../../utils/access';
+import PlateCorrection from './PlateCorrection';
+import { can, inReach } from '../../utils/access';
 import { USE_MOCK_DATA } from '../../config';
 
 // API mode: appearance matches from the Re-ID embedding search (FR-18), across cameras, last 30 days.
@@ -30,10 +31,11 @@ const useReidMatches = (det) => {
 };
 
 // Full detail of one detection including the Re-ID travel path across cameras (FR-17 / FR-18).
-const DetectionDrawer = ({ det, onClose }) => {
+const DetectionDrawer = ({ det: opened, onClose }) => {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const detections = useDataStore((s) => s.detections);
+  const det = (opened && detections.find((d) => d.id === opened.id)) || opened;   // follows a plate correction
   const watchlist = useDataStore((s) => s.watchlist);
   const { zoneName, camName } = useLookups();
   const [run, busy] = useAction();
@@ -64,8 +66,10 @@ const DetectionDrawer = ({ det, onClose }) => {
           {det.watchlistHit && <Pill tone="danger" dot>Watchlist hit</Pill>}
           {det.clone && <Pill tone="danger" dot>Possible clone</Pill>}
           {det.lowLight && <Pill tone="neutral">Low-light capture</Pill>}
+          {det.correctedAt && <Pill tone="primary">Plate typed by staff{det.plateAsRead ? `, camera read ${det.plateAsRead}` : ''}</Pill>}
           {det.cached && <Pill tone="primary">Synced from edge cache</Pill>}
         </div>
+        {!USE_MOCK_DATA && can(user, 'plates.correct') && <PlateCorrection key={det.id} det={det} />}
       </div>
       <Descriptions column={1} size="small" bordered styles={{ label: { width: 150 } }}>
         <Descriptions.Item label="Detected">{fmtDateTime(det.ts)}</Descriptions.Item>
