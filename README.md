@@ -28,7 +28,7 @@ https://console.localhost (staff) and https://app.localhost (residents). Cameras
 | `services/vision` | The camera programs: finds and follows vehicles, reads plates, colour, body and make, and keeps events while the network is down |
 | `model2_behavior` | Vehicle detection and behaviour rules used by the camera programs |
 | `web-dashboard` | The staff console (React) |
-| `FYP/IVVSP` | The residents' app (Expo). Its web build is the residents' website |
+| `FYP/IVVSP` | The residents' app (Expo), in English and Urdu. Its web build is the residents' website |
 | `marketing-site` | The public site, in English and Urdu |
 | `deploy` | One server with everything on it |
 | `docs/api` | [Integration guide](docs/api/INTEGRATION.md) and the API contract |

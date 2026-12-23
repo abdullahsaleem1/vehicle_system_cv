@@ -42,7 +42,8 @@ services:
     image: ivvsp-web
     restart: unless-stopped
     environment: {DOMAIN: "${DOMAIN}", TLS: "${TLS}"}
-    ports: ["80:80", "443:443", "443:443/udp"]
+    # LISTEN is empty for every address of the computer, or one address with a colon, such as "127.0.0.1:"
+    ports: ["${LISTEN:-}80:80", "${LISTEN:-}443:443", "${LISTEN:-}443:443/udp"]
     volumes: ["certificates:/data"]
     depends_on:
       api: {condition: service_healthy}

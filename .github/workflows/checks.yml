@@ -49,7 +49,9 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
-      - run: python3 deploy/setup.py && docker compose -f deploy/compose.yaml up -d --build
+      # GitHub's own proxy has port 443 of 127.0.0.2, so the server cannot take every address here
+      - env: {LISTEN: "127.0.0.1:"}
+        run: python3 deploy/setup.py && docker compose -f deploy/compose.yaml up -d --build
       - run: python3 deploy/check.py --new-admin
       - if: failure()
         run: sudo ss -ltnp; docker compose -f deploy/compose.yaml logs --tail 80
