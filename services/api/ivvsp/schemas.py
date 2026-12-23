@@ -346,6 +346,12 @@ class CameraOut(ORM):
     created_at: datetime
 
 
+class WatchedCamera(CameraOut):
+    """What the camera program needs to know about its camera."""
+    false_accidents: list[list[float]] = Field([], description="Where staff said 'no accident' lately: x and y as shares of "
+                                                               "the picture, and the confidence of that alarm")
+
+
 class StreamUrlCheck(BaseModel):
     stream_url: str = Field(min_length=3, max_length=500)
 

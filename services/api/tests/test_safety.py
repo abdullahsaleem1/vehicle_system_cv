@@ -120,6 +120,11 @@ def test_response_is_recorded(client, town):
     a = client.post(f"{API}/safety/accidents/{wrong}/response", headers=town["s_operator"], json={"outcome": "false_alarm"}).json()
     assert a["status"] == "closed"
     assert client.post(f"{API}/safety/accidents/{wrong}/response", headers=town["s_operator"], json={"outcome": "confirmed"}).status_code == 409
+    # the camera learns the place of a false alarm, and forgets nothing else
+    odd = incident(client, town["a"], "accident", [64], at=datetime.now(timezone.utc) + timedelta(minutes=40), place_share=[0.4, 0.6])
+    client.post(f"{API}/safety/accidents/{odd}/response", headers=town["s_operator"], json={"outcome": "false_alarm"})
+    cams = {c["id"]: c["false_accidents"] for c in client.get(f"{API}/ingest/cameras", headers=INGEST).json()}
+    assert cams[str(town["a"])] == [[0.4, 0.6, 0.8]] and cams[str(town["b"])] == []
     # other alerts have no accident page
     other = incident(client, town["a"], "wrong_way", [63])
     assert client.get(f"{API}/safety/accidents/{other}", headers=town["s_operator"]).status_code == 404

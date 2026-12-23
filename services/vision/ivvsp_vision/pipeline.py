@@ -297,7 +297,8 @@ class VehiclePipeline:
         self._send({
             "camera_id": self.camera_id, "event_type": "accident", "occurred_at": a.at.isoformat(), "severity": "high",
             "track_id": next(iter(a.boxes), None), "confidence": round(a.confidence, 3), "client_event_id": self._accident_id(a),
-            "details": {"track_ids": list(a.boxes), "place": [round(v) for v in a.place]},
+            "details": {"track_ids": list(a.boxes), "place": [round(v) for v in a.place],
+                        "place_share": [round(x / marked.shape[1], 3), round(y / marked.shape[0], 3)]},
             "snapshot_b64": jpeg_b64(under(marked, near)), "pictures_b64": [jpeg_b64(p) for p in [*pictures, near]]})
 
     def _accident_end(self, a: Accident) -> None:

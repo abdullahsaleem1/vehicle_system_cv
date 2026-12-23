@@ -110,7 +110,7 @@ For a wrong-way alert, the picture marks the vehicle that raised it (Figure {fig
 ### Accidents and Dangerous Driving
 When a camera reports a possible accident, a red alarm with a sound opens on every page of the dashboard, for the admins of the society and the zone, the control room and the field officers of the zone. It shows the pictures, the place and the time. Work through it in this order:
 
-1. Click Open and respond and look at the pictures. The camera can be wrong: if there is no accident, press No, false alarm.
+1. Click Open and respond and look at the pictures. The camera can be wrong: if there is no accident, press No, false alarm. The camera is then stricter at that spot for 30 days, so that the same thing doesn't set it off again.
 2. If someone may be hurt, call 1122 first; on a phone, the Call 1122 button dials it. Then press I have called 1122, so that nobody calls twice. The system does not call by itself.
 3. Press Yes, it is an accident, and write down how many people are hurt.
 4. Look at the vehicles. One marked Left the scene drove away after the accident. Without a readable plate, the page offers later pictures of vehicles that look the same; compare them before you act.

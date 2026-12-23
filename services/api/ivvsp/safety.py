@@ -32,6 +32,7 @@ JOIN_WINDOW = timedelta(minutes=10)       # a worker counts its tracks from 1 ag
 SAME_ACCIDENT = timedelta(seconds=90)     # a second report from the same camera within this is the same accident
 BEFORE, AFTER = timedelta(minutes=2), timedelta(minutes=10)      # the vehicles shown with an accident
 NEARBY_KM = 1.5
+REMEMBER_FALSE = timedelta(days=30)
 DRIVING = {"wrong_way": "Wrong-way driving", "sudden_decel": "Sudden hard braking", "speed": "Speeding"}
 INCIDENTS = (AlertType.ACCIDENT, AlertType.ANOMALY)
 
@@ -126,6 +127,19 @@ def update_accident(db: Session, camera: Camera, reference: str, vehicles: list[
     db.flush()
     hub.publish("alert.updated", _json(alert_dict(a)), zone_id=a.zone_id)
     return a
+
+
+def false_accidents(db: Session, camera_ids: list[uuid.UUID]) -> dict[str, list[list[float]]]:
+    """Places where staff said 'no accident' in the last weeks. The camera is stricter there, so that one odd corner, such
+    as a wet road that mirrors the headlights, does not raise the same false alarm every night."""
+    out: dict[str, list[list[float]]] = defaultdict(list)
+    for d in db.scalars(select(Alert.details).where(
+            Alert.alert_type == AlertType.ACCIDENT, Alert.created_at > datetime.now(timezone.utc) - REMEMBER_FALSE,
+            Alert.details["response"]["outcome"].astext == "false_alarm",
+            Alert.details["camera_id"].astext.in_([str(i) for i in camera_ids])).order_by(Alert.created_at.desc()).limit(500)):
+        if d.get("place_share") and d.get("confidence"):
+            out[d["camera_id"]].append([*d["place_share"], d["confidence"]])
+    return out
 
 
 # An alert that staff dismissed was not an offence, unless they wrote that it was verified

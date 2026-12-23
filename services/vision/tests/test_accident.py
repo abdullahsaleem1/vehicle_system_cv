@@ -1,12 +1,15 @@
 """The accident watcher around the network: when it reports, which vehicles it names, and who drove away."""
 import base64
+import sys
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import cv2
 import numpy as np
 import pytest
 
 torch = pytest.importorskip("torch")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from ivvsp_vision.accident import GROUPS, AccidentWatcher, small_grey  # noqa: E402
 
@@ -55,6 +58,20 @@ def test_one_accident_is_reported_once_and_in_time(fps):
 
 def test_nothing_happens_in_ordinary_traffic():
     assert play(AccidentWatcher(net=WhiteIsAnAccident()), 10, 10, None, lambda t: {1: CAR}) == ([], [])
+
+
+def test_stricter_where_staff_said_no_accident():
+    class Weak(WhiteIsAnAccident):
+        def judge(self, groups):
+            return torch.where(groups[:, GROUPS.index(0)] > 0.8, 1.0, -9.0)          # a score of 0.73
+    place = [368 / 640, 224 / 360, 0.72]
+    for places, alarms in (([], 1), ([place], 0), ([[0.1, 0.1, 0.72]], 1)):
+        w = AccidentWatcher(net=Weak())
+        w.false_places = places
+        assert len(play(w, 12, 6, 5.0, lambda t: {})[0]) == alarms
+    clear = AccidentWatcher(net=WhiteIsAnAccident())
+    clear.false_places = [[*place[:2], 0.99]]
+    assert len(play(clear, 12, 6, 5.0, lambda t: {})[0]) == 1                        # a clear accident is still reported
 
 
 def test_who_drove_away():

@@ -1959,7 +1959,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/CameraOut"
+                    "$ref": "#/components/schemas/WatchedCamera"
                   },
                   "title": "Response Worker Cameras Api V1 Ingest Cameras Get"
                 }
@@ -8945,7 +8945,7 @@
             "type": "array",
             "maxItems": 4,
             "title": "Pictures B64",
-            "description": "An accident, before to after"
+            "description": "An accident, before to after, then close-ups"
           }
         },
         "type": "object",
@@ -15492,6 +15492,159 @@
           "pending_verification"
         ],
         "title": "WatchStatus"
+      },
+      "WatchedCamera": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "zone_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Zone Id"
+          },
+          "gate_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gate Id"
+          },
+          "gate_direction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GateDirection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ip_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ip Address"
+          },
+          "stream_url": {
+            "type": "string",
+            "title": "Stream Url"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lng": {
+            "type": "number",
+            "title": "Lng"
+          },
+          "is_edge": {
+            "type": "boolean",
+            "title": "Is Edge"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "health_status": {
+            "$ref": "#/components/schemas/CameraHealth"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "fps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fps"
+          },
+          "preview_port": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Port"
+          },
+          "lanes": {
+            "items": {
+              "$ref": "#/components/schemas/CameraLane"
+            },
+            "type": "array",
+            "title": "Lanes",
+            "default": []
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "false_accidents": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "False Accidents",
+            "description": "Where staff said 'no accident' lately: x and y as shares of the picture, and the confidence of that alarm",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "zone_id",
+          "gate_id",
+          "gate_direction",
+          "ip_address",
+          "stream_url",
+          "lat",
+          "lng",
+          "is_edge",
+          "enabled",
+          "health_status",
+          "last_seen_at",
+          "fps",
+          "created_at"
+        ],
+        "title": "WatchedCamera",
+        "description": "What the camera program needs to know about its camera."
       },
       "WatchlistIn": {
         "properties": {

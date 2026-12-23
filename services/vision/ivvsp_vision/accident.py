@@ -36,6 +36,7 @@ QUIET_S = 60.0                 # an accident is reported once
 WATCH_S = 45.0                 # how long its vehicles are followed afterwards
 GONE_S = 3.0                   # a vehicle out of sight this long is no longer in view
 LEFT_SIZES = 2.0               # it drove away when it was last seen this many of its own lengths from the place
+NEVER_ABOVE = 0.96             # the strictest limit at a place with false alarms
 PICTURES_AT = (-1.2, 0.0, 2.0)     # seconds from the accident
 
 
@@ -113,6 +114,7 @@ class AccidentWatcher:
             meta = json.loads(weights.with_suffix(".json").read_text(encoding="utf-8"))
             self.net.to(device).eval()
         self.threshold = threshold if threshold is not None else meta["threshold"]
+        self.false_places: list[list[float]] = []         # where staff said 'no accident': x, y as shares, and its score
         self.count = 0
         self.reset()
 
@@ -197,10 +199,10 @@ class AccidentWatcher:
         mean = (cv2.dilate(self.maps[0], near) + cv2.dilate(self.maps[1], near) + scores) / 3
         row, col = np.unravel_index(mean.argmax(), mean.shape)
         score = float(mean[row, col])
-        if score < self.threshold:
-            return None
         H, W = shape[:2]
         x, y = (col + 0.5) / scores.shape[1] * W, (row + 0.5) / scores.shape[0] * H
+        if score < self._limit(x / W, y / H):
+            return None
         at = when - timedelta(seconds=DELAY / RATE)
         self.recent = [r for r in self.recent if (when - r[0]).total_seconds() < QUIET_S]
         if any(math.hypot(x - rx, y - ry) < 0.25 * W for _, rx, ry in self.recent):
@@ -213,6 +215,11 @@ class AccidentWatcher:
         self.count += 1
         self.open.append(accident)
         return accident
+
+    def _limit(self, x: float, y: float) -> float:
+        """Stricter close to a place where staff said that there was no accident, but never deaf to a clear one."""
+        return max([self.threshold, *(min(NEVER_ABOVE, s + 0.05) for fx, fy, s in self.false_places
+                                      if math.hypot(x - fx, y - fy) < 0.1)])
 
     def _near(self, x: float, y: float, at: datetime) -> dict[int, tuple]:
         """Up to three vehicles at the place around that moment: the distance to a box, in its own size, is under a half."""

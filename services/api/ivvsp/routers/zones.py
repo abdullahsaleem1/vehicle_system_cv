@@ -23,8 +23,9 @@ from ..deps import (IngestDevice, can, ensure_zone_access, hash_device_key, requ
                     zone_scope)
 from ..models import Camera, CameraHealth, DeviceKey, Gate, GateDirection, Role, Society, User, Zone
 from ..realtime import hub
+from ..safety import false_accidents
 from ..schemas import (CameraIn, CameraOut, CameraUpdate, DeviceKeyCreated, DeviceKeyIn, DeviceKeyOut, Heartbeat,
-                       Message, PreviewLink, StreamCheck, StreamUrlCheck, ZoneIn, ZoneOut, ZoneUpdate)
+                       Message, PreviewLink, StreamCheck, StreamUrlCheck, ZoneIn, ZoneOut, ZoneUpdate, WatchedCamera)
 
 router = APIRouter(prefix="/api/v1", tags=["Zones & Cameras"])
 
@@ -343,7 +344,7 @@ def check_camera(camera_id: uuid.UUID, request: Request, actor: User = Depends(r
     return result
 
 
-@router.get("/ingest/cameras", response_model=list[CameraOut],
+@router.get("/ingest/cameras", response_model=list[WatchedCamera],
             summary="Vision worker / edge agent: enabled cameras and their stream sources")
 def worker_cameras(edge: bool | None = None, device: IngestDevice = Depends(require_ingest_token), db: Session = DB):
     stmt = select(Camera).where(Camera.enabled.is_(True)).order_by(Camera.name)
@@ -351,7 +352,9 @@ def worker_cameras(edge: bool | None = None, device: IngestDevice = Depends(requ
         stmt = stmt.where(Camera.is_edge.is_(edge))
     if device.camera_id is not None:
         stmt = stmt.where(Camera.id == device.camera_id)
-    return db.scalars(stmt).all()
+    cams = db.scalars(stmt).all()
+    wrong = false_accidents(db, [c.id for c in cams])
+    return [WatchedCamera.model_validate(c).model_copy(update={"false_accidents": wrong.get(str(c.id), [])}) for c in cams]
 
 
 @router.post("/cameras/{camera_id}/heartbeat", response_model=Message,

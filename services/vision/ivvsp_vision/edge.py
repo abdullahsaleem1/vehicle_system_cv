@@ -32,7 +32,7 @@ import requests
 
 from .client import ApiClient
 from .pipeline import LiveSource, PipelineConfig, VehiclePipeline, fps_meter, open_source
-from .worker import Preview, refresh_lanes, resolve_camera
+from .worker import Preview, refresh_settings, resolve_camera
 
 log = logging.getLogger("ivvsp.edge")
 CACHE_DIR = Path(__file__).resolve().parents[1] / "cache"
@@ -214,7 +214,7 @@ def main(argv: list[str] | None = None) -> None:
                         api.heartbeat(cam["id"], syncer.status(), fps=round(fps, 1),
                                       detail=f"{queue.size()} queued", preview_port=args.preview_port or None,
                                       preview_key=preview.key if preview else None)
-                        refresh_lanes(api, cam["id"], pipe)
+                        refresh_settings(api, cam["id"], pipe)
                     last_hb = time.time()
                     log.info("fps=%.1f queued=%d synced=%d %s", fps, queue.size(), syncer.synced, pipe.stats)
                 if args.max_frames and processed >= args.max_frames:

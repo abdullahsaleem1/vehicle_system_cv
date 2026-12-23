@@ -126,7 +126,7 @@ const PAGES = {
     'Repeat drivers': 'Vehicles that drove dangerously more than once',
     'Dangerous roads': 'Places with the most accidents and dangerous driving',
     'Yes, it is an accident': 'Confirms it for everyone and keeps the record',
-    'No, false alarm': 'Closes the alarm. It is left out of all the counts',
+    'No, false alarm': 'Closes the alarm. The camera is stricter at this spot for 30 days',
     'Call 1122': 'Opens the phone or calling app of this device with 1122',
     'I have called 1122': 'Saves your name and the time, so nobody calls twice',
     'Send a warning': 'A message to the resident who owns it. It is not a fine',
