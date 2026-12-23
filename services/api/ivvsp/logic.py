@@ -49,6 +49,7 @@ from .models import (
     User,
     VehicleVerification,
     WatchlistEntry,
+    WatchReason,
     WatchStatus,
     Zone,
 )
@@ -440,6 +441,8 @@ def mismatch_rule(db: Session, det: Detection, camera: Camera, zone: Zone, plate
 
 def run_detection_rules(db: Session, det: Detection, camera: Camera, zone: Zone) -> bool:
     """Apply all rules to a freshly inserted detection. Returns True on a watchlist hit."""
+    from .protection import moved_rule, tell_guards        # it uses the alerts above
+
     settings = get_settings()
     hit = False
     trusted_plate = trusted_plate_of(det, zone)
@@ -456,6 +459,8 @@ def run_detection_rules(db: Session, det: Detection, camera: Camera, zone: Zone)
                         zone_id=zone.id, plate=trusted_plate, detection=det, camera=camera, watchlist=entry,
                         details={"camera": camera.name, "zone": zone.name, "reason": entry.reason.value,
                                  "plate_confidence": det.plate_confidence})
+        if entry.reason == WatchReason.STOLEN:
+            tell_guards(db, det, camera, trusted_plate, "It is reported stolen. Keep a safe distance and call your supervisor.")
     elif pending is not None:
         alert_or_repeat(db, alert_type=AlertType.SUSPICIOUS_REPORT, severity=Severity.LOW,
                         title=f"Unconfirmed {pending.reason.value.replace('_', ' ')} report: "
@@ -507,7 +512,11 @@ def run_detection_rules(db: Session, det: Detection, camera: Camera, zone: Zone)
     # 3. The vehicle against the plate's registration record
     mismatch_rule(db, det, camera, zone, trusted_plate)
 
-    # 4. Citizen vehicle monitoring. A corrected plate can be hours old, and "was seen" would then mislead.
+    # 4. A vehicle that its owner locked. The owner is asked, so the ordinary message below is not needed.
+    if entry is None and moved_rule(db, det, camera, zone, trusted_plate):
+        return hit
+
+    # 5. Citizen vehicle monitoring. A corrected plate can be hours old, and "was seen" would then mislead.
     if det.corrected_at is not None and datetime.now(timezone.utc) - det.detected_at > timedelta(hours=1):
         return hit
     owners = db.scalars(select(CitizenVehicle.owner_id).where(

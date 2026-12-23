@@ -4372,7 +4372,7 @@
         "tags": [
           "Citizen"
         ],
-        "summary": "Update Vehicle",
+        "summary": "Change messages, lock or unlock the parked vehicle, or set the nightly lock",
         "operationId": "update_vehicle_api_v1_citizen_vehicles__vehicle_id__patch",
         "security": [
           {
@@ -8282,6 +8282,112 @@
         }
       }
     },
+    "/api/v1/citizen/vehicles/{vehicle_id}/stolen": {
+      "post": {
+        "tags": [
+          "Citizen"
+        ],
+        "summary": "My verified vehicle was stolen: every camera looks for it from now on",
+        "operationId": "vehicle_stolen_api_v1_citizen_vehicles__vehicle_id__stolen_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "vehicle_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Vehicle Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StolenIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CitizenVehicleOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/citizen/vehicles/{vehicle_id}/found": {
+      "post": {
+        "tags": [
+          "Citizen"
+        ],
+        "summary": "I have my stolen vehicle back",
+        "operationId": "vehicle_found_api_v1_citizen_vehicles__vehicle_id__found_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "vehicle_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Vehicle Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CitizenVehicleOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/incidents": {
       "get": {
         "tags": [
@@ -9232,6 +9338,7 @@
           "speed",
           "suspicious_report",
           "unusual_visit",
+          "parked_vehicle_moved",
           "plate_mismatch"
         ],
         "title": "AlertType"
@@ -10995,6 +11102,67 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "locked": {
+            "type": "boolean",
+            "title": "Locked",
+            "description": "Now: locked by hand, or inside the nightly hours",
+            "default": false
+          },
+          "locked_since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locked Since"
+          },
+          "locked_by_hand": {
+            "type": "boolean",
+            "title": "Locked By Hand",
+            "default": false
+          },
+          "night_lock_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Night Lock From"
+          },
+          "night_lock_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Night Lock To"
+          },
+          "reported_stolen": {
+            "type": "boolean",
+            "title": "Reported Stolen",
+            "default": false
+          },
+          "moved": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VehicleMoved"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set while the owner has not answered whether it is them"
           }
         },
         "type": "object",
@@ -11034,6 +11202,44 @@
               }
             ],
             "title": "Monitoring Enabled"
+          },
+          "locked": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locked",
+            "description": "false also answers \"it is me\" to a movement alert"
+          },
+          "night_lock_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                "description": "Pakistan time, such as 23:00"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Night Lock From"
+          },
+          "night_lock_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                "description": "Pakistan time, such as 23:00"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Night Lock To"
           }
         },
         "type": "object",
@@ -17412,6 +17618,51 @@
           "distance_m"
         ],
         "title": "NearestCamera"
+      },
+      "StolenIn": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "When and where, in the owner's words"
+          }
+        },
+        "type": "object",
+        "title": "StolenIn"
+      },
+      "VehicleMoved": {
+        "properties": {
+          "seen_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Seen At"
+          },
+          "camera_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "seen_at",
+          "camera_name"
+        ],
+        "title": "VehicleMoved"
       }
     },
     "securitySchemes": {

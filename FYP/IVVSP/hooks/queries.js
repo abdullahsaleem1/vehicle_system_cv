@@ -97,6 +97,7 @@ export function useMyVehicles({ enabled = true } = {}) {
     queryKey: queryKeys.myVehicles(),
     enabled,
     staleTime: 60_000,
+    refetchInterval: 60_000,      // a locked vehicle that moves should not wait for a pull to refresh
     queryFn: async () => {
       const response = await endpoints.vehicles.mine();
       return unwrap(response);
@@ -189,6 +190,18 @@ export function useAddVehicle() {
   return useMutation({
     mutationFn: (formData) => endpoints.vehicles.create(formData).then(unwrap),
     onSuccess: () => {
+      client.invalidateQueries({ queryKey: ['vehicles'] });
+      client.invalidateQueries({ queryKey: ['reports'] });
+    },
+  });
+}
+
+/** The parked lock, the nightly lock, and "stolen" or "found" for one vehicle. */
+export function useProtectVehicle() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: endpoints.vehicles.protect,
+    onSettled: () => {
       client.invalidateQueries({ queryKey: ['vehicles'] });
       client.invalidateQueries({ queryKey: ['reports'] });
     },

@@ -25,7 +25,7 @@ export const colorHex = (name) => VEHICLE_COLORS.find((c) => c.name === name)?.h
 
 export const ALERT_TYPES = {
   watchlist: 'Watchlist Hit', clone: 'Clone Plate', speed: 'Speed Anomaly', anomaly: 'Anomaly', stolen: 'Stolen Plate Report', report: 'Citizen Report',
-  ...API_ONLY({ accident: 'Accident', unusual_visit: 'Unusual Visit', plate_mismatch: 'Plate Mismatch' }),
+  ...API_ONLY({ accident: 'Accident', parked_vehicle_moved: 'Locked Vehicle Moved', unusual_visit: 'Unusual Visit', plate_mismatch: 'Plate Mismatch' }),
 };
 // FR-04: colour coded severity (Red / Amber / Blue). Light-theme tones: text colour, tinted background, border.
 export const SEVERITY = {

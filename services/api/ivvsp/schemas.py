@@ -912,11 +912,40 @@ class CitizenVehicleOut(ORM):
     verification: VehicleVerification
     monitoring_enabled: bool
     created_at: datetime
+    locked: bool = Field(False, description="Now: locked by hand, or inside the nightly hours")
+    locked_since: datetime | None = None
+    locked_by_hand: bool = False
+    night_lock_from: str | None = None
+    night_lock_to: str | None = None
+    reported_stolen: bool = False
+    moved: "VehicleMoved | None" = Field(None, description="Set while the owner has not answered whether it is them")
+
+
+class VehicleMoved(BaseModel):
+    seen_at: datetime
+    camera_name: str | None
+
+
+LocalTime = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="Pakistan time, such as 23:00")]
 
 
 class CitizenVehicleUpdate(BaseModel):
     notify_pref: NotifyPref | None = None
     monitoring_enabled: bool | None = None
+    locked: bool | None = Field(None, description="false also answers \"it is me\" to a movement alert")
+    night_lock_from: LocalTime | None = None
+    night_lock_to: LocalTime | None = None
+
+    @model_validator(mode="after")
+    def _both_times(self):
+        given = {"night_lock_from", "night_lock_to"} & self.model_fields_set
+        if given and (len(given) == 1 or (self.night_lock_from is None) != (self.night_lock_to is None)):
+            raise ValueError("Give both night_lock_from and night_lock_to, or null for both")
+        return self
+
+
+class StolenIn(BaseModel):
+    note: str | None = Field(None, max_length=1000, description="When and where, in the owner's words")
 
 
 class VehicleSighting(BaseModel):

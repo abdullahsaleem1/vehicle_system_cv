@@ -373,8 +373,12 @@ export const endpoints = {
           yearOfManufacture: v.year, isPrimary: i === 0,
           monitoringStatus: monitoring(v),
           verification: String(v.verification ?? 'pending').toUpperCase(),
-          detectionCount: recent.length, alertCount: 0,
+          detectionCount: recent.length, alertCount: v.moved || v.reported_stolen ? 1 : 0,
           lastDetectedAt: recent[0]?.detected_at ?? null, createdAt: v.created_at,
+          lock: {
+            on: v.locked, from: v.night_lock_from, to: v.night_lock_to, stolen: v.reported_stolen,
+            moved: v.moved ? { at: v.moved.seen_at, camera: v.moved.camera_name } : null,
+          },
         };
       }));
       return ok({ vehicles });
@@ -393,6 +397,14 @@ export const endpoints = {
         color: data.color, yearOfManufacture: data.year, monitoringStatus: monitoring(data),
         verification: String(data.verification).toUpperCase(), createdAt: data.created_at,
       });
+    },
+    /** One change to the protection of a vehicle: `locked`, the nightly hours `from` and `to`, `stolen` or `found`. */
+    protect: async ({ id, locked, from, to, stolen, found, note }) => {
+      const url = `/citizen/vehicles/${id}`;
+      if (stolen) return ok((await api.post(`${url}/stolen`, { note: note?.trim() || null })).data);
+      if (found) return ok((await api.post(`${url}/found`)).data);
+      const changes = locked === undefined ? { night_lock_from: from, night_lock_to: to } : { locked };
+      return ok((await api.patch(url, changes)).data);
     },
     /** Sightings of one of my vehicles (last 90 days; the API shares camera and zone only). */
     detections: async ({ vehicleId, plate, page = 1 } = {}) => {

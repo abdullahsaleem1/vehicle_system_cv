@@ -68,5 +68,11 @@
  "You have already asked. Staff will contact you by email.": "آپ پہلے ہی درخواست دے چکے ہیں۔ عملہ ای میل پر رابطہ کرے گا۔",
  "File exceeds 50 MB": "فائل 50 MB سے بڑی ہے",
  "Empty file": "فائل خالی ہے",
- "CNIC": "شناختی کارڈ"
+ "CNIC": "شناختی کارڈ",
+ "Is it you driving {plate}?": "کیا {plate} آپ چلا رہے ہیں؟",
+ "Your locked vehicle was seen at {camera} on {day} at {time}. Open the app and answer.": "آپ کی لاک کی ہوئی گاڑی {day} کو {time} پر {camera} پر دیکھی گئی۔ ایپ کھول کر جواب دیں۔",
+ "Every camera is now looking for your vehicle.": "اب تمام کیمرے آپ کی گاڑی تلاش کر رہے ہیں۔",
+ "You told us that you have the vehicle back.": "آپ نے بتایا کہ گاڑی آپ کو واپس مل گئی ہے۔",
+ "This is available once ownership is verified": "یہ سہولت ملکیت کی تصدیق کے بعد ملے گی",
+ "You have already reported this vehicle stolen": "آپ اس گاڑی کی چوری کی اطلاع پہلے ہی دے چکے ہیں"
 }
