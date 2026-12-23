@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Tabs, Table, Button, Modal, Form, Input, InputNumber, Select, Switch, Space, Popconfirm, Alert, ColorPicker, Tooltip } from 'antd';
 import { message } from '../../utils/toast';
-import { PlusOutlined, EditOutlined, DeleteOutlined, CheckCircleOutlined, CloudSyncOutlined, UndoOutlined, ClearOutlined, KeyOutlined } from '@ant-design/icons';
+import { PlusOutlined, EditOutlined, DeleteOutlined, CheckCircleOutlined, CloudSyncOutlined, UndoOutlined, ClearOutlined, KeyOutlined, NodeIndexOutlined } from '@ant-design/icons';
 import { Card, PageTop } from '../../components/ui/Card';
 import { CameraStatusTag } from '../../components/ui/Tags';
 import { ZonesMap, BoundaryPicker } from '../../components/maps/Maps';
@@ -13,6 +13,7 @@ import { COLORS } from '../../theme';
 import useAuthStore from '../../store/authStore';
 import useRemote from '../../hooks/useRemote';
 import DeviceKeysModal from './DeviceKeysModal';
+import LanesModal from './LanesModal';
 import { USE_MOCK_DATA } from '../../config';
 
 const IP_RE = /^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)$/;
@@ -31,6 +32,7 @@ const Zones = () => {
   const [zoneEdit, setZoneEdit] = useState(null);
   const [camEdit, setCamEdit] = useState(null);
   const [keysFor, setKeysFor] = useState(null);
+  const [lanesFor, setLanesFor] = useState(null);
   const [boundary, setBoundary] = useState([]);
   const [zColor, setZColor] = useState(COLORS.primary);
   const [verify, setVerify] = useState({ state: 'idle' }); // idle | checking | ok | fail
@@ -128,8 +130,9 @@ const Zones = () => {
         if (USE_MOCK_DATA) message[on ? 'success' : 'warning'](on ? `${c.id} back online. Cached events synced.` : `${c.id} is offline. Edge caching started.`);
         else message[on ? 'success' : 'warning'](on ? `${c.id} enabled. It shows online once its camera worker connects.` : `${c.id} disabled. Its detections are no longer accepted.`);
       }} aria-label={`${USE_MOCK_DATA ? 'Toggle' : 'Enable or disable'} ${c.id}`} />) },
-    { title: '', width: 140, render: (_, c) => (
+    { title: '', width: 176, render: (_, c) => (
       <Space size={4}>
+        {!USE_MOCK_DATA && <Tooltip title={c.lanes.length ? `Lanes (${c.lanes.length})` : 'Lanes for behaviour alerts'}><Button size="small" type={c.lanes.length ? 'primary' : 'default'} ghost={c.lanes.length > 0} icon={<NodeIndexOutlined />} onClick={() => setLanesFor(c)} aria-label={`Lanes of ${c.id}`} /></Tooltip>}
         {!USE_MOCK_DATA && <Tooltip title="Device keys"><Button size="small" icon={<KeyOutlined />} onClick={() => setKeysFor(c)} aria-label={`Device keys for ${c.id}`} /></Tooltip>}
         <Button size="small" icon={<EditOutlined />} onClick={() => openCam(c)} aria-label={`Edit ${c.id}`} />
         <Popconfirm title={`Remove ${c.id}?`} onConfirm={() => run(() => cameraService.remove(c.id), { success: 'Camera removed' })}><Button size="small" danger icon={<DeleteOutlined />} aria-label={`Remove ${c.id}`} /></Popconfirm>
@@ -156,6 +159,7 @@ const Zones = () => {
         ]} />
       </Card>
 
+      {lanesFor && <LanesModal camera={lanesFor} onClose={() => setLanesFor(null)} />}
       {keysFor && <DeviceKeysModal camera={keysFor} onClose={() => setKeysFor(null)} />}
 
       <Modal open={!!zoneEdit} onCancel={() => setZoneEdit(null)} onOk={() => zf.submit()} title={zoneEdit === 'new' ? 'Create zone' : `Edit ${zoneEdit?.name}`} okText="Save zone" confirmLoading={busy === 'zone'} width={720} destroyOnHidden>

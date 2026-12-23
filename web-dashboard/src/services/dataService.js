@@ -220,6 +220,7 @@ export const cameraService = {
     await http.patch(path(E.camera, { id: camUuid(id) }), { enabled: status !== 'offline' })))),
   // live video: the link is signed for this user and must be opened within a minute
   previewUrl: async (id) => B.previewUrl(await http.get(path(E.cameraPreview, { id: camUuid(id) }))),
+  lastPicture: async (id) => (await http.get(E.detections, { camera_id: camUuid(id), page_size: 10 })).items.find((d) => d.snapshot_url)?.snapshot_url || null,
   // device keys: what a camera's worker or edge box signs in with
   deviceKeys: (id) => http.get(path(E.deviceKeys, { id: camUuid(id) })),
   createDeviceKey: (id, label) => http.post(path(E.deviceKeys, { id: camUuid(id) }), { label }),
@@ -311,6 +312,9 @@ export const detectionService = {
 };
 export const vehicleService = {
   summary: async (plate, { reason, hours }) => B.toDashVehicle(await http.get(path(E.vehicle, { plate: B.apiPlate(plate) }), { hours, ...(reason ? { reason } : {}) })),
+};
+export const describeService = {
+  search: async (text) => B.toDashDescription(await http.get(E.describe, { text })),
 };
 export const contactService = {
   list: () => http.get(E.contacts),

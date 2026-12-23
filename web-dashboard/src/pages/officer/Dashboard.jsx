@@ -104,7 +104,7 @@ const OfficerDashboard = () => {
             {vehicles.map((v) => (
               <div key={v.key} className="pill-row" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr)', paddingLeft: 14 }}>
                 <span style={{ minWidth: 0 }}><span className="plate-text">{v.plate}</span><div className="card-sub" style={{ fontSize: 11.5 }}>{v.label}</div></span>
-                <span style={{ minWidth: 0, overflow: 'hidden' }}>{v.last ? <VehicleChip color={v.last.color} type={v.last.type} /> : <span className="card-sub">No sighting yet</span>}</span>
+                <span style={{ minWidth: 0, overflow: 'hidden' }}>{v.last ? <VehicleChip color={v.last.color} type={v.last.type} name={v.last.name} /> : <span className="card-sub">No sighting yet</span>}</span>
                 <span style={{ textAlign: 'right', fontSize: 12.5, minWidth: 0 }}>
                   {v.last ? <><span style={{ color: 'var(--text-2)' }}>Last seen at {camName(v.last.cameraId)}</span><div className="card-sub" style={{ fontSize: 11.5 }}>{zoneName(v.last.zoneId)} · {timeAgo(v.last.ts)}</div></> : <Pill tone="neutral">Not seen recently</Pill>}
                 </span>

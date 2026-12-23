@@ -115,7 +115,7 @@ const Reports = () => {
               <div style={{ marginTop: 20 }}>
                 <div className="card-title" style={{ fontSize: 14, marginBottom: 8 }}>Cross-reference with surveillance</div>
                 <div className="card-sub" style={{ marginBottom: 8 }}>{xref.seen.length} sighting{xref.seen.length === 1 ? '' : 's'} of {r.plate} in this zone · {xref.alerts.length} related alert{xref.alerts.length === 1 ? '' : 's'}</div>
-                {xref.seen[0] && <div className="pill-row" style={{ gridTemplateColumns: '1.3fr 1fr', padding: '10px 14px' }}><span>Last seen {xref.seen[0].cameraId} · {timeAgo(xref.seen[0].ts)}</span><VehicleChip color={xref.seen[0].color} type={xref.seen[0].type} /></div>}
+                {xref.seen[0] && <div className="pill-row" style={{ gridTemplateColumns: '1.3fr 1fr', padding: '10px 14px' }}><span>Last seen {xref.seen[0].cameraId} · {timeAgo(xref.seen[0].ts)}</span><VehicleChip color={xref.seen[0].color} type={xref.seen[0].type} name={xref.seen[0].name} /></div>}
               </div>
             )}
 

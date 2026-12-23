@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Row, Col, Input, Select, Form, Alert, Timeline, Empty, Button, Spin } from 'antd';
+import { Row, Col, Input, Select, Segmented, Form, Alert, Timeline, Empty, Button, Spin } from 'antd';
 import { SearchOutlined, CarOutlined, NodeIndexOutlined, HistoryOutlined, PlusOutlined } from '@ant-design/icons';
 import { useSearchParams } from 'react-router-dom';
 import { Card, CardHead, PageTop, Pill } from '../../components/ui/Card';
@@ -14,6 +14,7 @@ import { vehicleService, watchlistService } from '../../services/dataService';
 import { can } from '../../utils/access';
 import { fmtDateTime, timeAgo } from '../../utils/format';
 import { LoadError, plateRules } from '../gates/parts';
+import ByDescription from './ByDescription';
 
 const PERIODS = [{ value: 24, label: 'Last 24 hours' }, { value: 168, label: 'Last 7 days' }, { value: 720, label: 'Last 30 days' }];
 const Line = ({ label, children }) => (
@@ -40,7 +41,7 @@ const Result = ({ plate, reason, hours }) => {
           <CardHead icon={<CarOutlined />} title="Vehicle Profile" />
           <div style={{ textAlign: 'center', margin: '8px 0 16px' }}><PlateBadge plate={data.plate} size={0.85} /></div>
           <div style={{ display: 'grid', gap: 10, fontSize: 13 }}>
-            {latest && <Line label="Last seen as"><VehicleChip color={latest.color} type={latest.type} /></Line>}
+            {latest && <Line label="Last seen as"><VehicleChip color={latest.color} type={latest.type} name={latest.name} /></Line>}
             <Line label="Sightings"><b style={{ color: 'var(--text)' }}>{sightings.length === 1000 ? '1,000 (newest)' : sightings.length}</b></Line>
             {latest && <Line label="First / last seen">{timeAgo(sightings[0].ts)} / {timeAgo(latest.ts)}</Line>}
             <Line label="Cameras">{new Set(sightings.map((s) => s.cameraId)).size}</Line>
@@ -70,7 +71,7 @@ const Result = ({ plate, reason, hours }) => {
               content: (
                 <button type="button" onClick={() => setOpen(s)} style={{ all: 'unset', cursor: 'pointer', fontSize: 13 }}>
                   <b style={{ color: 'var(--text)' }}>{s.cameraName}</b> <span className="card-sub">· {s.zoneName}</span>
-                  <div className="card-sub" style={{ fontSize: 11.5 }}>{fmtDateTime(s.ts)} · <VehicleChip color={s.color} type={s.type} /> · {s.correctedAt ? 'plate typed by staff' : `${Math.round(s.confidence * 100)}%`}</div>
+                  <div className="card-sub" style={{ fontSize: 11.5 }}>{fmtDateTime(s.ts)} · <VehicleChip color={s.color} type={s.type} name={s.name} /> · {s.correctedAt ? 'plate typed by staff' : `${Math.round(s.confidence * 100)}%`}</div>
                 </button>),
             }))} />
           </Card>
@@ -81,8 +82,8 @@ const Result = ({ plate, reason, hours }) => {
   );
 };
 
-// FR-17 / FR-18, API mode: the server searches every stored sighting and records who searched and why.
-const TrackVehicle = () => {
+// FR-17 / FR-18, API mode. By plate: the server searches every stored sighting and records who searched and why.
+const ByPlate = () => {
   const [params, setParams] = useSearchParams();
   const { user } = useScoped();
   const mustSay = user.role === 'operator';
@@ -93,8 +94,7 @@ const TrackVehicle = () => {
   const search = asked?.plate === q ? asked : q && !mustSay ? { plate: q, hours: 168 } : null;
   const submit = (v) => { setAsked({ ...v, plate: v.plate.trim() }); setParams({ q: v.plate.trim() }); };
   return (
-    <div>
-      <PageTop title="Vehicle Tracking" sub="Search a plate to see its record, every sighting and the route between cameras. Each search is saved in the audit log." />
+    <>
       <Card style={{ marginBottom: 16, height: 'auto' }}>
         <Form key={q} form={form} onFinish={submit} layout="vertical" initialValues={{ plate: q, hours: search?.hours || 168, reason: asked?.reason }}>
           <Row gutter={12}>
@@ -111,6 +111,18 @@ const TrackVehicle = () => {
         {user.role !== 'super_admin' && <div className="card-sub">You see sightings in your own zones only.</div>}
       </Card>
       {search ? <Result {...search} /> : <Card><Empty description={q ? 'Give a reason, then press Search' : 'Enter a plate above to start'} /></Card>}
+    </>
+  );
+};
+
+const TrackVehicle = () => {
+  const [params, setParams] = useSearchParams();
+  const how = params.get('by') === 'description' ? 'description' : 'plate';
+  return (
+    <div>
+      <PageTop title="Vehicle Tracking" sub="Find a vehicle by its plate or by what it looks like. Each search is saved in the audit log."
+        right={<Segmented value={how} onChange={(v) => setParams(v === 'plate' ? {} : { by: v })} options={[{ value: 'plate', label: 'By plate' }, { value: 'description', label: 'By description' }]} />} />
+      {how === 'plate' ? <ByPlate /> : <ByDescription />}
     </div>
   );
 };

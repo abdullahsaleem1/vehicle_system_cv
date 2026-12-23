@@ -52,8 +52,8 @@ The access matrix is editable in *Privacy & Compliance* and is enforced for both
 | FR-09 Watchlist | `pages/watchlist` | Pakistani plate validation, duplicate check, expiry, responsible officer |
 | FR-10 Vehicle status lookup | `pages/tracking` | Plate / Re-ID lookup for administrators |
 | FR-12, 13, 15 Reports | `pages/reports` | Queue with auto cross-reference, lost/stolen auto-flag, complaints |
-| FR-17 Vehicle attributes | everywhere detections appear | Colour and body type on every detection plus breakdown charts |
-| FR-18 Re-ID | `DetectionDrawer`, `pages/tracking` | Plate-unreadable matches, travel path, clone analysis |
+| FR-17 Vehicle details | everywhere detections appear, `pages/tracking/ByDescription.jsx` | Colour, make, model and body type; search by description |
+| FR-18 Re-ID and behaviour | `DetectionDrawer`, `pages/tracking`, `pages/zones/LanesModal.jsx` | Vehicles that look the same, travel path, clone analysis, lanes for wrong-way and stopping alerts |
 | FR-19 Offline sync | `pages/zones`, `dataStore.setCameraStatus` | Offline cameras cache events, sync on reconnect |
 | NFR-07 Zone isolation | `hooks/useData.js` (`useScoped`) | Zone admins and officers only receive their own data |
 | NFR-21 Health | Super Admin dashboard | CPU, memory, API latency, camera connectivity, refreshed every 30 s |

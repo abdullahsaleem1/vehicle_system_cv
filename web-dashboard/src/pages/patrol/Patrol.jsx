@@ -80,7 +80,7 @@ const Patrol = () => {
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}><SeverityTag severity={a.severity} /><AlertStatusTag status={a.status} />{a.distance != null && <Pill tone="primary">{far(a.distance)} away</Pill>}</div>
                     <div style={{ color: 'var(--text)', fontWeight: 600, fontSize: 15, overflowWrap: 'anywhere' }}>{a.reason}</div>
                     <div className="card-sub" style={{ marginTop: 4 }}>{a.cameraName || 'No camera'} · {zoneName(a.zoneId)} · {timeAgo(a.ts)}</div>
-                    {a.vehicleType && <div style={{ marginTop: 4 }}><VehicleChip color={a.color} type={a.vehicleType} /></div>}
+                    {a.vehicleType && <div style={{ marginTop: 4 }}><VehicleChip color={a.color} type={a.vehicleType} name={a.vehicleName} /></div>}
                   </div>
                   {a.snapshot && <img src={mediaUrl(a.snapshot)} alt="Vehicle" style={{ width: 96, height: 72, objectFit: 'cover', borderRadius: 6 }} />}
                 </div>

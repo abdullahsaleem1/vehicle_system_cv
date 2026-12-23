@@ -8,6 +8,7 @@ import PlateBadge from '../../components/charts/PlateBadge';
 import CaseFormModal from '../../components/common/CaseFormModal';
 import { useScoped, useLookups, useNow, useAction } from '../../hooks/useData';
 import { alertService } from '../../services/dataService';
+import { mediaUrl } from '../../services/backend';
 import { ALERT_TYPES, ROLE_BASE, ALERT_STATUS_STYLE } from '../../data/constants';
 import { fmtDateTime, timeAgo } from '../../utils/format';
 
@@ -54,7 +55,7 @@ const Alerts = () => {
   const columns = [
     { title: 'Severity', dataIndex: 'severity', width: 96, render: (v) => <SeverityTag severity={v} />, sorter: (a, b) => ['low', 'medium', 'high'].indexOf(a.severity) - ['low', 'medium', 'high'].indexOf(b.severity) },
     { title: 'Alert', dataIndex: 'id', width: 100, render: (v) => <span style={{ color: 'var(--muted)', fontSize: 12 }}>{v}</span> },
-    { title: 'Plate', dataIndex: 'plate', render: (v, a) => <div><span className="plate-text">{v}</span><div className="card-sub" style={{ fontSize: 11 }}><VehicleChip color={a.color} type={a.vehicleType} /></div></div> },
+    { title: 'Plate', dataIndex: 'plate', render: (v, a) => <div><span className="plate-text">{v}</span>{!v && <span className="card-sub">Plate not read</span>}{a.vehicleType && <div className="card-sub" style={{ fontSize: 11 }}><VehicleChip color={a.color} type={a.vehicleType} name={a.vehicleName} /></div>}</div> },
     { title: 'Reason', dataIndex: 'reason', render: (v, a) => <div style={{ maxWidth: 280 }}><div style={{ color: 'var(--text)', fontSize: 13 }}>{v}</div><div className="card-sub" style={{ fontSize: 11 }}>{ALERT_TYPES[a.type]}</div></div> },
     { title: 'Zone', dataIndex: 'zoneId', width: 90, render: (v, a) => <div>{zoneName(v)}<div className="card-sub" style={{ fontSize: 11 }}>{a.cameraId}</div></div> },
     { title: 'Raised', dataIndex: 'ts', width: 100, sorter: (a, b) => a.ts - b.ts, defaultSortOrder: 'descend', render: (v) => <span style={{ color: 'var(--muted)', fontSize: 12.5 }}>{timeAgo(v)}</span> },
@@ -84,13 +85,14 @@ const Alerts = () => {
       <Drawer open={!!live} onClose={() => setSel(null)} size={480} title={live ? `${live.id} · ${ALERT_TYPES[live.type]}` : ''} destroyOnHidden>
         {live && (
           <>
-            <div style={{ textAlign: 'center', marginBottom: 18 }}><PlateBadge plate={live.plate} size={0.85} /></div>
+            {live.snapshot && <img src={mediaUrl(live.snapshot)} alt="Picture from the camera" style={{ width: '100%', borderRadius: 8, marginBottom: 14, display: 'block' }} />}
+            {live.plate && <div style={{ textAlign: 'center', marginBottom: 18 }}><PlateBadge plate={live.plate} size={0.85} /></div>}
             <Descriptions column={1} size="small" bordered styles={{ label: { width: 130 } }}>
               <Descriptions.Item label="Severity"><SeverityTag severity={live.severity} /></Descriptions.Item>
               <Descriptions.Item label="Status"><AlertStatusTag status={live.status} /></Descriptions.Item>
               <Descriptions.Item label="Reason">{live.reason}</Descriptions.Item>
-              <Descriptions.Item label="Vehicle"><VehicleChip color={live.color} type={live.vehicleType} /></Descriptions.Item>
-              <Descriptions.Item label="Location">{zoneName(live.zoneId)} · {live.cameraId}</Descriptions.Item>
+              {live.vehicleType && <Descriptions.Item label="Vehicle"><VehicleChip color={live.color} type={live.vehicleType} name={live.vehicleName} /></Descriptions.Item>}
+              <Descriptions.Item label="Location">{[zoneName(live.zoneId), live.cameraName || live.cameraId].filter(Boolean).join(' · ')}</Descriptions.Item>
               {live.details?.registered && <Descriptions.Item label="Plate's record">{live.details.registered.color} {live.details.registered.make} {live.details.registered.model} ({live.details.registered.type})<div className="card-sub">Demo registry data</div></Descriptions.Item>}
               <Descriptions.Item label="Raised">{fmtDateTime(live.ts)}</Descriptions.Item>
               <Descriptions.Item label="Linked case">{live.caseId ? <a onClick={() => nav(`${base}/cases/${live.caseId}`)}>{live.caseId}</a> : 'None'}</Descriptions.Item>
@@ -103,13 +105,13 @@ const Alerts = () => {
         )}
       </Drawer>
 
-      <Modal open={!!dismissFor} onCancel={() => setDismissFor(null)} title={`Dismiss ${dismissFor?.plate}`} okText="Dismiss alert" okButtonProps={{ danger: true }}
+      <Modal open={!!dismissFor} onCancel={() => setDismissFor(null)} title={`Dismiss ${dismissFor?.plate || dismissFor?.id}`} okText="Dismiss alert" okButtonProps={{ danger: true }}
         confirmLoading={busy === 'dismiss'} onOk={async () => { const r = await run(() => alertService.dismiss(dismissFor.id, reason), { success: 'Alert dismissed', key: 'dismiss' }); if (r.ok) setDismissFor(null); }}>
         <p className="card-sub" style={{ marginBottom: 12 }}>Choose why this alert is being closed. The reason is stored in the audit log.</p>
         <Radio.Group value={reason} onChange={(e) => setReason(e.target.value)} style={{ display: 'grid', gap: 10 }}>{DISMISS.map((d) => <Radio key={d} value={d}>{d}</Radio>)}</Radio.Group>
       </Modal>
 
-      <Modal open={!!linkFor} onCancel={() => setLinkFor(null)} title={`Link ${linkFor?.plate} to a case`} okText="Link to case" okButtonProps={{ disabled: !linkCase }}
+      <Modal open={!!linkFor} onCancel={() => setLinkFor(null)} title={`Link ${linkFor?.plate || linkFor?.id} to a case`} okText="Link to case" okButtonProps={{ disabled: !linkCase }}
         confirmLoading={busy === 'link'} onOk={async () => { const r = await run(() => alertService.linkToCase(linkFor.id, linkCase), { success: `Linked to ${linkCase}`, key: 'link' }); if (r.ok) setLinkFor(null); }}
         footer={(_, { OkBtn, CancelBtn }) => (
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>

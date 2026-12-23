@@ -75,7 +75,9 @@ const DetectionDrawer = ({ det: opened, onClose }) => {
         <Descriptions.Item label="Detected">{fmtDateTime(det.ts)}</Descriptions.Item>
         <Descriptions.Item label="Zone">{zoneName(det.zoneId)}</Descriptions.Item>
         <Descriptions.Item label="Camera">{det.cameraId} · {det.cameraName || camName(det.cameraId)}</Descriptions.Item>
-        <Descriptions.Item label="Vehicle"><VehicleChip color={det.color} type={det.type} /></Descriptions.Item>
+        <Descriptions.Item label="Vehicle"><VehicleChip color={det.color} type={det.type} name={det.name} /></Descriptions.Item>
+        {det.name && <Descriptions.Item label="Body type">{det.type}</Descriptions.Item>}
+        {det.name && <Descriptions.Item label="Model confidence"><ConfidenceBar value={det.nameConfidence} /></Descriptions.Item>}
         <Descriptions.Item label="Plate confidence">{det.plateRead ? <ConfidenceBar value={det.confidence} /> : 'No plate read'}</Descriptions.Item>
         {det.speed != null && <Descriptions.Item label="Speed / direction">{det.speed} km/h · {det.direction}</Descriptions.Item>}
         {det.reid && <Descriptions.Item label="Re-ID track">{det.reid}</Descriptions.Item>}
@@ -84,10 +86,10 @@ const DetectionDrawer = ({ det: opened, onClose }) => {
       </Descriptions>
 
       <div className="card-title" style={{ fontSize: 14, margin: '22px 0 12px' }}>
-        {USE_MOCK_DATA ? 'Cross-camera path (Re-ID)' : 'Same vehicle elsewhere (Re-ID appearance match)'}
+        {USE_MOCK_DATA ? 'Cross-camera path (Re-ID)' : 'Vehicles that look the same (Re-ID)'}
       </div>
       {!USE_MOCK_DATA && reid.loading ? <Spin size="small" /> : path.length <= 1 ? (
-        <div className="card-sub">{USE_MOCK_DATA ? 'Only one sighting recorded so far.' : 'No other sighting looks like this vehicle in the last 30 days.'}</div>
+        <div className="card-sub">{USE_MOCK_DATA ? 'Only one sighting recorded so far.' : 'No other sighting looks like this vehicle within 30 days.'}</div>
       ) : (
         <Timeline items={path.map((d) => ({
           color: d.id === det.id ? 'blue' : 'gray',

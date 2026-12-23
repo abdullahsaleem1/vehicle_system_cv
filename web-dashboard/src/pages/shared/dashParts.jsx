@@ -43,7 +43,7 @@ export const LatestDetection = ({ detections, onViewAll, title = 'Latest Detecti
             <button type="button" className="arrow-btn" onClick={prev} aria-label="Previous read"><LeftOutlined /></button>
             <div key={cur.id} className="slide-in" role="button" tabIndex={0} style={{ textAlign: 'center', cursor: 'pointer', minWidth: 0 }} onClick={() => setOpen(cur)} onKeyDown={(e) => e.key === 'Enter' && setOpen(cur)}>
               {cur.plate ? <PlateBadge plate={cur.plate} size={0.92} /> : <Pill tone="warning" style={{ fontSize: 14, padding: '8px 16px' }}>Plate unreadable · Re-ID {cur.reidMatch}</Pill>}
-              <div style={{ marginTop: 12 }}><VehicleChip color={cur.color} type={cur.type} /></div>
+              <div style={{ marginTop: 12 }}><VehicleChip color={cur.color} type={cur.type} name={cur.name} /></div>
               <div className="card-sub" style={{ marginTop: 4 }}>{Math.min(slide, recent.length - 1) + 1} of {recent.length} recent reads</div>
             </div>
             <button type="button" className="arrow-btn" onClick={next} aria-label="Next read"><RightOutlined /></button>

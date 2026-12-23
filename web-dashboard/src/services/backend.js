@@ -131,7 +131,7 @@ export const toDashCamera = (c) => {
     status, health: c.health_status, enabled: c.enabled !== false, isEdge: !!c.is_edge, fps: c.fps ? Math.round(c.fps) : 0,
     gateId: c.gate_id ?? null, gateDirection: c.gate_direction ?? null, lastSeen: ts(c.last_seen_at), installedAt: ts(c.created_at),
     edgeCache: c.health_status === 'offline_caching' ? 1 : 0, // the API reports "caching", not a count
-    previewPort: status !== 'offline' ? c.preview_port || null : null,
+    previewPort: status !== 'offline' ? c.preview_port || null : null, lanes: c.lanes || [],
   };
 };
 export const toDashCameras = (list) => [...list]
@@ -143,6 +143,7 @@ export const toApiCamera = (d) => {
   if (d.zoneId !== undefined) out.zone_id = d.zoneId;
   if (d.ip !== undefined) out.ip_address = d.ip || null;
   if (d.streamUrl !== undefined) out.stream_url = d.streamUrl;
+  if (d.lanes !== undefined) out.lanes = d.lanes;
   if (d.lat !== undefined) out.lat = d.lat;
   if (d.lng !== undefined) out.lng = d.lng;
   if (d.gateId !== undefined) { out.gate_id = d.gateId || null; out.gate_direction = d.gateId ? d.gateDirection : null; }
@@ -150,13 +151,20 @@ export const toApiCamera = (d) => {
 };
 
 // ---------------------------------------------------------------- detections
+const bodyName = (b) => (b === 'suv' ? 'SUV' : title(b));
+const vehicleName = (make, model) => (make ? `${make} ${model || ''}`.trim() : null);
+export const toDashDescription = (r) => ({
+  understood: { ...r.understood, body_types: r.understood.body_types.map(bodyName), since: ts(r.understood.since), until: ts(r.understood.until) },
+  items: r.items.map((x) => ({ ...toDashDetection(x.detection), zoneName: x.detection.zone_name, fullMatch: x.full_match })),
+});
 export const toDashDetection = (d) => ({
   id: String(d.id), ts: ts(d.detected_at), cameraId: codeOf(d.camera_id), cameraName: d.camera_name || null,
   zoneId: String(d.zone_id), plate: d.plate_display || fmtPlate(d.plate), plateRead: !!d.plate,
   // the camera saw a plate (it sends the plate crop even when it could not read the text); false = no plate in view
   plateSeen: !!d.plate || !!d.plate_crop_url,
   confidence: d.plate_confidence ?? d.vehicle_confidence ?? 0, vehicleConfidence: d.vehicle_confidence ?? null,
-  color: title(d.color) || 'Unknown', type: title(d.vehicle_type) || 'Unknown',
+  color: title(d.color) || 'Unknown', type: bodyName(d.body_type) || title(d.vehicle_type) || 'Unknown',
+  name: vehicleName(d.make, d.model), nameConfidence: d.model_confidence ?? null,
   reid: d.track_id != null ? `${codeOf(d.camera_id)}-T${d.track_id}` : null, reidMatch: null, reidScore: null,
   speed: null, direction: null, lowLight: false,
   synced: true, cached: d.source === 'edge', watchlistHit: !!d.watchlist_hit, clone: false, alertId: null,
@@ -187,7 +195,7 @@ export const toDashAlert = (a) => {
     plate: fmtPlate(a.plate), zoneId: a.zone_id ? String(a.zone_id) : null, cameraId: a.camera_id ? codeOf(a.camera_id) : null,
     cameraName: a.camera_name || null,
     reason: a.details?.sightings > 1 ? `${a.title} (seen ${a.details.sightings} times)` : a.title,
-    color: a.vehicle_color ? title(a.vehicle_color) : null, vehicleType: a.vehicle_type ? title(a.vehicle_type) : null, detectionId: a.detection_id ? String(a.detection_id) : null,
+    color: a.vehicle_color ? title(a.vehicle_color) : null, vehicleType: a.vehicle_type ? title(a.vehicle_type) : null, vehicleName: vehicleName(a.vehicle_make, a.vehicle_model), detectionId: a.detection_id ? String(a.detection_id) : null,
     caseId: a.case_id ? codeOf(a.case_id) : null, assignedTo: a.assigned_to ? String(a.assigned_to) : null,
     details: a.details || {}, snapshot: a.snapshot_url || null, history,
     closedReason: a.status === 'closed' ? (a.admin_action || 'Closed') : undefined,

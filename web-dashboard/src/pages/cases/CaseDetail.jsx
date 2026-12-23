@@ -150,7 +150,7 @@ const CaseDetail = () => {
           <div className="card-title" style={{ fontSize: 14, marginBottom: 10 }}>Linked alerts</div>
           {alerts.length === 0 ? <span className="card-sub">None</span> : alerts.map((a) => (
             <div key={a.id} className="pill-row" style={{ gridTemplateColumns: '1fr 1.2fr 1.4fr 80px', padding: '10px 18px' }}>
-              <span className="plate-text">{a.plate}</span><VehicleChip color={a.color} type={a.vehicleType} /><span>{a.reason}</span><span className="card-sub">{a.id}</span>
+              <span className="plate-text">{a.plate}</span><VehicleChip color={a.color} type={a.vehicleType} name={a.vehicleName} /><span>{a.reason}</span><span className="card-sub">{a.id}</span>
             </div>
           ))}
         </div>
