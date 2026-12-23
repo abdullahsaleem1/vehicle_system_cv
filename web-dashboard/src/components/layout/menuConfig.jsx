@@ -2,7 +2,7 @@
 import {
   DashboardOutlined, VideoCameraOutlined, AlertOutlined, FileSearchOutlined, UnorderedListOutlined, SettingOutlined,
   AuditOutlined, InboxOutlined, CarOutlined, SafetyOutlined, TeamOutlined, QuestionCircleOutlined, SwapOutlined, IdcardOutlined,
-  HomeOutlined, LoginOutlined, LockOutlined, CompassOutlined, ApiOutlined, MailOutlined, EnvironmentOutlined, WarningOutlined,
+  HomeOutlined, LoginOutlined, LockOutlined, CompassOutlined, ApiOutlined, MailOutlined, EnvironmentOutlined, WarningOutlined, SafetyCertificateOutlined,
 } from '@ant-design/icons';
 import { ROLE_BASE, ROLE_LABEL } from '../../data/constants';
 
@@ -23,6 +23,7 @@ const ITEMS = [
   { module: 'passes', group: 'Gates', path: 'passes', icon: <IdcardOutlined />, label: 'Visitor Passes' },
   { module: 'residents', group: 'Gates', path: 'residents', icon: <HomeOutlined />, label: 'Residents' },
   { module: 'cases', group: 'Investigations', path: 'cases', icon: <FileSearchOutlined />, label: 'Cases', officerLabel: 'My Cases' },
+  { module: 'readiness', group: 'Administration', path: 'security-report', icon: <SafetyCertificateOutlined />, label: 'Security Report' },
   { module: 'zones', group: 'Administration', path: 'zones', icon: <SettingOutlined />, label: 'Zones & Devices' },
   { module: 'gates', group: 'Administration', path: 'gates', icon: <LoginOutlined />, label: 'Societies & Gates' },
   { module: 'users', group: 'Administration', path: 'users', icon: <TeamOutlined />, label: 'User Management' },

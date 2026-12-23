@@ -38,6 +38,7 @@ const Patrol = lazy(() => import('../pages/patrol/Patrol'));
 const RoadSafety = lazy(() => import('../pages/safety/RoadSafety'));
 const Webhooks = lazy(() => import('../pages/webhooks/Webhooks'));
 const Contacts = lazy(() => import('../pages/contacts/Contacts'));
+const Readiness = lazy(() => import('../pages/readiness/Readiness'));
 const Help = lazy(() => import('../pages/help/Help'));
 
 const PAGES = [
@@ -47,6 +48,7 @@ const PAGES = [
   ['zones', 'zones', Zones], ['audit-logs', 'audit-logs', AuditLogs], ['privacy', 'privacy', Privacy], ['users', 'users', Users], ['help', 'help', Help],
   ['gate-log', 'gate-log', GateLog], ['passes', 'passes', Passes], ['residents', 'residents', Residents], ['gates', 'gates', Gates], ['roles', 'roles', Roles],
   ['road-safety', 'road-safety', RoadSafety], ['patrol', 'patrol', Patrol], ['webhooks', 'webhooks', Webhooks], ['contacts', 'contacts', Contacts],
+  ['security-report', 'readiness', Readiness],
 ];
 
 const Home = () => <Navigate to={homePath(useAuthStore((s) => s.user))} replace />;

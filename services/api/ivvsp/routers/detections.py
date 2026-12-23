@@ -83,6 +83,8 @@ def ingest_detection(db: Session, body: DetectionIngest, *, source: str = "live"
         cam.last_seen_at = datetime.now(timezone.utc)
         if cam.health_status != CameraHealth.ONLINE:
             cam.health_status = CameraHealth.ONLINE
+            audit.record(db, "camera.health_changed", resource_type="camera", resource_id=cam.id, actor_role="system",
+                         details={"status": "online", "detail": "sent a detection"})
             hub.publish("camera.health", {"camera_id": str(cam.id), "name": cam.name, "status": "online"},
                         zone_id=cam.zone_id)
     return det, hit

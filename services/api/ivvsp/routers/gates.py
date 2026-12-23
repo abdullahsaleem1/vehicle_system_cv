@@ -72,7 +72,7 @@ def reachable_societies(user: User):
     return select(Zone.society_id).where(Zone.id.in_(scope), Zone.society_id.is_not(None))
 
 
-def _ensure_society(db: Session, user: User, society_id: uuid.UUID) -> Society:
+def ensure_society(db: Session, user: User, society_id: uuid.UUID) -> Society:
     society = _get(db, Society, society_id, "Society")
     reach = reachable_societies(user)
     if reach is not None and society_id not in set(db.scalars(reach)):
@@ -122,7 +122,7 @@ def create_society(body: SocietyIn, request: Request, actor: User = Depends(requ
 @router.patch("/societies/{society_id}", response_model=SocietyOut)
 def update_society(society_id: uuid.UUID, body: SocietyUpdate, request: Request,
                    actor: User = Depends(require("sites.manage")), db: Session = DB):
-    s = _ensure_society(db, actor, society_id)
+    s = ensure_society(db, actor, society_id)
     changes = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None}
     if "name" in changes and db.scalar(select(Society.id).where(
             func.lower(Society.name) == changes["name"].lower(), Society.id != s.id)):
@@ -346,7 +346,7 @@ def list_passes(society_id: uuid.UUID | None = None, plate: str | None = None, c
 
 @router.post("/passes", response_model=PassOut, status_code=201, summary="Make a pass at the gate or office")
 def create_pass(body: PassIn, request: Request, user: User = Depends(require("passes.manage")), db: Session = DB):
-    _ensure_society(db, user, body.society_id)
+    ensure_society(db, user, body.society_id)
     if not body.unit:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Say which house is being visited")
     if user.gate_ids is not None and (not body.gate_ids or not set(body.gate_ids) <= user.gate_ids):
@@ -358,7 +358,7 @@ def create_pass(body: PassIn, request: Request, user: User = Depends(require("pa
 def cancel_pass(pass_id: uuid.UUID, request: Request, user: User = Depends(require("passes.manage")),
                 db: Session = DB):
     p = _get(db, VisitorPass, pass_id, "Pass")
-    _ensure_society(db, user, p.society_id)
+    ensure_society(db, user, p.society_id)
     if user.gate_ids is not None and p.created_by != user.id:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Guards can cancel only the passes they made")
     return _cancel(db, p, user, request)
@@ -387,7 +387,7 @@ def list_residents(status_: MembershipStatus | None = Query(None, alias="status"
 def decide_resident(membership_id: uuid.UUID, approve: bool, request: Request,
                     user: User = Depends(require("residents.manage")), db: Session = DB):
     m = _get(db, SocietyMembership, membership_id, "Request")
-    society = _ensure_society(db, user, m.society_id)
+    society = ensure_society(db, user, m.society_id)
     m.status = MembershipStatus.APPROVED if approve else MembershipStatus.REJECTED
     notify(db, {m.user_id}, kind="membership", title=f"{society.name}: {'approved' if approve else 'not approved'}",
            body="You can now make visitor passes." if approve else "Your request to join was not approved.",

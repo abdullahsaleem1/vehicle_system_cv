@@ -63,7 +63,7 @@ export const ENDPOINTS = {
   users: '/users', officers: '/users/officers', user: '/users/:id', userPassword: '/users/:id/reset-password', userResetMfa: '/users/:id/reset-mfa', userUnlock: '/users/:id/unlock',
   privacy: '/settings/privacy', purgePreview: '/settings/privacy/purge/preview', purge: '/settings/privacy/purge',
   consents: '/consents',
-  auditLogs: '/audit-logs', auditExport: '/audit-logs/export', auditVerify: '/audit-logs/verify',
+  auditLogs: '/audit-logs', auditExport: '/audit-logs/export', auditVerify: '/audit-logs/verify', readiness: '/readiness',
   notifications: '/notifications', notificationRead: '/notifications/:id/read', notificationsReadAll: '/notifications/read-all',
   health: '/system/health', stats: '/stats/overview',
 };

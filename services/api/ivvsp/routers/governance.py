@@ -15,7 +15,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from .. import __version__, audit, crypto
+from .. import __version__, audit, crypto, readiness
 from ..db import DB
 from ..deps import require, staff_in_reach, zone_scope
 from ..jobs import get_privacy, purge_preview, run_purge
@@ -40,7 +40,8 @@ from ..models import (
     WatchStatus,
 )
 from ..realtime import hub
-from ..schemas import AuditOut, LabelCount, PrivacySettings, PurgeResult, StatsOverview, SystemHealth, TimeBucket
+from ..schemas import AuditOut, LabelCount, PrivacySettings, PurgeResult, ReadinessReport, StatsOverview, SystemHealth, TimeBucket
+from .gates import ensure_society
 
 router = APIRouter(prefix="/api/v1", tags=["Governance & Analytics"])
 STARTED = time.time()
@@ -197,6 +198,14 @@ def export_citizens(request: Request, user: User = Depends(require("privacy.mana
     db.commit()
     return StreamingResponse(iter([buf.getvalue()]), media_type="text/csv",
                              headers={"Content-Disposition": 'attachment; filename="citizens.csv"'})
+
+
+# ------------------------------------------------------------------ security readiness
+@router.get("/readiness", response_model=ReadinessReport, summary="Security readiness of a society, for an audit")
+def security_readiness(society_id: uuid.UUID | None = None, days: int = Query(30, ge=1, le=365),
+                       user: User = Depends(require("audit.view")), db: Session = DB):
+    society = ensure_society(db, user, society_id) if society_id else None
+    return readiness.report(db, zone_scope(user), society, days)
 
 
 # ------------------------------------------------------------------ analytics

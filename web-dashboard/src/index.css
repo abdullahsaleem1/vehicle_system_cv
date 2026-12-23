@@ -265,3 +265,6 @@ h1, h2, h3, h4 { color: var(--text); font-weight: 600; letter-spacing: -0.01em; 
 .camera-row:hover { border-color: var(--primary); }
 .camera-row img, .camera-row-empty { width: 76px; height: 52px; flex: none; object-fit: cover; border-radius: 6px; }
 .camera-row-empty { display: grid; place-items: center; background: var(--bg); font-size: 11px; color: var(--muted); }
+
+/* One line of the security report */
+.check-row { display: flex; gap: 14px; padding: 12px 0; border-top: 1px solid var(--border); line-height: 1.5; }
