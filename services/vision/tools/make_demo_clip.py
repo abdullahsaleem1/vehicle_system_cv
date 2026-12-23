@@ -23,6 +23,7 @@ def main() -> None:
     ap.add_argument("--count", type=int, default=20)
     ap.add_argument("--seconds", type=float, default=2.0)
     ap.add_argument("--fps", type=int, default=15)
+    ap.add_argument("--gap", type=float, default=1.0, help="seconds of empty picture between cars")
     args = ap.parse_args()
     files = sorted(p for p in CARS.iterdir() if p.suffix.lower() in {".jpg", ".jpeg", ".png"})[: args.count]
     W, H = 1280, 720
@@ -47,7 +48,7 @@ def main() -> None:
             canvas[oy:oy + crop.shape[0], ox:ox + crop.shape[1]] = crop
             vw.write(canvas)
         # a few blank frames so every car becomes a separate track
-        for _ in range(args.fps):
+        for _ in range(int(args.gap * args.fps)):
             vw.write(np.zeros((H, W, 3), np.uint8))
     vw.release()
     print(f"wrote {out} ({len(files)} cars)")

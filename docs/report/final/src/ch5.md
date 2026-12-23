@@ -380,7 +380,7 @@ Table: Verification of the system requirements {w=9,45,30,16}
 | SR-19 | New citizen reports within 5 min | Not yet timed with new users | Open |
 | SR-20 | Speech ≥ 85% word accuracy | 92.7% on English clips; Urdu not yet measured | Met for English |
 | SR-21 | Searchable in-app help | Help & Guide, and help texts on every page | Met |
-| SR-22 | Scale out without design changes | 1 to 4 processes, Section 5.5.5 | Met |
+| SR-22 | Scale out without design changes | 1 to 4 processes, Section 5.5.8 | Met |
 | SR-23 | Queries ≤ 500 ms at 10 M rows | All 19 operations on the server, slowest 348 ms | Met |
 | SR-24 | New zone from the UI | Zones & Devices screen | Met |
 | SR-25 | ≥ 70% statement coverage | <<STMT>>% (API) | Met |
