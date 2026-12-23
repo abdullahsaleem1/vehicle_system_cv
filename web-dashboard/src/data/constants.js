@@ -93,7 +93,7 @@ export const MODULES = [
 // API mode: the server permission that opens each module
 const MODULE_PERMISSION = {
   'live-monitor': 'live.view', alerts: 'alerts.view', cases: 'cases.view', reports: 'reports.view', watchlist: 'watchlist.view',
-  'vehicle-tracking': 'vehicles.search', 'gate-log': 'gatelog.view', passes: 'passes.view', residents: 'residents.manage',
+  incidents: 'vehicles.search', 'vehicle-tracking': 'vehicles.search', 'gate-log': 'gatelog.view', passes: 'passes.view', residents: 'residents.manage',
   zones: 'sites.manage', gates: 'sites.manage', 'audit-logs': 'audit.view', privacy: 'privacy.manage', users: 'users.manage',
   roles: 'roles.manage', patrol: 'alerts.act', webhooks: 'webhooks.manage', contacts: 'contacts.manage',
 };

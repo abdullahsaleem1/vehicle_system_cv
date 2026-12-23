@@ -30,8 +30,8 @@ from .logic import media_root, staff_may_open
 from .metrics import RateLimiter, metrics
 from .models import Evidence, Role
 from .realtime import Client, hub
-from .routers import (alerts, auth, cases, citizen, detections, edge, gates, governance, notifications, public, review, users,
-                      watchlist, webhooks, zones)
+from .routers import (alerts, auth, cases, citizen, detections, edge, gates, governance, incidents, notifications, public, review,
+                      users, watchlist, webhooks, zones)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("ivvsp")
@@ -182,7 +182,7 @@ app.add_middleware(CORSMiddleware, allow_origins=settings.cors_list, allow_crede
 
 
 for r in (auth, users, zones, detections, alerts, watchlist, cases, citizen, review, notifications,
-          governance, edge, gates, webhooks, public):
+          governance, edge, gates, webhooks, public, incidents):
     app.include_router(r.router)
 
 

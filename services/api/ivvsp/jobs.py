@@ -9,7 +9,7 @@ import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from . import audit, outbox
@@ -25,6 +25,7 @@ from .models import (
     Complaint,
     Detection,
     Evidence,
+    Incident,
     Notification,
     Report,
     RevokedToken,
@@ -129,6 +130,11 @@ def run_purge(db: Session, actor=None) -> dict:
         db.execute(update(Alert).where(Alert.related_detection_id.in_(ids)).values(related_detection_id=None))
         db.execute(delete(Detection).where(Detection.id.in_(ids)))
     snapshots = [p for v in victims for p in (v.snapshot_path, v.plate_crop_path)]
+
+    live = select(Case.id).where(Case.archived_at.is_(None))
+    db.execute(delete(Incident).where(
+        Incident.created_at < now - timedelta(days=policy.retention_days.get("reports", 365)),
+        or_(Incident.case_id.is_(None), Incident.case_id.not_in(live))))
 
     n_cut = now - timedelta(days=policy.retention_days.get("notifications", 90))
     notif = db.execute(delete(Notification).where(Notification.created_at < n_cut)).rowcount or 0

@@ -50,6 +50,7 @@ export const ENDPOINTS = {
   contacts: '/contact-requests', contact: '/contact-requests/:id',
   webhooks: '/webhooks', webhook: '/webhooks/:id', webhookEvents: '/webhooks/events', webhookTest: '/webhooks/:id/test', webhookDeliveries: '/webhooks/:id/deliveries',
   detections: '/detections', describe: '/detections/describe', detectionPlate: '/detections/:id/plate', vehicle: '/vehicles/:plate', similar: '/detections/:id/similar', vehiclePath: '/vehicles/:plate/path',
+  incidents: '/incidents', incident: '/incidents/:id', incidentVehicles: '/incidents/:id/vehicles', incidentCase: '/incidents/:id/case',
   alerts: '/alerts', alertAction: '/alerts/:id/actions',
   cases: '/cases', case: '/cases/:id', caseStatus: '/cases/:id/status', caseAssign: '/cases/:id/assign',
   caseArchive: '/cases/:id/archive', caseNotes: '/cases/:id/notes', caseEvidence: '/cases/:id/evidence', caseLinks: '/cases/:id/links',

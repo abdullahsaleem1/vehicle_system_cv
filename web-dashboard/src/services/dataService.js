@@ -320,6 +320,21 @@ export const vehicleService = {
 export const describeService = {
   search: async (text) => B.toDashDescription(await http.get(E.describe, { text })),
 };
+export const incidentService = {
+  list: (params) => http.get(E.incidents, params),
+  get: (id) => http.get(path(E.incident, { id })),
+  create: (d) => http.post(E.incidents, d),
+  update: (id, d) => http.patch(path(E.incident, { id }), d),
+  vehicles: async (id, { looks, ...params }) => {
+    const r = await http.get(path(E.incidentVehicles, { id }), { ...params, ...(looks ? { looks } : {}) }, { timeout: 30000 });
+    return { ...r, vehicles: r.vehicles.map((v) => ({ ...v, detection: B.toDashDetection(v.detection) })) };
+  },
+  openCase: async (id, detectionIds) => {
+    const c = await http.post(path(E.incidentCase, { id }), { detection_ids: detectionIds });
+    upsert('cases', B.toDashCase(await http.get(path(E.case, { id: c.id }))));
+    return c;
+  },
+};
 export const contactService = {
   list: () => http.get(E.contacts),
   update: (id, d) => http.patch(path(E.contact, { id }), d),

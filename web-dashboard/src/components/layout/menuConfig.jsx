@@ -2,7 +2,7 @@
 import {
   DashboardOutlined, VideoCameraOutlined, AlertOutlined, FileSearchOutlined, UnorderedListOutlined, SettingOutlined,
   AuditOutlined, InboxOutlined, CarOutlined, SafetyOutlined, TeamOutlined, QuestionCircleOutlined, SwapOutlined, IdcardOutlined,
-  HomeOutlined, LoginOutlined, LockOutlined, CompassOutlined, ApiOutlined, MailOutlined,
+  HomeOutlined, LoginOutlined, LockOutlined, CompassOutlined, ApiOutlined, MailOutlined, EnvironmentOutlined,
 } from '@ant-design/icons';
 import { ROLE_BASE, ROLE_LABEL } from '../../data/constants';
 
@@ -13,6 +13,7 @@ const ITEMS = [
   { module: 'dashboard', group: 'Overview', path: 'dashboard', icon: <DashboardOutlined />, label: 'Dashboard' },
   { module: 'live-monitor', group: 'Overview', path: 'live-monitor', icon: <VideoCameraOutlined />, label: 'Live Monitor' },
   { module: 'alerts', group: 'Operations', path: 'alerts', icon: <AlertOutlined />, label: 'Alerts' },
+  { module: 'incidents', group: 'Operations', path: 'incidents', icon: <EnvironmentOutlined />, label: 'Incidents' },
   { module: 'patrol', group: 'Operations', path: 'patrol', icon: <CompassOutlined />, label: 'Patrol' },
   { module: 'reports', group: 'Operations', path: 'reports', icon: <InboxOutlined />, label: 'Citizen Reports' },
   { module: 'watchlist', group: 'Operations', path: 'watchlist', icon: <UnorderedListOutlined />, label: 'Watchlist' },
