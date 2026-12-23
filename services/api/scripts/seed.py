@@ -24,12 +24,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sqlalchemy import func, select  # noqa: E402
 
 from ivvsp import crypto  # noqa: E402
-from ivvsp.gates import record_passage  # noqa: E402
+from ivvsp.gates import gate_rules, record_passage  # noqa: E402
 from ivvsp.db import SessionLocal  # noqa: E402
+from ivvsp.logic import NAMED_MODELS, run_detection_rules  # noqa: E402
 from ivvsp.models import (  # noqa: E402
     Advisory,
     Camera,
+    CitizenUpdate,
     CitizenVehicle,
+    Complaint,
+    ComplaintCategory,
+    ReportStatus,
     CameraHealth,
     Detection,
     Gate,
@@ -87,18 +92,32 @@ FIRST = ["Muhammad", "Ahmed", "Ali", "Hassan", "Usman", "Bilal", "Hamza", "Zain"
          "Maryam", "Sana", "Hira", "Imran", "Kashif", "Naveed", "Saad", "Omer", "Rabia", "Iqra", "Faisal", "Tariq"]
 LAST = ["Khan", "Ahmed", "Malik", "Butt", "Chaudhry", "Sheikh", "Qureshi", "Raza", "Iqbal", "Hussain", "Javed",
         "Mirza", "Rana", "Siddiqui", "Abbasi", "Awan", "Gill", "Bhatti"]
-MAKES = [("Suzuki", ["Mehran", "Cultus", "Alto", "Wagon R", "Swift", "Bolan"], "Hatchback"),
-         ("Toyota", ["Corolla", "Yaris", "Hilux", "Fortuner", "Prado"], "Sedan"),
-         ("Honda", ["Civic", "City", "BR-V", "CG-125", "CD-70"], "Sedan"),
-         ("Kia", ["Sportage", "Picanto", "Sorento"], "SUV"),
-         ("Hyundai", ["Tucson", "Elantra", "Sonata"], "SUV"),
-         ("Changan", ["Alsvin", "Karvaan"], "Sedan"),
-         ("Yamaha", ["YBR-125"], "Motorcycle")]
+MODELS = [  # make, model, body type
+    ("Suzuki", "Mehran", "Hatchback"), ("Suzuki", "Cultus", "Hatchback"), ("Suzuki", "Alto", "Hatchback"),
+    ("Suzuki", "Wagon R", "Hatchback"), ("Suzuki", "Swift", "Hatchback"), ("Suzuki", "Bolan", "Van"),
+    ("Toyota", "Corolla", "Sedan"), ("Toyota", "Yaris", "Sedan"), ("Toyota", "Hilux", "Pickup"),
+    ("Toyota", "Fortuner", "SUV"), ("Toyota", "Prado", "SUV"), ("Honda", "Civic", "Sedan"), ("Honda", "City", "Sedan"),
+    ("Honda", "BR-V", "SUV"), ("Kia", "Sportage", "SUV"), ("Kia", "Picanto", "Hatchback"), ("Kia", "Sorento", "SUV"),
+    ("Hyundai", "Tucson", "SUV"), ("Hyundai", "Elantra", "Sedan"), ("Hyundai", "Sonata", "Sedan"),
+    ("Changan", "Alsvin", "Sedan"), ("Changan", "Karvaan", "Van"), ("Honda", "CG-125", "Motorcycle"),
+    ("Honda", "CD-70", "Motorcycle"), ("Yamaha", "YBR-125", "Motorcycle")]
 COLORS = ["White", "Black", "Silver", "Grey", "Red", "Blue", "Maroon", "Beige", "Green"]
 PROVINCES = [("Punjab", ["LEA", "LEB", "LEC", "LED", "LEE", "LEF", "LEH", "LZ", "LR", "FDA", "RIB", "GAA", "JGL"]),
              ("Islamabad", ["ICT", "IDA", "IDB"]),
              ("Sindh", ["BKH", "BMK", "AJR", "KHI"]),
              ("Khyber Pakhtunkhwa", ["PRA", "PRB", "MRD"])]
+
+
+def seen_as(r: RegistryVehicle) -> dict:
+    """What a camera would say about this vehicle: no colour for motorcycles, no name for models it does not know."""
+    body = r.body_type.lower()
+    if body == "motorcycle":
+        return {"vehicle_type": body, "body_type": body, "body_type_confidence": 1.0}
+    named = {"make": r.make, "model": r.model, "model_confidence": 0.94} if r.model.lower() in NAMED_MODELS else {}
+    return {"vehicle_type": "car", "color": r.color.lower(), "color_confidence": 0.82, "body_type": body,
+            "body_type_confidence": 0.9, **named}
+
+
 # One invented gated town. Real societies are not named, because none of this is their data.
 SECTORS = [
     ("Ravi Gardens Sector A", "Main Boulevard, commercial area and Gates 1 and 2", box(31.360, 74.170, 31.375, 74.190)),
@@ -194,12 +213,15 @@ def main() -> int:
             if plate in plates:
                 continue
             plates.add(plate)
-            make, models_, body = rng.choice(MAKES)
+            make, model, body = rng.choice(MODELS)
+            color, year = rng.choice(COLORS), rng.randint(2005, 2025)
+            if plate in KNOWN_PLATES:                      # all cars in the pictures; LEA1856 is the demo citizen's
+                make, model, body, color, year = "Toyota", "Corolla", "Sedan", "Silver", 2018
             owner_cnic = citizen_cnic if plate == "LEA1856" else random_cnic(province)
             status = RegistrationStatus.REPORTED_STOLEN if rng.random() < 0.01 else RegistrationStatus.REGISTERED
             rows.append(RegistryVehicle(
-                plate=plate, make=make, model=rng.choice(models_), color=rng.choice(COLORS),
-                year=rng.randint(2005, 2025), body_type=body, province=province,
+                plate=plate, make=make, model=model, color=color,
+                year=year, body_type=body, province=province,
                 owner_name_enc=crypto.encrypt(f"{rng.choice(FIRST)} {rng.choice(LAST)}"),
                 owner_cnic_enc=crypto.encrypt(owner_cnic), owner_cnic_index=crypto.blind_index(owner_cnic),
                 status=status, registered_on=date(rng.randint(2005, 2025), rng.randint(1, 12), rng.randint(1, 28))))
@@ -292,7 +314,7 @@ def main() -> int:
             resident_plates.append(car.plate)
 
         # Three days of entries and exits, oldest first, through the same code that handles live cameras
-        look = {r.plate: (r.color.lower(), "motorcycle" if r.body_type == "Motorcycle" else "car") for r in rows}
+        look = {r.plate: seen_as(r) for r in rows}
         visitor_plates = [c.plate for c in cars[40:100]]
         passages = []
         for day in range(3):
@@ -312,10 +334,9 @@ def main() -> int:
                     passages.append((go, plate, GateDirection.EXIT, rng.choice(gates)))
         for ts, plate, way, g in sorted(passages, key=lambda x: x[0]):
             cam = gate_cams[(g.id, way)]
-            color, vtype = look[plate]
-            det = Detection(camera_id=cam.id, zone_id=cam.zone_id, plate=plate, vehicle_type=vtype, color=color,
+            det = Detection(camera_id=cam.id, zone_id=cam.zone_id, plate=plate, **look[plate],
                             plate_confidence=round(rng.uniform(0.8, 0.98), 3), vehicle_confidence=round(rng.uniform(0.8, 0.97), 3),
-                            vehicle_type_confidence=round(rng.uniform(0.7, 0.95), 3), color_confidence=round(rng.uniform(0.6, 0.9), 3),
+                            vehicle_type_confidence=round(rng.uniform(0.7, 0.95), 3),
                             source="seed", detected_at=ts)
             db.add(det)
             db.flush()
@@ -325,6 +346,45 @@ def main() -> int:
                                host_id=demo_citizen.id, visitor_name=f"{rng.choice(FIRST)} {rng.choice(LAST)}",
                                unit="House 12, Street 4, Sector A", gate_ids=only, valid_from=now,
                                valid_until=now + timedelta(hours=hours)))
+
+        # ---- three planted cases, through the same rules as live cameras: a stolen car at a gate, one plate in two
+        # distant places, and a motorcycle that carries a car's plate ----
+        db.flush()
+        airport = next(c for c in cams if c.name.startswith("Airport Road"))
+        clone, swapped = cars[102], cars[103]
+        for cam, plate, vtype, color, minutes in [
+                (gate_cams[(gates[1].id, GateDirection.ENTRY)], "LEF3503", "car", "silver", 12),
+                (airport, clone.plate, "car", clone.color.lower(), 9),
+                (gate_cams[(gates[0].id, GateDirection.ENTRY)], clone.plate, "car", clone.color.lower(), 6),
+                (gate_cams[(gates[2].id, GateDirection.ENTRY)], swapped.plate, "motorcycle", "red", 4)]:
+            zone = db.get(Zone, cam.zone_id)
+            det = Detection(camera_id=cam.id, zone_id=zone.id, plate=plate, vehicle_type=vtype, color=color,
+                            plate_confidence=0.96, vehicle_confidence=0.93, vehicle_type_confidence=0.92, color_confidence=0.6,
+                            source="seed", detected_at=now - timedelta(minutes=minutes))
+            db.add(det)
+            db.flush()
+            det.camera, det.zone = cam, zone
+            gate_rules(db, det, cam, zone, plate)
+            run_detection_rules(db, det, cam, zone)
+
+        # ---- the demo citizen's own reports, at three different stages ----
+        for ref, days, category, text, place, steps in [
+                ("CMP-DEMO-1", 6, ComplaintCategory.ILLEGAL_PARKING, "A van is parked on the footpath outside the school every morning.",
+                 "Main Boulevard, near the school", [("under_review", 5.8, None), ("assigned", 5.5, None), ("investigating", 5, None),
+                 ("resolved", 3, "The driver was asked to use the car park. Please tell us if it happens again.")]),
+                ("CMP-DEMO-2", 2, ComplaintCategory.ROAD_HAZARD, "The manhole cover at the corner of Street 9 is missing.",
+                 "Street 9, Sector B", [("under_review", 1.8, None), ("assigned", 1.5, None), ("investigating", 1, None)]),
+                ("CMP-DEMO-3", 0.1, ComplaintCategory.RECKLESS_DRIVING, "Two motorcycles were racing around the park.",
+                 "Park Road, Sector A", [])]:
+            c = Complaint(reference=ref, citizen_id=demo_citizen.id, category=category, description=text, address=place,
+                          zone_id=gates[0].zone_id, created_at=now - timedelta(days=days),
+                          updated_at=now - timedelta(days=steps[-1][1] if steps else days),
+                          status={"resolved": ReportStatus.RESOLVED}.get(steps[-1][0], ReportStatus.UNDER_REVIEW) if steps
+                          else ReportStatus.PENDING)
+            db.add(c)
+            db.flush()
+            for step, ago, message in steps:
+                db.add(CitizenUpdate(complaint_id=c.id, step=step, message=message, created_at=now - timedelta(days=ago)))
 
         # ---- synthetic history for charts (clearly marked source='seed') ----
         plate_list = list(plates)

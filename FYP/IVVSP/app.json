@@ -92,6 +92,13 @@
           "backgroundColor": "#FFFFFF"
         }
       ],
+      [
+        "expo-notifications",
+        {
+          "color": "#006CFD",
+          "defaultChannel": "default"
+        }
+      ],
       "expo-font",
       "expo-asset"
     ]

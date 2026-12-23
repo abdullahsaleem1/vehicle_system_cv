@@ -38,6 +38,7 @@ os.environ["IVVSP_OTP_DEV_MODE"] = "true"
 os.environ["IVVSP_MFA_REQUIRED_ROLES"] = ""
 os.environ["IVVSP_CITIZEN_LOGIN_CODE"] = "false"       # citizen sign-in codes: test_security.py          # two-factor is tested on its own in test_security.py
 os.environ["IVVSP_SMTP_HOST"] = ""                   # never send real email from tests
+os.environ["IVVSP_OUTBOX_INTERVAL_S"] = "0"           # tests send queued messages themselves
 os.environ["IVVSP_ENVIRONMENT"] = "test"
 os.environ["IVVSP_BACKUP_INTERVAL_HOURS"] = "0"     # no background backups during tests
 

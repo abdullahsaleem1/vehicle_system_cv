@@ -541,6 +541,7 @@ def logout(body: LogoutRequest, request: Request, user: User = Depends(get_curre
             continue
         if str(p.get("sub")) == str(user.id) and db.get(RevokedToken, p["jti"]) is None:
             db.add(RevokedToken(jti=p["jti"], expires_at=datetime.fromtimestamp(p["exp"], timezone.utc)))
+    user.push_token = None                                 # this phone stops receiving the account's notifications
     audit.record(db, "auth.logout", actor=user, resource_type="user", resource_id=user.id, request=request)
     db.commit()
     return Message(detail="Logged out")
@@ -551,8 +552,10 @@ def me(user: User = Depends(get_current_user)):
     return user_out(user, reveal_pii=True)
 
 
-@router.put("/push-token", response_model=Message, summary="Register the Expo push token of this device")
+@router.put("/push-token", response_model=Message, summary="Register this phone for notifications (null turns them off)")
 def set_push_token(body: PushTokenIn, user: User = Depends(get_current_user), db: Session = DB):
+    if body.push_token:                                    # a shared phone belongs to whoever signed in last
+        db.execute(update(User).where(User.push_token == body.push_token, User.id != user.id).values(push_token=None))
     user.push_token = body.push_token
     db.commit()
-    return Message(detail="Push token saved")
+    return Message(detail="Push token saved" if body.push_token else "Notifications turned off")

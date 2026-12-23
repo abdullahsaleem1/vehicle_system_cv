@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
-from typing import Any
+from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 from .models import (
     AlertStatus,
@@ -14,11 +14,13 @@ from .models import (
     CaseStatus,
     CaseType,
     ComplaintCategory,
+    ContactKind,
     GateDirection,
     MembershipStatus,
     NotifyPref,
     PassStatus,
     Priority,
+    RegistrationStatus,
     ReportStatus,
     ReportType,
     Role,
@@ -193,7 +195,7 @@ class MfaDisableIn(BaseModel):
 
 
 class PushTokenIn(BaseModel):
-    push_token: str = Field(max_length=255)
+    push_token: str | None = Field(None, max_length=255, pattern=r"^Expo(nent)?PushToken\[[^\[\]\s]+\]$")
 
 
 # ------------------------------------------------------------------ users
@@ -278,6 +280,25 @@ class ZoneOut(ORM):
     camera_count: int = 0
 
 
+Share = Annotated[float, Field(ge=0, le=1)]
+
+
+class CameraLane(BaseModel):
+    """A part of the camera's picture. Points are shares of its width and height."""
+    name: str = Field(min_length=1, max_length=60)
+    polygon: list[tuple[Share, Share]] = Field(min_length=3, max_length=12)
+    direction: tuple[tuple[Share, Share], tuple[Share, Share]] | None = Field(None, description="Allowed direction, from and to")
+    no_stopping: bool = Field(False, description="Raise an alert when a vehicle stops here")
+
+    @model_validator(mode="after")
+    def useful(self):
+        if self.direction is None and not self.no_stopping:
+            raise ValueError("A lane needs a direction, no stopping, or both")
+        if self.direction and abs(self.direction[0][0] - self.direction[1][0]) + abs(self.direction[0][1] - self.direction[1][1]) < 0.02:
+            raise ValueError("The two points of the direction are too close together")
+        return self
+
+
 class CameraIn(BaseModel):
     name: str = Field(min_length=2, max_length=100)
     zone_id: uuid.UUID
@@ -302,6 +323,7 @@ class CameraUpdate(BaseModel):
     lng: float | None = None
     is_edge: bool | None = None
     enabled: bool | None = None
+    lanes: list[CameraLane] | None = Field(None, max_length=12)
 
 
 class CameraOut(ORM):
@@ -320,6 +342,7 @@ class CameraOut(ORM):
     last_seen_at: datetime | None
     fps: float | None
     preview_port: int | None = None
+    lanes: list[CameraLane] = []
     created_at: datetime
 
 
@@ -385,11 +408,17 @@ class DetectionIngest(BaseModel):
     vehicle_type_confidence: float | None = Field(None, ge=0, le=1)
     color: str | None = None
     color_confidence: float | None = Field(None, ge=0, le=1)
+    make: str | None = Field(None, max_length=50)
+    model: str | None = Field(None, max_length=50)
+    model_confidence: float | None = Field(None, ge=0, le=1)
+    body_type: str | None = Field(None, max_length=30)
+    body_type_confidence: float | None = Field(None, ge=0, le=1)
     vehicle_bbox: BBox | None = None
     plate_bbox: BBox | None = None
     snapshot_b64: str | None = Field(None, description="JPEG, base64 (no data: prefix)")
     plate_crop_b64: str | None = None
     embedding: list[float] | None = None
+    embedding_version: str | None = Field(None, max_length=32, description="Which model made the embedding")
     track_id: int | None = None
     client_event_id: str | None = Field(None, max_length=80)
     source: str = "live"
@@ -409,6 +438,11 @@ class DetectionOut(ORM):
     vehicle_type_confidence: float | None
     color: str | None
     color_confidence: float | None
+    make: str | None = None
+    model: str | None = None
+    model_confidence: float | None = None
+    body_type: str | None = None
+    body_type_confidence: float | None = None
     vehicle_bbox: dict | None
     plate_bbox: dict | None
     snapshot_url: str | None = None
@@ -417,11 +451,64 @@ class DetectionOut(ORM):
     source: str
     detected_at: datetime
     watchlist_hit: bool = False
+    corrected_at: datetime | None = None
+    plate_as_read: str | None = Field(None, description="What the camera read, if staff corrected the plate")
+
+
+class RegistryRecord(ORM):
+    """From the simulated registry. The owner is left out: staff do not need it to recognise a vehicle."""
+    make: str
+    model: str
+    color: str
+    year: int
+    body_type: str
+    province: str
+    status: RegistrationStatus
+
+
+class Sighting(DetectionOut):
+    lat: float
+    lng: float
+
+
+class VehicleSummary(BaseModel):
+    plate: str
+    plate_display: str
+    registry: RegistryRecord | None = Field(description="None: the plate is not in the registry")
+    registry_is_demo: bool = True
+    watchlist_reason: WatchReason | None
+    sightings: list[Sighting]
+
+
+class PlateCorrection(BaseModel):
+    plate: str
 
 
 class SimilarDetection(BaseModel):
     detection: DetectionOut
     similarity: float
+
+
+class DescriptionUnderstood(BaseModel):
+    colors: list[str]
+    make: str | None
+    model: str | None
+    body_types: list[str]
+    plate_part: str | None
+    since: datetime | None
+    until: datetime | None
+    places: list[str]
+    unused: list[str] = Field(description="Words the search did not understand")
+
+
+class DescribedDetection(BaseModel):
+    detection: DetectionOut
+    full_match: bool = Field(description="False: a near colour, or a detail the camera could not read")
+
+
+class DescriptionSearch(BaseModel):
+    understood: DescriptionUnderstood
+    items: list[DescribedDetection]
 
 
 class AnomalyIngest(BaseModel):
@@ -432,6 +519,8 @@ class AnomalyIngest(BaseModel):
     severity: Severity = Severity.MEDIUM
     track_id: int | None = None
     confidence: float | None = None
+    plate: str | None = Field(None, max_length=20, description="The vehicle's plate, if it was read")
+    client_event_id: str | None = Field(None, max_length=80, description="Sent again after an outage: stored once")
     details: dict = Field(default_factory=dict)
     snapshot_b64: str | None = None
 
@@ -461,6 +550,8 @@ class AlertOut(ORM):
     camera_name: str | None = None
     vehicle_type: str | None = None
     vehicle_color: str | None = None
+    vehicle_make: str | None = None
+    vehicle_model: str | None = None
 
 
 class AlertAction(BaseModel):
@@ -525,6 +616,7 @@ class CaseStatusChange(BaseModel):
     status: CaseStatus
     note: str | None = None
     resolution_notes: str | None = None
+    message_to_citizen: str | None = Field(None, max_length=1000, description="Shown to the citizen, unlike the notes")
 
 
 class CaseAssign(BaseModel):
@@ -620,6 +712,12 @@ class VehicleStatusOut(BaseModel):
     message: str
 
 
+class CitizenStep(BaseModel):
+    step: str = Field(description="received, under_review, assigned, investigating, resolved or dismissed")
+    message: str | None = Field(None, description="Written by staff for the citizen")
+    at: datetime
+
+
 class ReportOut(ORM):
     id: uuid.UUID
     reference: str
@@ -638,11 +736,13 @@ class ReportOut(ORM):
     created_at: datetime
     updated_at: datetime
     media: list[EvidenceOut] = []
+    timeline: list[CitizenStep] = []
 
 
 class ReportReview(BaseModel):
     status: ReportStatus
     admin_notes: str | None = None
+    message_to_citizen: str | None = Field(None, max_length=1000, description="Shown to the citizen, unlike the notes")
     confirm_watchlist: bool | None = Field(None, description="For lost/stolen plates: confirm or reject the auto-flag")
 
 
@@ -665,11 +765,13 @@ class ComplaintOut(ORM):
     updated_at: datetime
     has_audio: bool = False
     media: list[EvidenceOut] = []
+    timeline: list[CitizenStep] = []
 
 
 class ComplaintReview(BaseModel):
     status: ReportStatus
     admin_notes: str | None = None
+    message_to_citizen: str | None = Field(None, max_length=1000, description="Shown to the citizen, unlike the notes")
 
 
 class TranscriptionOut(BaseModel):
@@ -917,7 +1019,9 @@ class GateEventOut(BaseModel):
     visitor_name: str | None
     unit: str | None
     vehicle_type: str | None
-    color: str | None
+    color: str | None = None
+    make: str | None = None
+    model: str | None = None
     snapshot_url: str | None
 
 
@@ -988,3 +1092,87 @@ class RolePermissionsIn(BaseModel):
 TokenPair.model_rebuild()
 
 AnyDict = dict[str, Any]
+
+
+# ------------------------------------------------------------------ public site
+class TransparencyOut(BaseModel):
+    societies: int
+    gates: int
+    cameras: int
+    sightings_last_30_days: int
+    reports_last_30_days: int
+    reports_answered_last_30_days: int
+    sightings_kept_days: int
+    gate_log_kept_days: int
+    as_of: datetime
+
+
+class DemoRequestIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    name: str = Field(min_length=2, max_length=100)
+    email: EmailStr
+    phone: str | None = Field(None, max_length=30)
+    organisation: str | None = Field(None, max_length=150)
+    message: str | None = Field(None, max_length=2000)
+    website: str | None = Field(None, max_length=200, description="Leave empty (spam trap)")
+
+
+class ContactRequestOut(ORM):
+    id: uuid.UUID
+    kind: ContactKind
+    name: str
+    email: str
+    phone: str | None
+    organisation: str | None
+    message: str | None
+    note: str | None
+    handled_at: datetime | None
+    created_at: datetime
+
+
+class ContactRequestUpdate(BaseModel):
+    handled: bool
+    note: str | None = Field(None, max_length=1000)
+
+
+# ------------------------------------------------------------------ webhooks
+class WebhookIn(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    url: str = Field(max_length=500)
+    events: list[str] = Field(min_length=1)
+    society_id: uuid.UUID | None = Field(None, description="Only events in this society; empty means everywhere")
+
+
+class WebhookUpdate(BaseModel):
+    name: str | None = Field(None, min_length=2, max_length=100)
+    url: str | None = Field(None, max_length=500)
+    events: list[str] | None = Field(None, min_length=1)
+    society_id: uuid.UUID | None = None
+    active: bool | None = None
+
+
+class WebhookOut(ORM):
+    id: uuid.UUID
+    name: str
+    url: str
+    events: list[str]
+    society_id: uuid.UUID | None
+    active: bool
+    created_at: datetime
+    sent: int = 0
+    failed: int = 0
+    waiting: int = 0
+
+
+class WebhookCreated(WebhookOut):
+    secret: str = Field(description="Shown only now. The receiver uses it to check X-IVVSP-Signature")
+
+
+class WebhookDelivery(ORM):
+    id: uuid.UUID
+    event: str
+    status: str
+    attempts: int
+    last_error: str | None
+    created_at: datetime
+    sent_at: datetime | None

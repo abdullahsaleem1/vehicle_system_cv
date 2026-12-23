@@ -12,7 +12,7 @@ import useDataStore from '../../store/dataStore';
 import { inReach } from '../../utils/access';
 import { fmtDateTime, timeAgo, normalizePlate } from '../../utils/format';
 
-// FR-17 / FR-18: follow a vehicle across the camera network using plate + Re-ID appearance matching.
+// Demo mode only (TrackVehicle.jsx asks the server). FR-17 / FR-18: follow a vehicle across the camera network using plate + Re-ID appearance matching.
 const VehicleTracking = () => {
   const [params, setParams] = useSearchParams();
   const { detections, cameras, user } = useScoped();
@@ -69,7 +69,7 @@ const VehicleTracking = () => {
               <CardHead icon={<CarOutlined />} title="Vehicle Profile" />
               <div style={{ textAlign: 'center', margin: '8px 0 16px' }}><PlateBadge plate={plate} size={0.85} /></div>
               <div style={{ display: 'grid', gap: 10, fontSize: 13 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, paddingBottom: 8, borderBottom: '1px solid var(--border)' }}><span className="card-sub">Vehicle</span><VehicleChip color={latest.color} type={latest.type} /></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, paddingBottom: 8, borderBottom: '1px solid var(--border)' }}><span className="card-sub">Vehicle</span><VehicleChip color={latest.color} type={latest.type} name={latest.name} /></div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, paddingBottom: 8, borderBottom: '1px solid var(--border)' }}><span className="card-sub">Re-ID track</span><span className="mono">{latest.reid}</span></div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, paddingBottom: 8, borderBottom: '1px solid var(--border)' }}><span className="card-sub">Sightings</span><b style={{ color: 'var(--text)' }}>{sightings.length}</b></div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, paddingBottom: 8, borderBottom: '1px solid var(--border)' }}><span className="card-sub">First / last seen</span><span>{timeAgo(sightings[0].ts)} / {timeAgo(latest.ts)}</span></div>
@@ -96,7 +96,7 @@ const VehicleTracking = () => {
               <CardHead icon={<HistoryOutlined />} title="Sighting History" />
               <Timeline style={{ marginTop: 6, maxHeight: 340, overflowY: 'auto', paddingTop: 6 }} items={[...sightings].reverse().slice(0, 25).map((s) => ({
                 color: s.watchlistHit || s.clone ? 'red' : 'blue',
-                content: <div style={{ fontSize: 13 }}><b style={{ color: 'var(--text)' }}>{s.cameraId}</b> · {zoneName(s.zoneId)} <span className="card-sub">· {s.speed} km/h {s.direction}</span><div className="card-sub" style={{ fontSize: 11.5 }}>{fmtDateTime(s.ts)} · <VehicleChip color={s.color} type={s.type} /> · {Math.round(s.confidence * 100)}% {!s.plateRead && '· matched by Re-ID'}</div></div>,
+                content: <div style={{ fontSize: 13 }}><b style={{ color: 'var(--text)' }}>{s.cameraId}</b> · {zoneName(s.zoneId)} <span className="card-sub">· {s.speed} km/h {s.direction}</span><div className="card-sub" style={{ fontSize: 11.5 }}>{fmtDateTime(s.ts)} · <VehicleChip color={s.color} type={s.type} name={s.name} /> · {Math.round(s.confidence * 100)}% {!s.plateRead && '· matched by Re-ID'}</div></div>,
               }))} />
             </Card>
           </Col>

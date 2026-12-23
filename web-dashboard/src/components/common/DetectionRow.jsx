@@ -29,7 +29,7 @@ const DetectionRow = ({ det, onClick, fresh }) => {
           ? <><span style={{ color: noPlate ? 'var(--muted)' : 'var(--warning)', fontWeight: 600 }}>{noPlate ? 'No plate in view' : 'Plate unreadable'}</span>{det.reidMatch && <div className="card-sub" style={{ fontSize: 11.5 }}>Re-ID {det.reidMatch} ({det.reidScore}%)</div>}</>
           : <><span className="plate-text">{det.plate}</span><div className="card-sub" style={{ fontSize: 11.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{zoneName(det.zoneId)} · {det.cameraId}</div></>}
       </span>
-      <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}><VehicleChip color={det.color} type={det.type} /></span>
+      <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}><VehicleChip color={det.color} type={det.type} name={det.name} /></span>
       <span className="hide-xs num" style={{ color: 'var(--muted)', fontSize: 12 }}>{det.speed != null ? `${det.speed} km/h` : ''}</span>
       <span className="num" style={{ color: 'var(--muted)', textAlign: 'right', fontSize: 12 }}>{timeAgo(det.ts)}</span>
     </div>

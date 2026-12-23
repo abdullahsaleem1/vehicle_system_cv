@@ -1,16 +1,16 @@
 """Plate detection + OCR (FR-16).
 
-The fine-tuned Pakistani plate YOLO finds the plate. Two readers then check each other ("ensemble", the default when
-the trained weights are present):
+The fine-tuned Pakistani plate YOLO finds the plate. Three readers then vote ("vote", the default when their weights
+are present):
 
-* the Model 1 reader from ``web_app/app.py`` (two-pass EasyOCR, line clustering, ``normalise_registration``), which is
-  very accurate on clear plates but often reads nothing on small, blurred video plates;
-* the project's own recogniser (``plate_ocr.py``, trained on Pakistani plates), which reads small plates far more
-  often but, like any classifier, also answers for a blob nobody could read.
+* the project's own recogniser (``plate_ocr.py``, trained on Pakistani plates);
+* a recogniser trained on plates from many countries (``global_ocr.py``), far better on tilted and small video plates;
+* the Model 1 reader from ``web_app/app.py`` (two-pass EasyOCR, line clustering, ``normalise_registration``). It is
+  accurate on clear plates but slow, so it is asked only when the other two do not already agree.
 
-So an EasyOCR read is kept, at higher confidence when the recogniser agrees and lower when it does not (the pipeline
-then needs more frames to confirm it); when EasyOCR reads nothing, the recogniser's answer is used only if it is very
-confident. ``IVVSP_PLATE_OCR`` = ``easyocr`` | ``model`` | ``ensemble`` forces one behaviour.
+Each reader adds its confidence to its answer and the highest total wins. Totals are turned into a confidence with
+``VOTE_SCALE``, measured on labelled gate-style video: when two readers agree, about 99 in 100 answers are right.
+``IVVSP_PLATE_OCR`` = ``vote`` | ``ensemble`` (the older two-reader check) | ``easyocr`` | ``model`` forces one way.
 """
 from __future__ import annotations
 
@@ -26,6 +26,11 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 PLATE_WEIGHTS = (REPO_ROOT / "plate_detection" / "pakistani_finetune" / "weights" / "pk_plate_finetune_v2"
                  / "weights" / "best.pt")
 PLATE_OCR_WEIGHTS = Path(__file__).resolve().parents[1] / "models" / "plate_ocr.pt"
+GLOBAL_OCR_WEIGHTS = PLATE_OCR_WEIGHTS.with_name("global_plate_ocr.onnx")
+EASYOCR_WEIGHT = 0.5         # EasyOCR is often sure of a wrong answer, so its vote counts for half
+MIN_VOTE = 0.4
+# Total votes -> how often such an answer was right (docs/report/results/plate_video_accuracy.json)
+VOTE_SCALE = ((0.0, 0.4, 0.5, 0.7, 0.95, 1.1, 1.5, 2.5), (0.0, 0.35, 0.42, 0.55, 0.75, 0.92, 0.98, 1.0))
 PLATE_CHARSET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-"
 CORRECTIONS = {"PUMJAB": "PUNJAB", "PUNJAB-": "PUNJAB"}
 # Words printed on Pakistani plates that are not part of the registration number.
@@ -152,6 +157,19 @@ def _close(a: str, b: str) -> bool:
     return any(t[:i] + t[i + 1:] == s for i in range(len(t)))
 
 
+def count_votes(answers: list[tuple[str, float]]) -> tuple[str, float]:
+    """(text, weight) from each reader -> winning registration and confidence, or '' if nobody was sure enough."""
+    totals: dict[str, float] = {}
+    for text, weight in answers:
+        if PLATE_RE.match(text):
+            totals[text] = totals.get(text, 0.0) + weight
+    if not totals:
+        return "", 0.0
+    best = max(totals, key=totals.get)
+    conf = float(np.interp(totals[best], *VOTE_SCALE))
+    return (best if totals[best] >= MIN_VOTE else ""), conf
+
+
 class PlateReader:
     def __init__(self, device: str | int, plate_conf: float = 0.25, min_aspect: float = 1.2,
                  engine: str | None = None, min_read_conf: float = 0.3, model_alone_conf: float = 0.75) -> None:
@@ -167,12 +185,15 @@ class PlateReader:
         self.model_alone_conf = model_alone_conf      # on the test photos every answer above 0.7 was right
         engine = (engine or os.environ.get("IVVSP_PLATE_OCR", "auto")).lower()
         if engine == "auto":
-            engine = "ensemble" if PLATE_OCR_WEIGHTS.exists() else "easyocr"
+            engine = "easyocr" if not PLATE_OCR_WEIGHTS.exists() else "vote" if GLOBAL_OCR_WEIGHTS.exists() else "ensemble"
         self.engine = engine
-        if engine in ("model", "ensemble"):
+        if engine == "vote":
+            from .global_ocr import GlobalPlateRecognizer
+            self.world = GlobalPlateRecognizer(GLOBAL_OCR_WEIGHTS)
+        if engine in ("model", "ensemble", "vote"):
             from .plate_ocr import PlateRecognizer
             self.recognizer = PlateRecognizer(PLATE_OCR_WEIGHTS, device)
-        if engine in ("easyocr", "ensemble"):
+        if engine in ("easyocr", "ensemble", "vote"):
             import easyocr
             import torch
             self.reader = easyocr.Reader(["en"], gpu=torch.cuda.is_available(), verbose=False)
@@ -183,6 +204,15 @@ class PlateReader:
             text, conf = self.recognizer.read(crop)
             # the recogniser always answers; a low-confidence answer is a guess, not a read
             return (text if conf >= self.min_read_conf and PLATE_RE.match(text) else ""), text, conf
+        if self.engine == "vote":
+            answers = [self.world.read(crop), self.recognizer.read(crop)]
+            raw = " | ".join(t for t, _ in answers)
+            if answers[0][0] != answers[1][0] or count_votes(answers)[1] < 0.42:    # EasyOCR could change the result
+                e_raw, e_conf = self._ocr(crop)
+                answers.append((normalise_registration(e_raw), e_conf * EASYOCR_WEIGHT))
+                raw += f" | {e_raw}"
+            text, conf = count_votes(answers)
+            return text, raw, conf
         raw, conf = self._ocr(crop)
         text = normalise_registration(raw)
         if self.engine == "easyocr":

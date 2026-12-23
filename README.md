@@ -134,6 +134,7 @@ source yolo_env/bin/activate
 
 ```bash
 pip install -r requirements.txt
+python services/vision/tools/get_models.py   # image model for vehicle details, 600 MB once
 ```
 
 Install CUDA-enabled PyTorch if you have an NVIDIA GPU (the CPU wheel is the default on

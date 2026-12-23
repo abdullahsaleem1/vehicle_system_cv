@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import cv2
@@ -12,9 +13,11 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from ivvsp_vision.anpr import normalise_registration  # noqa: E402
-from ivvsp_vision.attributes import classify_color  # noqa: E402
+from ivvsp_vision.behaviour import BehaviourWatcher  # noqa: E402
+from ivvsp_vision.global_ocr import vote  # noqa: E402
 from ivvsp_vision.edge import EdgeQueue  # noqa: E402
 from ivvsp_vision.model2_bridge import to_payload  # noqa: E402
+from ivvsp_vision.vehicle_reader import VehicleHeads  # noqa: E402
 
 
 @pytest.mark.parametrize("raw,expected", [
@@ -51,29 +54,48 @@ def test_normalise_registration(raw, expected):
     assert normalise_registration(raw) == expected
 
 
-def _car(bgr):
-    img = np.zeros((200, 300, 3), np.uint8)
-    img[:] = bgr
-    return img
+class Heads(VehicleHeads):
+    """The trained heads with a fixed answer for each question."""
+
+    def __init__(self, **answers):
+        self.names = {"color": ["white", "red"], "body": ["hatchback", "sedan"], "kind": ["rickshaw", "car", "truck"],
+                      "model": [["Suzuki", "Mehran"], ["Honda", "City"]]}
+        self.answers = {"color": [0.1, 0.9], "body": [0.7, 0.3], "kind": [0, 1, 0], "model": [0.95, 0.05], **answers}
+
+    color, body, kind, model = (lambda self, f, k=k: np.array(self.answers[k]) for k in ("color", "body", "kind", "model"))
+
+    def signature(self, f):
+        return f
 
 
-@pytest.mark.parametrize("bgr,name", [
-    ((245, 245, 245), "white"),
-    ((20, 20, 20), "black"),
-    ((30, 30, 200), "red"),
-    ((200, 60, 20), "blue"),
-    ((150, 135, 125), "silver"),    # shaded silver with a cool cast is not blue
-    ((150, 150, 150), "silver"),
-    ((90, 90, 90), "grey"),
-    ((0, 210, 230), "yellow"),
+F = np.array([0.6, 0.8])
+
+
+def test_details_of_a_car():
+    d = Heads().describe(F, 2)
+    assert (d.color, d.make, d.model, d.body_type, d.signature) == ("red", "Suzuki", "Mehran", "hatchback", [0.6, 0.8])
+
+
+def test_unsure_model_stays_unknown():
+    d = Heads(model=[0.7, 0.3]).describe(F, 2)
+    assert (d.make, d.model, d.model_confidence, d.body_type) == (None, None, None, "hatchback")
+
+
+@pytest.mark.parametrize("cls,kind,body,has_model", [
+    (3, [0, 1, 0], "motorcycle", False), (5, [0, 1, 0], "bus", False), (7, [0, 0.1, 0.9], "truck", False),
+    (7, [0.95, 0.05, 0], "rickshaw", False), (7, [0.6, 0.4, 0], "hatchback", True),   # a pickup or van the detector calls a truck
 ])
-def test_classify_color(bgr, name):
-    colour, conf = classify_color(_car(bgr))
-    assert colour == name and conf > 0.9
+def test_details_follow_the_detected_type(cls, kind, body, has_model):
+    d = Heads(kind=kind).describe(F, cls)
+    assert d.body_type == body and (d.model is not None) == has_model and (d.color is None) == (cls == 3)
 
 
-def test_classify_color_empty():
-    assert classify_color(np.zeros((0, 0, 3), np.uint8)) == (None, 0.0)
+def test_trained_heads_fit_together():
+    h, f = VehicleHeads(), np.eye(512, dtype=np.float32)[:3]
+    for name in ("color", "model", "body", "kind"):
+        p = getattr(h, name)(f)
+        assert p.shape == (3, len(h.names[name])) and np.allclose(p.sum(1), 1, atol=1e-4)
+    assert np.allclose(np.linalg.norm(h.signature(f), axis=1), 1, atol=1e-4)
 
 
 def test_model2_payload_mapping(tmp_path):
@@ -161,6 +183,110 @@ def test_readers_agree_within_one_character(a, b, same):
     assert _close(a, b) is same and _close(b, a) is same
 
 
+def test_readers_vote():
+    from ivvsp_vision.anpr import count_votes
+
+    text, sure = count_votes([("LEA1856", 0.9), ("LEA1856", 0.8), ("LEA1356", 0.5)])
+    assert text == "LEA1856" and sure > 0.95                                  # two readers agree
+    text, unsure = count_votes([("LEA1856", 0.7), ("LEB1856", 0.6)])
+    assert text == "LEA1856" and unsure < 0.6                                 # they do not: a weak answer
+    assert count_votes([("LEA1856", 0.2), ("", 0.9)])[0] == ""                # nobody is sure
+    assert count_votes([("09MNA30822", 0.99), ("MNA3082", 0.5)])[0] == "MNA3082"    # not a registration: no vote
+    assert count_votes([]) == ("", 0.0)
+
+
+def test_global_reader_decodes_and_loads():
+    from ivvsp_vision.anpr import GLOBAL_OCR_WEIGHTS
+    from ivvsp_vision.global_ocr import ALPHABET, GlobalPlateRecognizer, decode
+
+    probs = np.full((10, 37), 0.001)
+    for i, c in enumerate("LEA1856___"):
+        probs[i, ALPHABET.index(c)] = 0.6 if c == "8" else 0.9
+    assert decode(probs) == ("LEA1856", 0.6)
+    text, conf = GlobalPlateRecognizer(GLOBAL_OCR_WEIGHTS).read(np.full((40, 120, 3), 255, np.uint8))
+    assert isinstance(text, str) and 0.0 <= conf <= 1.0
+
+
+def _pipeline(monkeypatch, boxes, read):
+    """A pipeline whose vehicle detector returns one tracked box per frame and whose plate reader is ``read``."""
+    from types import SimpleNamespace
+
+    import torch
+    from ivvsp_vision import pipeline as P
+
+    todo = iter(boxes)
+
+    class Boxes:
+        def __init__(self, b):
+            self.xyxy, self.id = torch.tensor([b], dtype=torch.float), torch.tensor([1.0])
+            self.cls, self.conf = torch.tensor([2.0]), torch.tensor([0.9])
+
+    monkeypatch.setattr("ultralytics.YOLO", lambda _: SimpleNamespace(
+        track=lambda *a, **k: [SimpleNamespace(boxes=Boxes(next(todo)))], add_callback=lambda *a: None))
+    monkeypatch.setattr(P, "PlateReader", lambda device: SimpleNamespace(read=read))
+    sent = []
+    return P.VehiclePipeline("cam", sent.append, device="cpu"), sent
+
+
+def test_plate_is_read_on_a_car_driving_away_from_a_slow_camera(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    from ivvsp_vision.anpr import PlateRead
+
+    # The box shrinks all the time. The plate comes into view only in the fourth frame, at 5 frames a second.
+    boxes = [(0, 0, 600 - 60 * i, 600 - 60 * i) for i in range(8)]
+    looks = []
+
+    def read(crop, min_aspect=None):
+        looks.append(crop.shape[1])
+        return PlateRead("LEA1856", "", 0.8, 0.9, (0, 0, 90, 30), crop[:30, :90]) if len(looks) >= 4 else None
+
+    pipe, sent = _pipeline(monkeypatch, boxes, read)
+    t0 = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    for i in range(len(boxes)):
+        pipe.process(np.zeros((720, 720, 3), np.uint8), t0 + timedelta(seconds=i / 5))
+    assert [p["plate"] for p in sent] == ["LEA1856"]
+    assert len(looks) == 6                                    # three matching reads, then it stops looking
+
+
+def test_a_parked_car_without_a_plate_in_view_is_checked_less_often(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    looks = []
+    pipe, _ = _pipeline(monkeypatch, [(0, 0, 300, 300)] * 200, lambda crop, min_aspect=None: looks.append(1))
+    t0 = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    for i in range(200):
+        pipe.process(np.zeros((320, 320, 3), np.uint8), t0 + timedelta(seconds=i / 5))
+    assert 24 < len(looks) < 70                               # 200 frames over 40 s: every frame at first, then one a second
+
+
+def test_tracker_keeps_a_fast_car_on_a_slow_camera():
+    from types import SimpleNamespace
+
+    import yaml
+    from ivvsp_vision.pipeline import TRACKER
+    from ultralytics.engine.results import Boxes
+    from ultralytics.trackers.byte_tracker import BYTETracker
+
+    tracker = BYTETracker(SimpleNamespace(**yaml.safe_load(TRACKER.read_text())))
+    seen = []
+    for i in range(8):                 # each box overlaps the one before by a quarter of the area of both
+        box = np.array([[500, 180 * i, 800, 180 * i + 300, 0.6, 2]], np.float32)
+        seen.append([int(t[4]) for t in tracker.update(Boxes(box, (1800, 1920)), np.zeros((1800, 1920, 3), np.uint8))])
+    assert all(ids == seen[0] and len(ids) == 1 for ids in seen)
+
+
+def test_one_clear_read_beats_two_poor_reads_with_the_same_mistake():
+    from types import SimpleNamespace
+
+    from ivvsp_vision.pipeline import TrackInfo, VehiclePipeline
+
+    pipe, t = VehiclePipeline.__new__(VehiclePipeline), TrackInfo(track_id=1, first_seen=None)
+    for text, conf in (("EYT7400", 0.47), ("EYT7400", 0.67), ("CYT7400", 0.85)):
+        pipe._add_read(t, SimpleNamespace(text=text, ocr_conf=conf, crop=None, box=None))
+    assert t.plate == "CYT7400"
+
+
 # ------------------------------------------------------------------ live view
 def test_preview_refuses_unsigned_requests():
     import time
@@ -184,3 +310,57 @@ def test_preview_refuses_unsigned_requests():
             assert err.value.code == 403
     finally:
         p.server.shutdown()
+
+
+# ------------------------------------------------------------------ behaviour alerts
+UP = {"name": "Up", "polygon": [[0, 0], [1, 0], [1, 1], [0, 1]], "direction": [[0.5, 1], [0.5, 0]], "no_stopping": True}
+
+
+def drive(watcher, speed, seconds, fps=10, start=500.0):
+    """One car, 100 px high, moving down the picture at ``speed`` px a second (negative: up)."""
+    t0, out = datetime(2026, 1, 1, tzinfo=timezone.utc), []
+    for n in range(int(seconds * fps)):
+        y = start + speed * n / fps
+        out += watcher.update([(1, (400, y, 520, y + 100), 0.9, 2, "car")], (1000, 1000), t0 + timedelta(seconds=n / fps))
+    return [x["event_type"] for x in out]
+
+
+@pytest.mark.parametrize("speed,start,want", [(60, 100, ["wrong_way"]), (-60, 800, [])])
+def test_wrong_way_once(speed, start, want):
+    assert drive(BehaviourWatcher([UP]), speed, 8, start=start) == want
+
+
+def test_stopping_only_where_not_allowed():
+    assert drive(BehaviourWatcher([UP]), 0, 40) == ["stopped_vehicle"]
+    assert drive(BehaviourWatcher([UP]), 0, 15) == []                        # a short stop
+    assert drive(BehaviourWatcher([{**UP, "no_stopping": False}]), 0, 40) == []
+    assert drive(BehaviourWatcher(), 0, 40) == []                            # no lanes drawn
+
+
+def test_new_lanes_apply_while_running():
+    w = BehaviourWatcher()
+    assert drive(w, 60, 4, start=100) == []
+    w.set_lanes([UP])
+    w.reset()
+    assert drive(w, 60, 4, start=100) == ["wrong_way"]
+
+
+@pytest.mark.parametrize("fps", [4, 25])
+def test_wrong_way_at_other_frame_rates(fps):
+    assert drive(BehaviourWatcher([UP]), 60, 12, fps=fps, start=50) == ["wrong_way"]
+
+
+def test_pictures_use_the_detectors_box_not_the_trackers():
+    from ivvsp_vision.pipeline import VehiclePipeline
+
+    pipe = VehiclePipeline.__new__(VehiclePipeline)
+    pipe.detected = np.array([[0, 0, 100, 100, 0.9, 2], [300, 0, 400, 100, 0.8, 2], [500, 0, 600, 100, 0.8, 2]], np.float32)
+    assert pipe._detected_box([20, 20, 120, 120], float(np.float32(0.9))) == [0, 0, 100, 100]
+    assert pipe._detected_box([480, 10, 580, 110], float(np.float32(0.8))) == [500, 0, 600, 100]      # same confidence
+    assert pipe._detected_box([1, 2, 3, 4], 0.5) == [1, 2, 3, 4]
+
+
+def test_two_line_plates_need_agreement():
+    assert vote([("LEB1234", 0.9), ("LEB1234", 0.9), ("LEB1234", 0.9), ("X", 0.99)]) == ("LEB1234", 0.9)
+    assert vote([("LEB1234", 0.9), ("LE", 0.9)])[1] == pytest.approx(0.3)      # one look alone is weak
+    assert vote([("", 0.0), ("A1", 0.4)]) == ("", 0.0)

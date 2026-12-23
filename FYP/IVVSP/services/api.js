@@ -220,7 +220,7 @@ function trackedItem(item, type) {
     plate: item.plate ?? undefined,
     description: item.description || item.transcript || undefined,
     zone: undefined,
-    reviewerNote: item.admin_notes ?? undefined,
+    timeline: item.timeline ?? [],
     evidence: (item.media ?? []).filter((m) => m.url).map((m) => ({
       id: m.url, url: m.url, type: mediaKind(m.mime_type, m.original_name),
     })),
@@ -522,6 +522,32 @@ export const endpoints = {
       }, { files: (files.photos ?? []).slice(0, 5), ...(voice ? { audio: [voice] } : {}) }));
       return ok(ack(data, 'TRAFFIC_COMPLAINT'));
     },
+  },
+
+  // Societies, the resident's home and visitor passes
+  visitors: {
+    societies: async () => ok((await api.get('/citizen/societies')).data),
+    memberships: async () => ok((await api.get('/citizen/memberships')).data.map((m) => ({
+      id: m.id, societyId: m.society_id, societyName: m.society_name, unit: m.unit, status: m.status,
+    }))),
+    join: async ({ societyId, unit }) => ok((await api.post('/citizen/memberships', { society_id: societyId, unit })).data),
+    passes: async () => ok((await api.get('/citizen/passes')).data.map((p) => ({
+      id: p.id, reference: p.reference, plate: p.plate_display ?? p.plate, visitorName: p.visitor_name, unit: p.unit, gateNames: p.gate_names,
+      validFrom: p.valid_from, validUntil: p.valid_until, status: p.status,
+    }))),
+    createPass: async ({ societyId, visitorName, plate, gateIds, from, until }) => ok((await api.post('/citizen/passes', {
+      society_id: societyId, visitor_name: visitorName, plate, gate_ids: gateIds, valid_from: from.toISOString(), valid_until: until.toISOString(),
+    })).data),
+    cancelPass: async (id) => ok((await api.post(`/citizen/passes/${id}/cancel`)).data),
+  },
+  zones: async () => ok(await publicZones()),
+  requestDeletion: async () => ok((await api.post('/citizen/deletion-request')).data),
+
+  notifications: {
+    mine: async () => ok((await api.get('/notifications')).data.map((n) => ({
+      id: String(n.id), kind: n.kind, title: n.title, body: n.body, refType: n.ref_type, read: n.read, createdAt: n.created_at,
+    }))),
+    markRead: async (id) => ok((await api.post(id ? `/notifications/${id}/read` : '/notifications/read-all')).data),
   },
   health: async () => ok((await api.get('/system/ping')).data),
 };

@@ -10,6 +10,7 @@ SETTING_KEY = "role_permissions"
 PERMISSIONS: dict[str, str] = {
     "live.view": "See live video, cameras and detections",
     "vehicles.search": "Search for a vehicle and follow its path",
+    "plates.correct": "Correct a misread plate",
     "alerts.view": "See alerts",
     "alerts.act": "Acknowledge, escalate and close alerts",
     "gatelog.view": "See the gate log and vehicles inside",
@@ -31,10 +32,12 @@ PERMISSIONS: dict[str, str] = {
     "sites.manage": "Change zones, gates, cameras and device keys",
     "privacy.manage": "Change retention, run purges and export citizens",
     "system.health": "See system health",
+    "webhooks.manage": "Send events to other systems (webhooks)",
+    "contacts.manage": "Answer demo and data deletion requests",
     "roles.manage": "Change what each role may do",
 }
 
-_SUPERVISOR = {"live.view", "vehicles.search", "alerts.view", "alerts.act", "gatelog.view", "gatelog.record",
+_SUPERVISOR = {"live.view", "vehicles.search", "plates.correct", "alerts.view", "alerts.act", "gatelog.view", "gatelog.record",
                "passes.view", "passes.manage", "residents.manage", "reports.view", "reports.review", "watchlist.view",
                "watchlist.manage", "cases.view", "cases.manage", "advisories.manage", "stats.view", "audit.view",
                "users.view"}
@@ -43,7 +46,7 @@ DEFAULTS: dict[Role, set[str]] = {
     Role.SUPER_ADMIN: set(PERMISSIONS),
     Role.SOCIETY_ADMIN: _SUPERVISOR | {"users.manage", "sites.manage"},
     Role.ZONE_ADMIN: set(_SUPERVISOR),
-    Role.OPERATOR: {"live.view", "vehicles.search", "alerts.view", "alerts.act", "gatelog.view", "watchlist.view",
+    Role.OPERATOR: {"live.view", "vehicles.search", "plates.correct", "alerts.view", "alerts.act", "gatelog.view", "watchlist.view",
                     "stats.view"},
     Role.GUARD: {"gatelog.view", "gatelog.record", "passes.view", "passes.manage"},
     Role.OFFICER: {"live.view", "vehicles.search", "alerts.view", "alerts.act", "reports.view", "reports.review",
@@ -54,7 +57,7 @@ DEFAULTS: dict[Role, set[str]] = {
 # The platform owner keeps these, so that nobody can lock everyone out
 LOCKED: dict[Role, set[str]] = {Role.SUPER_ADMIN: {"roles.manage", "users.view", "users.manage", "sites.manage"}}
 # System-wide powers: they reach beyond one society, so only the platform owner can have them
-OWNER_ONLY = {"roles.manage", "privacy.manage", "system.health"}
+OWNER_ONLY = {"roles.manage", "privacy.manage", "system.health", "webhooks.manage", "contacts.manage"}
 
 
 def role_permissions(db: Session, role: Role) -> frozenset[str]:

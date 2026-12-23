@@ -12,7 +12,8 @@ import useAuthStore from '../../store/authStore';
 import { useLookups, useAction } from '../../hooks/useData';
 import { fmtDateTime } from '../../utils/format';
 import { ROLE_BASE } from '../../data/constants';
-import { inReach } from '../../utils/access';
+import PlateCorrection from './PlateCorrection';
+import { can, inReach } from '../../utils/access';
 import { USE_MOCK_DATA } from '../../config';
 
 // API mode: appearance matches from the Re-ID embedding search (FR-18), across cameras, last 30 days.
@@ -30,10 +31,11 @@ const useReidMatches = (det) => {
 };
 
 // Full detail of one detection including the Re-ID travel path across cameras (FR-17 / FR-18).
-const DetectionDrawer = ({ det, onClose }) => {
+const DetectionDrawer = ({ det: opened, onClose }) => {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const detections = useDataStore((s) => s.detections);
+  const det = (opened && detections.find((d) => d.id === opened.id)) || opened;   // follows a plate correction
   const watchlist = useDataStore((s) => s.watchlist);
   const { zoneName, camName } = useLookups();
   const [run, busy] = useAction();
@@ -64,14 +66,18 @@ const DetectionDrawer = ({ det, onClose }) => {
           {det.watchlistHit && <Pill tone="danger" dot>Watchlist hit</Pill>}
           {det.clone && <Pill tone="danger" dot>Possible clone</Pill>}
           {det.lowLight && <Pill tone="neutral">Low-light capture</Pill>}
+          {det.correctedAt && <Pill tone="primary">Plate typed by staff{det.plateAsRead ? `, camera read ${det.plateAsRead}` : ''}</Pill>}
           {det.cached && <Pill tone="primary">Synced from edge cache</Pill>}
         </div>
+        {!USE_MOCK_DATA && can(user, 'plates.correct') && <PlateCorrection key={det.id} det={det} />}
       </div>
       <Descriptions column={1} size="small" bordered styles={{ label: { width: 150 } }}>
         <Descriptions.Item label="Detected">{fmtDateTime(det.ts)}</Descriptions.Item>
         <Descriptions.Item label="Zone">{zoneName(det.zoneId)}</Descriptions.Item>
         <Descriptions.Item label="Camera">{det.cameraId} · {det.cameraName || camName(det.cameraId)}</Descriptions.Item>
-        <Descriptions.Item label="Vehicle"><VehicleChip color={det.color} type={det.type} /></Descriptions.Item>
+        <Descriptions.Item label="Vehicle"><VehicleChip color={det.color} type={det.type} name={det.name} /></Descriptions.Item>
+        {det.name && <Descriptions.Item label="Body type">{det.type}</Descriptions.Item>}
+        {det.name && <Descriptions.Item label="Model confidence"><ConfidenceBar value={det.nameConfidence} /></Descriptions.Item>}
         <Descriptions.Item label="Plate confidence">{det.plateRead ? <ConfidenceBar value={det.confidence} /> : 'No plate read'}</Descriptions.Item>
         {det.speed != null && <Descriptions.Item label="Speed / direction">{det.speed} km/h · {det.direction}</Descriptions.Item>}
         {det.reid && <Descriptions.Item label="Re-ID track">{det.reid}</Descriptions.Item>}
@@ -80,10 +86,10 @@ const DetectionDrawer = ({ det, onClose }) => {
       </Descriptions>
 
       <div className="card-title" style={{ fontSize: 14, margin: '22px 0 12px' }}>
-        {USE_MOCK_DATA ? 'Cross-camera path (Re-ID)' : 'Same vehicle elsewhere (Re-ID appearance match)'}
+        {USE_MOCK_DATA ? 'Cross-camera path (Re-ID)' : 'Vehicles that look the same (Re-ID)'}
       </div>
       {!USE_MOCK_DATA && reid.loading ? <Spin size="small" /> : path.length <= 1 ? (
-        <div className="card-sub">{USE_MOCK_DATA ? 'Only one sighting recorded so far.' : 'No other sighting looks like this vehicle in the last 30 days.'}</div>
+        <div className="card-sub">{USE_MOCK_DATA ? 'Only one sighting recorded so far.' : 'No other sighting looks like this vehicle within 30 days.'}</div>
       ) : (
         <Timeline items={path.map((d) => ({
           color: d.id === det.id ? 'blue' : 'gray',

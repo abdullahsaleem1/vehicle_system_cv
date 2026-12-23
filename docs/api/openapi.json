@@ -680,7 +680,7 @@
         "tags": [
           "Auth"
         ],
-        "summary": "Register the Expo push token of this device",
+        "summary": "Register this phone for notifications (null turns them off)",
         "operationId": "set_push_token_api_v1_auth_push_token_put",
         "requestBody": {
           "content": {
@@ -2260,6 +2260,54 @@
             }
           },
           {
+            "name": "make",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Make"
+            }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          },
+          {
+            "name": "body_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Body Type"
+            }
+          },
+          {
             "name": "has_plate",
             "in": "query",
             "required": false,
@@ -2310,6 +2358,25 @@
             }
           },
           {
+            "name": "reason",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 300
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Why this plate is searched; operators must give it",
+              "title": "Reason"
+            },
+            "description": "Why this plate is searched; operators must give it"
+          },
+          {
             "name": "page",
             "in": "query",
             "required": false,
@@ -2353,6 +2420,67 @@
         }
       }
     },
+    "/api/v1/detections/describe": {
+      "get": {
+        "tags": [
+          "Detections"
+        ],
+        "summary": "Search by description, such as \"red Mehran near Gate 2 last night\"",
+        "operationId": "describe_detections_api_v1_detections_describe_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "text",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 200,
+              "title": "Text"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 60,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DescriptionSearch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/detections/{detection_id}": {
       "get": {
         "tags": [
@@ -2377,6 +2505,64 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetectionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/detections/{detection_id}/plate": {
+      "post": {
+        "tags": [
+          "Detections"
+        ],
+        "summary": "Correct a misread plate (alerts and the gate log follow)",
+        "operationId": "correct_detection_api_v1_detections__detection_id__plate_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "detection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Detection Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlateCorrection"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -2444,7 +2630,7 @@
               "type": "number",
               "maximum": 1,
               "minimum": 0,
-              "default": 0.75,
+              "default": 0.5,
               "title": "Threshold"
             }
           },
@@ -2522,6 +2708,25 @@
               "default": 24,
               "title": "Hours"
             }
+          },
+          {
+            "name": "reason",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 300
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Operators must give it",
+              "title": "Reason"
+            },
+            "description": "Operators must give it"
           }
         ],
         "responses": {
@@ -2530,6 +2735,84 @@
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vehicles/{plate}": {
+      "get": {
+        "tags": [
+          "Detections"
+        ],
+        "summary": "Everything about one plate: registration record, watchlist entry and sightings",
+        "operationId": "vehicle_summary_api_v1_vehicles__plate__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plate",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Plate"
+            }
+          },
+          {
+            "name": "hours",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 720,
+              "minimum": 1,
+              "default": 168,
+              "title": "Hours"
+            }
+          },
+          {
+            "name": "reason",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 300
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Operators must give it",
+              "title": "Reason"
+            },
+            "description": "Operators must give it"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleSummary"
+                }
               }
             }
           },
@@ -7150,6 +7433,491 @@
         ]
       }
     },
+    "/api/v1/webhooks/events": {
+      "get": {
+        "tags": [
+          "Webhooks"
+        ],
+        "summary": "Events a webhook can receive",
+        "operationId": "list_events_api_v1_webhooks_events_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response List Events Api V1 Webhooks Events Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/webhooks": {
+      "get": {
+        "tags": [
+          "Webhooks"
+        ],
+        "summary": "List Webhooks",
+        "operationId": "list_webhooks_api_v1_webhooks_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WebhookOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Webhooks Api V1 Webhooks Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Webhooks"
+        ],
+        "summary": "Add a webhook (the secret is shown once)",
+        "operationId": "create_webhook_api_v1_webhooks_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookCreated"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/webhooks/{hook_id}": {
+      "patch": {
+        "tags": [
+          "Webhooks"
+        ],
+        "summary": "Update Webhook",
+        "operationId": "update_webhook_api_v1_webhooks__hook_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hook_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hook Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Webhooks"
+        ],
+        "summary": "Delete Webhook",
+        "operationId": "delete_webhook_api_v1_webhooks__hook_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hook_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hook Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/webhooks/{hook_id}/test": {
+      "post": {
+        "tags": [
+          "Webhooks"
+        ],
+        "summary": "Queue a test message",
+        "operationId": "test_webhook_api_v1_webhooks__hook_id__test_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hook_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hook Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookDelivery"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/webhooks/{hook_id}/deliveries": {
+      "get": {
+        "tags": [
+          "Webhooks"
+        ],
+        "summary": "Latest messages and their results",
+        "operationId": "deliveries_api_v1_webhooks__hook_id__deliveries_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hook_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hook Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WebhookDelivery"
+                  },
+                  "title": "Response Deliveries Api V1 Webhooks  Hook Id  Deliveries Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/transparency": {
+      "get": {
+        "tags": [
+          "Public site"
+        ],
+        "summary": "Camera count, retention and totals; no plates, places or people",
+        "operationId": "transparency_api_v1_public_transparency_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransparencyOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/demo-requests": {
+      "post": {
+        "tags": [
+          "Public site"
+        ],
+        "summary": "Ask for a demo (marketing site)",
+        "operationId": "request_demo_api_v1_public_demo_requests_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemoRequestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/citizen/deletion-request": {
+      "post": {
+        "tags": [
+          "Public site",
+          "Citizen"
+        ],
+        "summary": "Ask staff to delete my account and data",
+        "operationId": "request_deletion_api_v1_citizen_deletion_request_post",
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/contact-requests": {
+      "get": {
+        "tags": [
+          "Public site"
+        ],
+        "summary": "Demo and data deletion requests",
+        "operationId": "list_requests_api_v1_contact_requests_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ContactRequestOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Requests Api V1 Contact Requests Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/contact-requests/{request_id}": {
+      "patch": {
+        "tags": [
+          "Public site"
+        ],
+        "summary": "Mark a request as handled",
+        "operationId": "update_request_api_v1_contact_requests__request_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Request Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactRequestUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactRequestOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/media/{path}": {
       "get": {
         "tags": [
@@ -7658,6 +8426,28 @@
               }
             ],
             "title": "Vehicle Color"
+          },
+          "vehicle_make": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Make"
+          },
+          "vehicle_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Model"
           }
         },
         "type": "object",
@@ -7701,7 +8491,8 @@
           "anomaly",
           "speed",
           "suspicious_report",
-          "unusual_visit"
+          "unusual_visit",
+          "plate_mismatch"
         ],
         "title": "AlertType"
       },
@@ -7746,6 +8537,32 @@
               }
             ],
             "title": "Confidence"
+          },
+          "plate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate",
+            "description": "The vehicle's plate, if it was read"
+          },
+          "client_event_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Event Id",
+            "description": "Sent again after an outage: stored once"
           },
           "details": {
             "additionalProperties": true,
@@ -8178,6 +8995,102 @@
         ],
         "title": "CameraIn"
       },
+      "CameraLane": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "polygon": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number",
+                  "maximum": 1.0,
+                  "minimum": 0.0
+                },
+                {
+                  "type": "number",
+                  "maximum": 1.0,
+                  "minimum": 0.0
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "maxItems": 12,
+            "minItems": 3,
+            "title": "Polygon"
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "prefixItems": [
+                      {
+                        "type": "number",
+                        "maximum": 1.0,
+                        "minimum": 0.0
+                      },
+                      {
+                        "type": "number",
+                        "maximum": 1.0,
+                        "minimum": 0.0
+                      }
+                    ],
+                    "type": "array",
+                    "maxItems": 2,
+                    "minItems": 2
+                  },
+                  {
+                    "prefixItems": [
+                      {
+                        "type": "number",
+                        "maximum": 1.0,
+                        "minimum": 0.0
+                      },
+                      {
+                        "type": "number",
+                        "maximum": 1.0,
+                        "minimum": 0.0
+                      }
+                    ],
+                    "type": "array",
+                    "maxItems": 2,
+                    "minItems": 2
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction",
+            "description": "Allowed direction, from and to"
+          },
+          "no_stopping": {
+            "type": "boolean",
+            "title": "No Stopping",
+            "description": "Raise an alert when a vehicle stops here",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "polygon"
+        ],
+        "title": "CameraLane",
+        "description": "A part of the camera's picture. Points are shares of its width and height."
+      },
       "CameraOut": {
         "properties": {
           "id": {
@@ -8283,6 +9196,14 @@
               }
             ],
             "title": "Preview Port"
+          },
+          "lanes": {
+            "items": {
+              "$ref": "#/components/schemas/CameraLane"
+            },
+            "type": "array",
+            "title": "Lanes",
+            "default": []
           },
           "created_at": {
             "type": "string",
@@ -8422,6 +9343,21 @@
               }
             ],
             "title": "Enabled"
+          },
+          "lanes": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CameraLane"
+                },
+                "type": "array",
+                "maxItems": 12
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lanes"
           }
         },
         "type": "object",
@@ -9047,6 +9983,19 @@
               }
             ],
             "title": "Resolution Notes"
+          },
+          "message_to_citizen": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message To Citizen",
+            "description": "Shown to the citizen, unlike the notes"
           }
         },
         "type": "object",
@@ -9186,6 +10135,38 @@
           "consent"
         ],
         "title": "CitizenRegister"
+      },
+      "CitizenStep": {
+        "properties": {
+          "step": {
+            "type": "string",
+            "title": "Step",
+            "description": "received, under_review, assigned, investigating, resolved or dismissed"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message",
+            "description": "Written by staff for the citizen"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step",
+          "at"
+        ],
+        "title": "CitizenStep"
       },
       "CitizenVehicleOut": {
         "properties": {
@@ -9431,6 +10412,14 @@
             "type": "array",
             "title": "Media",
             "default": []
+          },
+          "timeline": {
+            "items": {
+              "$ref": "#/components/schemas/CitizenStep"
+            },
+            "type": "array",
+            "title": "Timeline",
+            "default": []
           }
         },
         "type": "object",
@@ -9468,6 +10457,19 @@
               }
             ],
             "title": "Admin Notes"
+          },
+          "message_to_citizen": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message To Citizen",
+            "description": "Shown to the citizen, unlike the notes"
           }
         },
         "type": "object",
@@ -9475,6 +10477,345 @@
           "status"
         ],
         "title": "ComplaintReview"
+      },
+      "ContactKind": {
+        "type": "string",
+        "enum": [
+          "demo",
+          "deletion"
+        ],
+        "title": "ContactKind"
+      },
+      "ContactRequestOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ContactKind"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "organisation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisation"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "handled_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handled At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "email",
+          "phone",
+          "organisation",
+          "message",
+          "note",
+          "handled_at",
+          "created_at"
+        ],
+        "title": "ContactRequestOut"
+      },
+      "ContactRequestUpdate": {
+        "properties": {
+          "handled": {
+            "type": "boolean",
+            "title": "Handled"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "handled"
+        ],
+        "title": "ContactRequestUpdate"
+      },
+      "DemoRequestIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Name"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "organisation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 150
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisation"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website",
+            "description": "Leave empty (spam trap)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "email"
+        ],
+        "title": "DemoRequestIn"
+      },
+      "DescribedDetection": {
+        "properties": {
+          "detection": {
+            "$ref": "#/components/schemas/DetectionOut"
+          },
+          "full_match": {
+            "type": "boolean",
+            "title": "Full Match",
+            "description": "False: a near colour, or a detail the camera could not read"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detection",
+          "full_match"
+        ],
+        "title": "DescribedDetection"
+      },
+      "DescriptionSearch": {
+        "properties": {
+          "understood": {
+            "$ref": "#/components/schemas/DescriptionUnderstood"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DescribedDetection"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "understood",
+          "items"
+        ],
+        "title": "DescriptionSearch"
+      },
+      "DescriptionUnderstood": {
+        "properties": {
+          "colors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Colors"
+          },
+          "make": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Make"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "body_types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Body Types"
+          },
+          "plate_part": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate Part"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          },
+          "places": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Places"
+          },
+          "unused": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unused",
+            "description": "Words the search did not understand"
+          }
+        },
+        "type": "object",
+        "required": [
+          "colors",
+          "make",
+          "model",
+          "body_types",
+          "plate_part",
+          "since",
+          "until",
+          "places",
+          "unused"
+        ],
+        "title": "DescriptionUnderstood"
       },
       "DetectionIngest": {
         "properties": {
@@ -9567,6 +10908,68 @@
             ],
             "title": "Color Confidence"
           },
+          "make": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Make"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "model_confidence": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Confidence"
+          },
+          "body_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Type"
+          },
+          "body_type_confidence": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Type Confidence"
+          },
           "vehicle_bbox": {
             "anyOf": [
               {
@@ -9623,6 +11026,19 @@
               }
             ],
             "title": "Embedding"
+          },
+          "embedding_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embedding Version",
+            "description": "Which model made the embedding"
           },
           "track_id": {
             "anyOf": [
@@ -9780,6 +11196,61 @@
             ],
             "title": "Color Confidence"
           },
+          "make": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Make"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "model_confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Confidence"
+          },
+          "body_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Type"
+          },
+          "body_type_confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Type Confidence"
+          },
           "vehicle_bbox": {
             "anyOf": [
               {
@@ -9850,6 +11321,30 @@
             "type": "boolean",
             "title": "Watchlist Hit",
             "default": false
+          },
+          "corrected_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corrected At"
+          },
+          "plate_as_read": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate As Read",
+            "description": "What the camera read, if staff corrected the plate"
           }
         },
         "type": "object",
@@ -10099,6 +11594,68 @@
             ],
             "title": "Color Confidence"
           },
+          "make": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Make"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "model_confidence": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Confidence"
+          },
+          "body_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Type"
+          },
+          "body_type_confidence": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Type Confidence"
+          },
           "vehicle_bbox": {
             "anyOf": [
               {
@@ -10155,6 +11712,19 @@
               }
             ],
             "title": "Embedding"
+          },
+          "embedding_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embedding Version",
+            "description": "Which model made the embedding"
           },
           "track_id": {
             "anyOf": [
@@ -10564,6 +12134,28 @@
             ],
             "title": "Color"
           },
+          "make": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Make"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
           "snapshot_url": {
             "anyOf": [
               {
@@ -10594,7 +12186,6 @@
           "visitor_name",
           "unit",
           "vehicle_type",
-          "color",
           "snapshot_url"
         ],
         "title": "GateEventOut"
@@ -11481,6 +13072,19 @@
         ],
         "title": "PasswordChanged"
       },
+      "PlateCorrection": {
+        "properties": {
+          "plate": {
+            "type": "string",
+            "title": "Plate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plate"
+        ],
+        "title": "PlateCorrection"
+      },
       "PreviewLink": {
         "properties": {
           "port": {
@@ -11577,15 +13181,20 @@
       "PushTokenIn": {
         "properties": {
           "push_token": {
-            "type": "string",
-            "maxLength": 255,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255,
+                "pattern": "^Expo(nent)?PushToken\\[[^\\[\\]\\s]+\\]$"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Push Token"
           }
         },
         "type": "object",
-        "required": [
-          "push_token"
-        ],
         "title": "PushTokenIn"
       },
       "RefreshRequest": {
@@ -11638,6 +13247,58 @@
           "otp_sent_to"
         ],
         "title": "RegisterResponse"
+      },
+      "RegistrationStatus": {
+        "type": "string",
+        "enum": [
+          "registered",
+          "unregistered",
+          "reported_stolen"
+        ],
+        "title": "RegistrationStatus"
+      },
+      "RegistryRecord": {
+        "properties": {
+          "make": {
+            "type": "string",
+            "title": "Make"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "color": {
+            "type": "string",
+            "title": "Color"
+          },
+          "year": {
+            "type": "integer",
+            "title": "Year"
+          },
+          "body_type": {
+            "type": "string",
+            "title": "Body Type"
+          },
+          "province": {
+            "type": "string",
+            "title": "Province"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RegistrationStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "make",
+          "model",
+          "color",
+          "year",
+          "body_type",
+          "province",
+          "status"
+        ],
+        "title": "RegistryRecord",
+        "description": "From the simulated registry. The owner is left out: staff do not need it to recognise a vehicle."
       },
       "ReportOut": {
         "properties": {
@@ -11773,6 +13434,14 @@
             "type": "array",
             "title": "Media",
             "default": []
+          },
+          "timeline": {
+            "items": {
+              "$ref": "#/components/schemas/CitizenStep"
+            },
+            "type": "array",
+            "title": "Timeline",
+            "default": []
           }
         },
         "type": "object",
@@ -11809,6 +13478,19 @@
               }
             ],
             "title": "Admin Notes"
+          },
+          "message_to_citizen": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message To Citizen",
+            "description": "Shown to the citizen, unlike the notes"
           },
           "confirm_watchlist": {
             "anyOf": [
@@ -11917,6 +13599,307 @@
           "low"
         ],
         "title": "Severity"
+      },
+      "Sighting": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "camera_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Camera Id"
+          },
+          "camera_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera Name"
+          },
+          "zone_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Zone Id"
+          },
+          "zone_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone Name"
+          },
+          "plate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate"
+          },
+          "plate_display": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate Display"
+          },
+          "plate_confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate Confidence"
+          },
+          "vehicle_confidence": {
+            "type": "number",
+            "title": "Vehicle Confidence"
+          },
+          "vehicle_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Type"
+          },
+          "vehicle_type_confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Type Confidence"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          },
+          "color_confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color Confidence"
+          },
+          "make": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Make"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "model_confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Confidence"
+          },
+          "body_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Type"
+          },
+          "body_type_confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Type Confidence"
+          },
+          "vehicle_bbox": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Bbox"
+          },
+          "plate_bbox": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate Bbox"
+          },
+          "snapshot_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Url"
+          },
+          "plate_crop_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate Crop Url"
+          },
+          "track_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Track Id"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "detected_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Detected At"
+          },
+          "watchlist_hit": {
+            "type": "boolean",
+            "title": "Watchlist Hit",
+            "default": false
+          },
+          "corrected_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corrected At"
+          },
+          "plate_as_read": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate As Read",
+            "description": "What the camera read, if staff corrected the plate"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lng": {
+            "type": "number",
+            "title": "Lng"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "camera_id",
+          "zone_id",
+          "plate",
+          "plate_confidence",
+          "vehicle_confidence",
+          "vehicle_type",
+          "vehicle_type_confidence",
+          "color",
+          "color_confidence",
+          "vehicle_bbox",
+          "plate_bbox",
+          "track_id",
+          "source",
+          "detected_at",
+          "lat",
+          "lng"
+        ],
+        "title": "Sighting"
       },
       "SimilarDetection": {
         "properties": {
@@ -12496,6 +14479,60 @@
         ],
         "title": "TranscriptionOut"
       },
+      "TransparencyOut": {
+        "properties": {
+          "societies": {
+            "type": "integer",
+            "title": "Societies"
+          },
+          "gates": {
+            "type": "integer",
+            "title": "Gates"
+          },
+          "cameras": {
+            "type": "integer",
+            "title": "Cameras"
+          },
+          "sightings_last_30_days": {
+            "type": "integer",
+            "title": "Sightings Last 30 Days"
+          },
+          "reports_last_30_days": {
+            "type": "integer",
+            "title": "Reports Last 30 Days"
+          },
+          "reports_answered_last_30_days": {
+            "type": "integer",
+            "title": "Reports Answered Last 30 Days"
+          },
+          "sightings_kept_days": {
+            "type": "integer",
+            "title": "Sightings Kept Days"
+          },
+          "gate_log_kept_days": {
+            "type": "integer",
+            "title": "Gate Log Kept Days"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of"
+          }
+        },
+        "type": "object",
+        "required": [
+          "societies",
+          "gates",
+          "cameras",
+          "sightings_last_30_days",
+          "reports_last_30_days",
+          "reports_answered_last_30_days",
+          "sightings_kept_days",
+          "gate_log_kept_days",
+          "as_of"
+        ],
+        "title": "TransparencyOut"
+      },
       "UserOut": {
         "properties": {
           "id": {
@@ -12932,6 +14969,60 @@
         ],
         "title": "VehicleStatusOut"
       },
+      "VehicleSummary": {
+        "properties": {
+          "plate": {
+            "type": "string",
+            "title": "Plate"
+          },
+          "plate_display": {
+            "type": "string",
+            "title": "Plate Display"
+          },
+          "registry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RegistryRecord"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None: the plate is not in the registry"
+          },
+          "registry_is_demo": {
+            "type": "boolean",
+            "title": "Registry Is Demo",
+            "default": true
+          },
+          "watchlist_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WatchReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sightings": {
+            "items": {
+              "$ref": "#/components/schemas/Sighting"
+            },
+            "type": "array",
+            "title": "Sightings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plate",
+          "plate_display",
+          "registry",
+          "watchlist_reason",
+          "sightings"
+        ],
+        "title": "VehicleSummary"
+      },
       "VehicleVerification": {
         "type": "string",
         "enum": [
@@ -13206,6 +15297,326 @@
         },
         "type": "object",
         "title": "WatchlistUpdate"
+      },
+      "WebhookCreated": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "events": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "society_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Society Id"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "sent": {
+            "type": "integer",
+            "title": "Sent",
+            "default": 0
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed",
+            "default": 0
+          },
+          "waiting": {
+            "type": "integer",
+            "title": "Waiting",
+            "default": 0
+          },
+          "secret": {
+            "type": "string",
+            "title": "Secret",
+            "description": "Shown only now. The receiver uses it to check X-IVVSP-Signature"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "url",
+          "events",
+          "society_id",
+          "active",
+          "created_at",
+          "secret"
+        ],
+        "title": "WebhookCreated"
+      },
+      "WebhookDelivery": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "event": {
+            "type": "string",
+            "title": "Event"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "event",
+          "status",
+          "attempts",
+          "last_error",
+          "created_at",
+          "sent_at"
+        ],
+        "title": "WebhookDelivery"
+      },
+      "WebhookIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Name"
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Url"
+          },
+          "events": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Events"
+          },
+          "society_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Society Id",
+            "description": "Only events in this society; empty means everywhere"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "url",
+          "events"
+        ],
+        "title": "WebhookIn"
+      },
+      "WebhookOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "events": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "society_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Society Id"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "sent": {
+            "type": "integer",
+            "title": "Sent",
+            "default": 0
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed",
+            "default": 0
+          },
+          "waiting": {
+            "type": "integer",
+            "title": "Waiting",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "url",
+          "events",
+          "society_id",
+          "active",
+          "created_at"
+        ],
+        "title": "WebhookOut"
+      },
+      "WebhookUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "events": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Events"
+          },
+          "society_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Society Id"
+          },
+          "active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active"
+          }
+        },
+        "type": "object",
+        "title": "WebhookUpdate"
       },
       "ZoneIn": {
         "properties": {
@@ -13535,6 +15946,14 @@
     {
       "name": "Societies & Gates",
       "description": "Societies, gates, entry and exit log, visitor passes, residents, roles"
+    },
+    {
+      "name": "Public site",
+      "description": "Marketing site: transparency figures, demo requests"
+    },
+    {
+      "name": "Webhooks",
+      "description": "Signed events sent to other systems"
     },
     {
       "name": "Edge sync",

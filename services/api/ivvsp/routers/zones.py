@@ -207,6 +207,8 @@ def update_camera(camera_id: uuid.UUID, body: CameraUpdate, request: Request, ac
     if {"zone_id", "gate_id", "gate_direction"} & set(changes):
         _check_gate(db, changes.get("zone_id") or cam.zone_id, changes.get("gate_id", cam.gate_id),
                     changes.get("gate_direction", cam.gate_direction))
+    if changes.get("lanes") is None:
+        changes.pop("lanes", None)
     for k, v in changes.items():
         setattr(cam, k, v)
     audit.record(db, "camera.updated", actor=actor, resource_type="camera", resource_id=cam.id, details=changes,

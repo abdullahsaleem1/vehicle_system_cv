@@ -38,6 +38,7 @@ export default function Screen({
     <ScrollView
       style={styles.flex}
       contentContainerStyle={[
+        styles.column,
         padded && styles.padded,
         { paddingBottom: spacing.xl + bottomPadding },
         contentContainerStyle,
@@ -58,7 +59,7 @@ export default function Screen({
       {children}
     </ScrollView>
   ) : (
-    <View style={[styles.flex, padded && styles.padded, contentContainerStyle]}>{children}</View>
+    <View style={[styles.flex, styles.column, padded && styles.padded, contentContainerStyle]}>{children}</View>
   );
 
   return (
@@ -73,4 +74,6 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: palette.white },
   flex: { flex: 1 },
   padded: { padding: spacing.lg },
+  // Lines of text stay readable on a computer
+  column: { width: '100%', maxWidth: 860, alignSelf: 'center' },
 });

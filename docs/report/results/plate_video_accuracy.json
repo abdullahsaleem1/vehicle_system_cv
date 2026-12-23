@@ -1,0 +1,148 @@
+{
+ "dataset": "Vehicle-Rear Set01, two fixed cameras, https://github.com/icarofua/vehicle-rear",
+ "measured_on": "2026-12-22, 4 CPU cores, no GPU",
+ "tool": "services/vision/tools/eval_vehicle_rear.py",
+ "one_frame_per_vehicle": {
+  "before (ensemble)": {
+   "Camera1": {
+    "vehicles": 370,
+    "right_pct": 37.0
+   },
+   "Camera2": {
+    "vehicles": 274,
+    "right_pct": 48.9
+   }
+  },
+  "after (vote)": [
+   {
+    "video": "Camera1/Set01.mp4",
+    "mode": "frames",
+    "engine": "vote",
+    "confidence_90_or_more": {
+     "answers": 168,
+     "right": 167
+    },
+    "all": {
+     "vehicles": 370,
+     "right": 289,
+     "right_pct": 78.1,
+     "nothing_read": 39
+    },
+    "cars": {
+     "vehicles": 345,
+     "right": 282,
+     "right_pct": 81.7,
+     "nothing_read": 25
+    },
+    "motorcycles": {
+     "vehicles": 25,
+     "right": 7,
+     "right_pct": 28.0,
+     "nothing_read": 14
+    }
+   },
+   {
+    "video": "Camera2/Set01.mp4",
+    "mode": "frames",
+    "engine": "vote",
+    "confidence_90_or_more": {
+     "answers": 155,
+     "right": 153
+    },
+    "all": {
+     "vehicles": 274,
+     "right": 224,
+     "right_pct": 81.8,
+     "nothing_read": 21
+    },
+    "cars": {
+     "vehicles": 254,
+     "right": 219,
+     "right_pct": 86.2,
+     "nothing_read": 13
+    },
+    "motorcycles": {
+     "vehicles": 20,
+     "right": 5,
+     "right_pct": 25.0,
+     "nothing_read": 8
+    }
+   }
+  ]
+ },
+ "live_pipeline_150s_at_5fps": {
+  "seconds 100-250 (used while tuning)": {
+   "before": {
+    "Camera1": {
+     "vehicles": 40,
+     "right": 9
+    },
+    "Camera2": {
+     "vehicles": 39,
+     "right": 13
+    }
+   },
+   "new reader only": {
+    "Camera1": {
+     "vehicles": 40,
+     "right": 19
+    },
+    "Camera2": {
+     "vehicles": 39,
+     "right": 21
+    }
+   },
+   "new reader and new read timing": {
+    "Camera1": {
+     "vehicles": 40,
+     "right": 24
+    },
+    "Camera2": {
+     "vehicles": 39,
+     "right": 24
+    }
+   },
+   "and new tracker settings and vote weights": {
+    "Camera1": {
+     "vehicles": 40,
+     "right": 29
+    },
+    "Camera2": {
+     "vehicles": 39,
+     "right": 30
+    }
+   }
+  },
+  "seconds 700-850 (not used while tuning the live pipeline)": {
+   "before": {
+    "Camera1": {
+     "vehicles": 41,
+     "right": 10
+    },
+    "Camera2": {
+     "vehicles": 24,
+     "right": 7
+    }
+   },
+   "after": {
+    "Camera1": {
+     "vehicles": 41,
+     "right": 37
+    },
+    "Camera2": {
+     "vehicles": 24,
+     "right": 19
+    }
+   }
+  }
+ },
+ "pakistani_photos_46": {
+  "before": 44,
+  "after": 43
+ },
+ "notes": [
+  "VOTE_SCALE was fitted on these two cameras, so its confidence figures are not an independent test.",
+  "Many vehicles pass both cameras, so the two are not independent samples.",
+  "Brazilian plates: seven characters, one line for cars."
+ ]
+}

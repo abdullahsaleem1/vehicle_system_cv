@@ -13,10 +13,9 @@ import LocationCapture from '../../components/common/LocationCapture';
 import StatusBadge from '../../components/common/StatusBadge';
 import VehicleStatusCard from '../../components/common/VehicleStatusCard';
 import { InlineError } from '../../components/common/States';
-import { useSubmitSuspiciousReport, useVehicleStatus } from '../../hooks/queries';
+import { useSubmitSuspiciousReport, useVehicleStatus, useZoneOptions } from '../../hooks/queries';
 import {
   CITIES,
-  ZONES_BY_CITY,
   VEHICLE_STATUS_META,
   palette,
   radius,
@@ -77,10 +76,7 @@ export default function SuspiciousReportScreen() {
     enabled: Boolean(normalizedPlate) && values.plate.length >= 5,
   });
 
-  const zones = (ZONES_BY_CITY[values.city] ?? []).map((name) => ({
-    value: name,
-    label: name,
-  }));
+  const zones = useZoneOptions(values.city);
 
   const handleSubmit = async () => {
     const nextErrors = {
@@ -261,7 +257,7 @@ export default function SuspiciousReportScreen() {
         options={zones}
         placeholder="Select a zone"
         disabled={!zones.length}
-        helperText={zones.length ? undefined : 'Choose a city first.'}
+        helperText={zones.length ? undefined : values.city ? 'No IVVSP zones in this city yet.' : 'Choose a city first.'}
         testID="suspicious-zone"
       />
 

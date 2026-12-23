@@ -27,6 +27,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 import cv2
+import requests
 
 from .client import ApiClient
 from .pipeline import PipelineConfig, VehiclePipeline, fps_meter, open_source
@@ -129,6 +130,16 @@ def resolve_camera(api: ApiClient, camera_id: str | None, camera_name: str | Non
     raise SystemExit(f"Camera not found. Enabled cameras: {names}")
 
 
+def refresh_lanes(api: ApiClient, camera_id: str, pipe: VehiclePipeline) -> None:
+    """Lanes drawn in the dashboard take effect without a restart."""
+    try:
+        cam = next((c for c in api.cameras() if c["id"] == camera_id), None)
+    except requests.RequestException:
+        return
+    if cam:
+        pipe.behaviour.set_lanes(cam.get("lanes") or [])
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description="IVVSP vision worker")
     ap.add_argument("--camera-id")
@@ -154,7 +165,8 @@ def main(argv: list[str] | None = None) -> None:
     source = args.source or cam["stream_url"]
     log.info("camera %s (%s) <- %s", cam["name"], cam["id"], source)
 
-    pipe = VehiclePipeline(cam["id"], sink=lambda p: api.post_detection(p), cfg=PipelineConfig(vehicle_conf=args.conf))
+    pipe = VehiclePipeline(cam["id"], sink=lambda p: api.post_detection(p), cfg=PipelineConfig(vehicle_conf=args.conf),
+                           on_incident=api.post_anomaly, lanes=cam.get("lanes"))
     preview = Preview(args.preview_port) if args.preview_port else None
     tick = fps_meter()
     last_hb = 0.0
@@ -194,6 +206,7 @@ def main(argv: list[str] | None = None) -> None:
                     api.heartbeat(cam["id"], "online", fps=round(fps, 1), preview_port=args.preview_port or None,
                                   preview_key=preview.key if preview else None)
                     last_hb = time.time()
+                    refresh_lanes(api, cam["id"], pipe)
                     log.info("fps=%.1f %s", fps, pipe.stats)
                 if args.max_frames and processed >= args.max_frames:
                     raise KeyboardInterrupt

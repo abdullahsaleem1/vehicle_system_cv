@@ -68,6 +68,7 @@ CREATE TRIGGER audit_logs_chain BEFORE INSERT ON audit_logs FOR EACH ROW EXECUTE
 EXTRA_INDEXES = """
 ALTER TABLE cameras ADD COLUMN IF NOT EXISTS preview_port integer;
 ALTER TABLE cameras ADD COLUMN IF NOT EXISTS preview_key varchar(64);
+ALTER TABLE cameras ADD COLUMN IF NOT EXISTS lanes jsonb NOT NULL DEFAULT '[]'::jsonb;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_secret_enc text;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_enabled boolean NOT NULL DEFAULT false;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_last_step bigint;
@@ -79,6 +80,14 @@ ALTER TABLE zones ADD COLUMN IF NOT EXISTS society_id uuid REFERENCES societies(
 ALTER TABLE users ADD COLUMN IF NOT EXISTS society_id uuid REFERENCES societies(id);
 ALTER TABLE cameras ADD COLUMN IF NOT EXISTS gate_id uuid REFERENCES gates(id);
 ALTER TABLE cameras ADD COLUMN IF NOT EXISTS gate_direction varchar(32);
+ALTER TABLE detections ADD COLUMN IF NOT EXISTS corrected_by uuid REFERENCES users(id);
+ALTER TABLE detections ADD COLUMN IF NOT EXISTS corrected_at timestamptz;
+ALTER TABLE detections ADD COLUMN IF NOT EXISTS make varchar(50);
+ALTER TABLE detections ADD COLUMN IF NOT EXISTS model varchar(50);
+ALTER TABLE detections ADD COLUMN IF NOT EXISTS model_confidence double precision;
+ALTER TABLE detections ADD COLUMN IF NOT EXISTS body_type varchar(30);
+ALTER TABLE detections ADD COLUMN IF NOT EXISTS body_type_confidence double precision;
+ALTER TABLE detections ADD COLUMN IF NOT EXISTS embedding_version varchar(32);
 CREATE INDEX IF NOT EXISTS ix_zones_society_id ON zones (society_id);
 CREATE INDEX IF NOT EXISTS ix_users_society_id ON users (society_id);
 CREATE INDEX IF NOT EXISTS ix_cameras_gate_id ON cameras (gate_id);

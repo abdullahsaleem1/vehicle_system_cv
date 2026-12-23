@@ -1,0 +1,24 @@
+{
+ "camera_1": {
+  "seconds": 150,
+  "vehicles_crossing": 59,
+  "false_alarms": {
+   "wrong_way": 0,
+   "stopped_vehicle": 0,
+   "sudden_decel": 2,
+   "collision_proxy": 0
+  },
+  "wrong_way_caught_with_lane_reversed": 45
+ },
+ "camera_2": {
+  "seconds": 150,
+  "vehicles_crossing": 50,
+  "false_alarms": {
+   "wrong_way": 0,
+   "stopped_vehicle": 0,
+   "sudden_decel": 1,
+   "collision_proxy": 0
+  },
+  "wrong_way_caught_with_lane_reversed": 31
+ }
+}

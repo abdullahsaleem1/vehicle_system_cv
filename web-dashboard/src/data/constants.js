@@ -25,7 +25,7 @@ export const colorHex = (name) => VEHICLE_COLORS.find((c) => c.name === name)?.h
 
 export const ALERT_TYPES = {
   watchlist: 'Watchlist Hit', clone: 'Clone Plate', speed: 'Speed Anomaly', anomaly: 'Anomaly', stolen: 'Stolen Plate Report', report: 'Citizen Report',
-  ...API_ONLY({ unusual_visit: 'Unusual Visit' }),
+  ...API_ONLY({ unusual_visit: 'Unusual Visit', plate_mismatch: 'Plate Mismatch' }),
 };
 // FR-04: colour coded severity (Red / Amber / Blue). Light-theme tones: text colour, tinted background, border.
 export const SEVERITY = {
@@ -95,7 +95,7 @@ const MODULE_PERMISSION = {
   'live-monitor': 'live.view', alerts: 'alerts.view', cases: 'cases.view', reports: 'reports.view', watchlist: 'watchlist.view',
   'vehicle-tracking': 'vehicles.search', 'gate-log': 'gatelog.view', passes: 'passes.view', residents: 'residents.manage',
   zones: 'sites.manage', gates: 'sites.manage', 'audit-logs': 'audit.view', privacy: 'privacy.manage', users: 'users.manage',
-  roles: 'roles.manage',
+  roles: 'roles.manage', patrol: 'alerts.act', webhooks: 'webhooks.manage', contacts: 'contacts.manage',
 };
 export const modulesFor = (role, granted) => ({
   ...Object.fromEntries(Object.entries(MODULE_PERMISSION).map(([m, p]) => [m, granted.includes(p)])),

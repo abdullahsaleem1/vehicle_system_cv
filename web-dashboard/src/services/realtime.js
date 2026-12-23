@@ -136,6 +136,9 @@ const onEvent = ({ event, data }) => {
       store.addDetection(B.toDashDetection(data));
       rt.setState((r) => ({ received: r.received + 1, lastEventAt: Date.now() }));
       break;
+    case 'detection.updated': // staff corrected its plate
+      if (store.detections.some((d) => d.id === String(data.id))) store.upsertItem('detections', B.toDashDetection(data));
+      break;
     case 'alert.created':
     case 'alert.updated':
       // the API sends its own notification.created events, so no extra in-app notification here

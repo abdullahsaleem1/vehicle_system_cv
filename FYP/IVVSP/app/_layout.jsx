@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { PaperProvider } from 'react-native-paper';
@@ -8,6 +8,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { startPush } from '../services/push';
 import IVVSPTheme from '../constants/theme';
 import { palette } from '../constants/colors';
 import { useAuthStore, AUTH_STATUS } from '../store/authStore';
@@ -75,6 +76,10 @@ export default function RootLayout() {
   }, [hydrate]);
 
   const isAuthenticated = status === AUTH_STATUS.AUTHENTICATED;
+
+  // Phone notifications belong to the signed-in account; signing out clears the token on the server.
+  const router = useRouter();
+  useEffect(() => (isAuthenticated ? startPush((route) => router.push(route)) : undefined), [isAuthenticated, router]);
 
   return (
     <GestureHandlerRootView style={styles.root}>

@@ -21,9 +21,10 @@ export const ColorDot = ({ color, size = 12 }) => (
   <span style={{ display: 'inline-block', width: size, height: size, borderRadius: '50%', background: colorHex(color), border: `1px solid ${COLORS.borderStrong}`, flex: 'none' }} />
 );
 // vehicle attributes (FR-17): colour swatch + colour name + body type
-export const VehicleChip = ({ color, type }) => (
+// name: make and model, when the camera recognised them
+export const VehicleChip = ({ color, type, name }) => (
   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12.5, color: COLORS.text2, whiteSpace: 'nowrap' }}>
-    <ColorDot color={color} />{color} <span style={{ color: COLORS.subtle }}>·</span> {type}
+    <ColorDot color={color} />{color === 'Unknown' ? 'Colour not read' : color} <span style={{ color: COLORS.subtle }}>·</span> {name || type}
   </span>
 );
 export const ConfidenceBar = ({ value }) => {

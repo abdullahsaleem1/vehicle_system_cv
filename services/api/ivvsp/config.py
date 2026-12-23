@@ -87,6 +87,17 @@ class Settings(BaseSettings):
     clone_max_speed_kmh: float = 120.0
     clone_window_minutes: int = 60
 
+    # --- Alerts (FR-04): nobody acknowledged it for this long, so senior staff are told. 0 turns it off ---
+    alert_escalation_minutes: int = 30
+
+    # --- Phone notifications through Expo's push service (outbox.py) ---
+    push_enabled: bool = True
+    expo_push_url: str = "https://exp.host/--/api/v2/push"
+    expo_access_token: str = ""             # only if "enhanced push security" is on in the Expo account
+    outbox_interval_s: float = 2            # pause between looking for messages to send; 0 turns sending off
+    # Webhooks may point to http:// and private addresses, such as a barrier controller at the same site
+    webhook_allow_private: bool = False
+
     # Interactive API docs (/docs, /redoc, /openapi.json). Default: on except in production.
     api_docs: bool | None = None
 

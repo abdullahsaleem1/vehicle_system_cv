@@ -108,7 +108,7 @@ def main() -> None:
                 reader._ocr(pc)
                 ocr.append((time.perf_counter() - t0) * 1000)
         t0 = time.perf_counter()
-        pipe._embed(c)
+        pipe.reader.read(c, 2)
         sync()
         emb.append((time.perf_counter() - t0) * 1000)
 
@@ -123,7 +123,7 @@ def main() -> None:
         "plate_detection_full_frame_1080p_imgsz1280": stats(plate_full),
         "plate_detection_per_vehicle_crop": stats(plate_crop),
         "ocr_per_plate": stats(ocr),
-        "reid_embedding_per_vehicle": stats(emb),
+        "vehicle_details_per_vehicle": stats(emb),
         "pipeline_stats": pipe.stats,
     }
     dst = REPO / "docs" / "report" / "results" / "vision_timing.json"

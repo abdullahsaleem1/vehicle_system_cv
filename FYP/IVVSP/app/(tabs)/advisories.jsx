@@ -7,8 +7,8 @@ import Screen from '../../components/common/Screen';
 import StatusBadge from '../../components/common/StatusBadge';
 import SelectField from '../../components/common/SelectField';
 import { EmptyState, ErrorState, LoadingState } from '../../components/common/States';
-import { useAdvisories, useIncidentSummary, useMyReports } from '../../hooks/queries';
-import { CITIES, SEVERITY_META, ZONES_BY_CITY, palette, radius, spacing } from '../../constants/colors';
+import { useAdvisories, useIncidentSummary, useMyReports, useZoneOptions } from '../../hooks/queries';
+import { CITIES, SEVERITY_META, palette, radius, spacing } from '../../constants/colors';
 import { formatRelative, humanizeEnum } from '../../utils/format';
 
 /**
@@ -28,10 +28,7 @@ export default function AdvisoriesScreen() {
   const [city, setCity] = useState(CITIES[0].code);
   const [zone, setZone] = useState(null);
 
-  const zones = useMemo(
-    () => (ZONES_BY_CITY[city] ?? []).map((name) => ({ value: name, label: name })),
-    [city],
-  );
+  const zones = useZoneOptions(city);
 
   const filters = useMemo(() => ({ city, ...(zone ? { zone } : {}) }), [city, zone]);
 

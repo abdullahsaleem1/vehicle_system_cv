@@ -1,14 +1,14 @@
 """Per-camera video pipeline.
 
 For every frame: YOLO11 vehicle detection + ByteTrack. For every track:
-  * plate reads are attempted on the vehicle crop every ``plate_every`` frames while the vehicle is in view and
-    not shrinking (a vehicle is usually closest, and its plate largest, late in its track). Every valid read is a
+  * plate reads are attempted on the vehicle crop every ``plate_interval`` seconds while the vehicle is in view
+    and large enough, whether it drives toward the camera or away from it. Every valid read is a
     vote; the track's plate is the consensus (best-supported text, then a per-character vote among reads of
     the same length), so one bad frame (KAB6678 for KAB6628) does not decide the plate;
   * the sharpest, largest view of the vehicle is kept as the snapshot;
   * the track is reported once: immediately when a confident plate is read (low alert
     latency), otherwise when the track ends (vehicle left the view).
-A report carries plate, type, colour, a 512-d Re-ID embedding and JPEG evidence.
+A report carries plate, type, colour, make, model, body type, a 512-value signature for matching, and JPEG evidence.
 
 The pipeline is transport-agnostic: reports go to a ``sink`` callable, so the same code
 serves the live worker (POST to the API) and the edge agent (SQLite cache).
@@ -27,11 +27,13 @@ import cv2
 import numpy as np
 
 from .anpr import PLATE_RE, PlateReader
-from .attributes import VEHICLE_CLASSES, classify_color
+from .behaviour import BehaviourWatcher
 from .client import jpeg_b64
+from .vehicle_reader import SIGNATURE_VERSION, VEHICLE_CLASSES, VehicleReader
 
 log = logging.getLogger("ivvsp.vision")
 REPO_ROOT = Path(__file__).resolve().parents[3]
+TRACKER = Path(__file__).with_name("tracker.yaml")
 VEHICLE_WEIGHTS = REPO_ROOT / "model2_behavior" / "models" / "yolo11m.pt"
 
 
@@ -60,23 +62,32 @@ class TrackInfo:
     plate_crop: np.ndarray | None = None
     plate_box: tuple | None = None
     plate_attempts: int = 0
-    plate_votes: dict = field(default_factory=dict)      # text -> summed OCR confidence
+    plate_votes: dict = field(default_factory=dict)      # text -> summed squared confidence
     plate_reads: list = field(default_factory=list)      # (text, conf)
     best_plate_conf: float = 0.0                         # crop of the single best read is kept as evidence
-    last_attempt_area: int = 0
+    last_attempt: datetime | None = None
+    looks: int = 0                  # attempts, whether or not a plate was found
+    read_area: float = 0.0          # largest size at which the plate was read
     frames_since_check: int = 0
     last_seen_frame: int = 0
     frames: int = 0
     reported: bool = False
 
 
+def overlap(a: list[float], b: list[float]) -> float:
+    """Shared area of two boxes."""
+    return max(0.0, min(a[2], b[2]) - max(a[0], b[0])) * max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
+
+
 @dataclass
 class PipelineConfig:
     vehicle_conf: float = 0.35
     imgsz: int = 640
-    plate_every: int = 3            # attempt OCR every N frames per track
+    plate_interval: float = 0.12    # seconds between two attempts to read a track's plate (every 3rd frame at 25 fps)
+    slow_interval: float = 1.0      # ... once max_plate_attempts looks have found no plate (e.g. a parked car, side on)
+    min_reread_area: float = 0.3    # stop when the vehicle's box shrinks below this share of its size at the best read
     max_plate_attempts: int = 24
-    confident_votes: float = 1.4    # report immediately once the leading plate has this much summed confidence
+    confident_votes: float = 2.0    # report at once when reads of exactly this plate add up to this confidence
     confident_single: float = 0.9   # ... or one read this confident
     min_vehicle_px: int = 80        # ignore tiny/far vehicles (no readable plate, poor attributes)
     lost_after: int = 30            # frames without a sighting before a track is finalised
@@ -108,7 +119,7 @@ class VehiclePipeline:
             for k in range(len(best)):
                 tally: dict[str, float] = {}
                 for txt, c in same:
-                    tally[txt[k]] = tally.get(txt[k], 0.0) + c
+                    tally[txt[k]] = tally.get(txt[k], 0.0) + c * c
                 chars.append(max(tally, key=tally.get))
             voted = "".join(chars)
             if PLATE_RE.fullmatch(voted):
@@ -116,7 +127,8 @@ class VehiclePipeline:
         return best
 
     def _add_read(self, t: TrackInfo, read) -> None:
-        t.plate_votes[read.text] = t.plate_votes.get(read.text, 0.0) + read.ocr_conf
+        # Votes count by squared confidence, so two poor reads with the same mistake do not beat one clear read
+        t.plate_votes[read.text] = t.plate_votes.get(read.text, 0.0) + read.ocr_conf ** 2
         t.plate_reads.append((read.text, read.ocr_conf))
         if read.ocr_conf > t.best_plate_conf:
             t.best_plate_conf, t.plate_crop, t.plate_box = read.ocr_conf, read.crop, read.box
@@ -128,8 +140,8 @@ class VehiclePipeline:
     def _plate_confident(self, t: TrackInfo) -> bool:
         if not t.plate:
             return False
-        agree = self._agreeing(t, t.plate)
-        return sum(agree) >= self.cfg.confident_votes or max(agree, default=0.0) >= self.cfg.confident_single
+        same = [c for txt, c in t.plate_reads if txt == t.plate]
+        return sum(same) >= self.cfg.confident_votes or max(same, default=0.0) >= self.cfg.confident_single
 
     def _repeat(self, t: TrackInfo, when: datetime) -> bool:
         """True if this camera already reported this vehicle's plate moments ago. The same vehicle can be tracked
@@ -167,34 +179,29 @@ class VehiclePipeline:
         return differs
 
     def __init__(self, camera_id: str, sink: Callable[[dict], None], cfg: PipelineConfig | None = None,
-                 device: str | int | None = None) -> None:
+                 device: str | int | None = None, on_incident: Callable[[dict], None] | None = None,
+                 lanes: list[dict] | None = None) -> None:
         import torch
         from ultralytics import YOLO
 
         self.camera_id = camera_id
         self.sink = sink
+        self.on_incident = on_incident
+        self.behaviour = BehaviourWatcher(lanes)
         self.cfg = cfg or PipelineConfig()
         self.device = device if device is not None else (0 if torch.cuda.is_available() else "cpu")
         self.model = YOLO(str(VEHICLE_WEIGHTS))
+        # Runs before the tracker, which replaces each box with its own smoothed one. That box trails behind a fast
+        # vehicle when the frame rate is low, so the detector's box is kept for pictures and plates.
+        self.detected = np.zeros((0, 6), np.float32)
+        self.model.add_callback("on_predict_postprocess_end", self._keep_detected)
         self.plates = PlateReader(device=self.device)
+        self.reader = VehicleReader(device=self.device)
         self.tracks: dict[int, TrackInfo] = {}
         self.recent_plates: dict[str, tuple[datetime, float]] = {}   # plate -> (last reported, confidence)
         self.frame_idx = 0
-        self.stats = {"frames": 0, "tracks": 0, "reported": 0, "plates": 0}
+        self.stats = {"frames": 0, "tracks": 0, "reported": 0, "plates": 0, "incidents": 0}
         self.last_annotated: np.ndarray | None = None
-
-    # ------------------------------------------------------------------ embedding
-    def _embed(self, crop: np.ndarray | None) -> list[float] | None:
-        if crop is None or crop.size == 0:
-            return None
-        try:
-            vec = self.model.embed(cv2.resize(crop, (224, 224)), imgsz=224, device=self.device, verbose=False)[0]
-            v = vec.float().cpu().numpy()
-            n = float(np.linalg.norm(v))
-            return (v / n).round(5).tolist() if n > 0 else None
-        except Exception as exc:  # embedding is best effort; never drop a detection over it
-            log.debug("embed failed: %s", exc)
-            return None
 
     # ------------------------------------------------------------------ reporting
     def _report(self, t: TrackInfo, when: datetime) -> None:
@@ -208,7 +215,7 @@ class VehiclePipeline:
         cls = max(t.class_votes, key=t.class_votes.get) if t.class_votes else None
         vtype = VEHICLE_CLASSES.get(cls) if cls is not None else None
         type_conf = t.class_votes[cls] / max(1, sum(t.class_votes.values())) if cls is not None else None
-        color, color_conf = classify_color(t.best_crop)
+        seen = self.reader.read(t.best_crop, cls)
         x1, y1, x2, y2 = t.best_box
         payload = {
             "camera_id": self.camera_id,
@@ -218,12 +225,18 @@ class VehiclePipeline:
             "vehicle_confidence": round(t.best_conf, 3),
             "vehicle_type": vtype,
             "vehicle_type_confidence": round(type_conf, 3) if type_conf is not None else None,
-            "color": color,
-            "color_confidence": color_conf if color else None,
+            "color": seen.color,
+            "color_confidence": seen.color_confidence,
+            "make": seen.make,
+            "model": seen.model,
+            "model_confidence": seen.model_confidence,
+            "body_type": seen.body_type,
+            "body_type_confidence": seen.body_type_confidence,
             "vehicle_bbox": {"x1": x1, "y1": y1, "x2": x2, "y2": y2},
             "snapshot_b64": jpeg_b64(t.best_frame),
             "plate_crop_b64": jpeg_b64(t.plate_crop) if t.plate_crop is not None else None,
-            "embedding": self._embed(t.best_crop),
+            "embedding": seen.signature or None,
+            "embedding_version": SIGNATURE_VERSION,
             "track_id": t.track_id,
             "client_event_id": f"{self.camera_id[:8]}-{uuid.uuid4().hex[:20]}",
         }
@@ -232,11 +245,38 @@ class VehiclePipeline:
             payload["plate_bbox"] = {"x1": px1 + x1, "y1": py1 + y1, "x2": px2 + x1, "y2": py2 + y1}
         self.stats["reported"] += 1
         self.stats["plates"] += 1 if t.plate else 0
-        log.info("track %s -> plate=%s type=%s colour=%s", t.track_id, t.plate or "-", vtype, color)
+        log.info("track %s -> plate=%s: %s %s %s (%s)", t.track_id, t.plate or "-", seen.color or "", seen.make or "",
+                 seen.model or "unknown model", seen.body_type or vtype)
         try:
             self.sink(payload)
         except Exception as exc:
             log.warning("sink failed: %s", exc)
+
+    def _incident(self, found: dict, frame: np.ndarray, when: datetime) -> None:
+        picture = frame.copy()
+        for x1, y1, x2, y2 in found["boxes"]:
+            cv2.rectangle(picture, (x1, y1), (x2, y2), (40, 40, 240), 4)
+        known = [self.tracks[i] for i in found["track_ids"] if i in self.tracks]
+        self.stats["incidents"] += 1
+        log.info("%s: tracks %s, %s", found["event_type"], found["track_ids"], found["reason"])
+        try:
+            self.on_incident({
+                "camera_id": self.camera_id, "event_type": found["event_type"], "occurred_at": when.isoformat(),
+                "severity": found["severity"], "track_id": found["track_ids"][0], "confidence": found["confidence"],
+                "plate": next((t.plate for t in known if t.plate and self._plate_confident(t)), None),
+                "client_event_id": f"{self.camera_id[:8]}-b-{uuid.uuid4().hex[:18]}",
+                "details": {"track_ids": found["track_ids"], "lane": found["lane"], "reason": found["reason"]},
+                "snapshot_b64": jpeg_b64(picture)})
+        except Exception as exc:
+            log.warning("incident not sent: %s", exc)
+
+    def _keep_detected(self, predictor) -> None:
+        self.detected = predictor.results[0].boxes.data.cpu().numpy()
+
+    def _detected_box(self, box: list[float], conf: float) -> list[float]:
+        """The detector's box of a track: the tracker passes the detection's confidence on unchanged."""
+        same = self.detected[np.abs(self.detected[:, 4] - conf) < 1e-5] if len(self.detected) else self.detected
+        return max((b[:4].tolist() for b in same), key=lambda b: overlap(b, box), default=box)
 
     # ------------------------------------------------------------------ main step
     def process(self, frame: np.ndarray, when: datetime | None = None) -> np.ndarray:
@@ -246,17 +286,18 @@ class VehiclePipeline:
         self.stats["frames"] += 1
         H, W = frame.shape[:2]
         res = self.model.track(frame, persist=True, classes=list(VEHICLE_CLASSES), conf=self.cfg.vehicle_conf,
-                               imgsz=self.cfg.imgsz, device=self.device, tracker="bytetrack.yaml",
+                               imgsz=self.cfg.imgsz, device=self.device, tracker=str(TRACKER),
                                verbose=False)[0]
         annotated = frame.copy()
-        boxes = res.boxes
+        boxes, seen = res.boxes, []
         if boxes is not None and boxes.id is not None:
             for xyxy, tid, cls, conf in zip(boxes.xyxy.tolist(), boxes.id.int().tolist(), boxes.cls.int().tolist(),
                                             boxes.conf.tolist()):
-                x1, y1, x2, y2 = [int(v) for v in xyxy]
+                x1, y1, x2, y2 = [int(v) for v in self._detected_box(xyxy, conf)]
                 x1, y1, x2, y2 = max(0, x1), max(0, y1), min(W, x2), min(H, y2)
                 if x2 - x1 < 8 or y2 - y1 < 8:
                     continue
+                seen.append((tid, (float(x1), float(y1), float(x2), float(y2)), conf, cls, VEHICLE_CLASSES.get(cls, str(cls))))
                 t = self.tracks.get(tid)
                 big_enough = min(x2 - x1, y2 - y1) >= self.cfg.min_vehicle_px
                 if t is not None and t.plate and big_enough and self._switched(t, frame[y1:y2, x1:x2], cls):
@@ -277,16 +318,22 @@ class VehiclePipeline:
                     t.best_frame = frame
                     t.best_box = (float(x1), float(y1), float(x2), float(y2))
                 area = (x2 - x1) * (y2 - y1)
-                # read while the vehicle is not moving away (its plate is no smaller than at the last attempt)
-                if (big_enough and not t.reported and t.plate_attempts < self.cfg.max_plate_attempts
-                        and t.frames % self.cfg.plate_every == 1 and area >= 0.8 * t.last_attempt_area):
-                    t.plate_attempts += 1
-                    t.last_attempt_area = max(t.last_attempt_area, area)
+                # At an exit gate vehicles drive away from the camera, and the plate often comes into view only after
+                # the vehicle has started to look smaller. So keep trying until the plate has been read, and stop when
+                # the vehicle is far smaller than it was then. Timed in seconds: slow cameras get enough attempts too.
+                wait = self.cfg.plate_interval if t.looks < self.cfg.max_plate_attempts else self.cfg.slow_interval
+                due = t.last_attempt is None or (when - t.last_attempt).total_seconds() >= wait
+                if (big_enough and not t.reported and t.plate_attempts < self.cfg.max_plate_attempts and due
+                        and area >= self.cfg.min_reread_area * t.read_area):
+                    t.last_attempt, t.looks = when, t.looks + 1
                     read = self.plates.read(frame[y1:y2, x1:x2], min_aspect=self._plate_aspect(cls))
+                    if read:
+                        t.plate_attempts += 1        # looks that found no plate do not use up the attempts
                     if read and not read.text and t.plate_crop is None and read.crop is not None:
                         # a plate is in view but could not be read: keep its crop, so the report says so
                         t.plate_crop, t.plate_box = read.crop, read.box
                     if read and read.text:
+                        t.read_area = max(t.read_area, area)
                         self._add_read(t, read)
                         if self._plate_confident(t) and t.frames >= self.cfg.min_track_frames:
                             self._report(t, when)
@@ -294,6 +341,10 @@ class VehiclePipeline:
                 colour = (0, 200, 0) if t.plate else (0, 165, 255)
                 cv2.rectangle(annotated, (x1, y1), (x2, y2), colour, 2)
                 cv2.putText(annotated, label, (x1, max(18, y1 - 6)), cv2.FONT_HERSHEY_SIMPLEX, 0.6, colour, 2)
+
+        if self.on_incident:
+            for incident in self.behaviour.update(seen, (W, H), when):
+                self._incident(incident, frame, when)
 
         # finalise tracks that left the view
         for tid in [k for k, t in self.tracks.items() if self.frame_idx - t.last_seen_frame > self.cfg.lost_after]:
@@ -313,6 +364,7 @@ class VehiclePipeline:
     def reset_tracker(self) -> None:
         """Start fresh track ids (used when a demo video loops)."""
         self.flush()
+        self.behaviour.reset()
         predictor = getattr(self.model, "predictor", None)
         for tracker in getattr(predictor, "trackers", None) or []:
             tracker.reset()

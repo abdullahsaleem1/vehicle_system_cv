@@ -224,3 +224,12 @@ h1, h2, h3, h4 { color: var(--text); font-weight: 600; letter-spacing: -0.01em; 
   .stat-card .stat-value { font-size: 24px; }
   .ant-modal { max-width: calc(100vw - 20px) !important; }
 }
+
+/* Vehicles found by description */
+.seen-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.seen-card { display: flex; flex-direction: column; padding: 0; overflow: hidden; text-align: left; font: inherit; cursor: pointer; }
+.seen-card:hover, .seen-card:focus-visible { border-color: var(--primary); }
+.seen-card img, .seen-none { width: 100%; height: 140px; object-fit: cover; background: var(--surface-3, #EEF2F7); }
+.seen-none { display: grid; place-items: center; }
+.seen-text { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px 12px; }
+.seen-try { cursor: pointer; background: var(--surface); border-color: var(--border); color: var(--text-2); font: inherit; font-size: 12px; }

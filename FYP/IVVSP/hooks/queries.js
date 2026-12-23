@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { CITIES } from '../constants/colors';
 import { endpoints, unwrap } from '../services/api';
 import { useAuthStore } from '../store/authStore';
 
@@ -23,6 +24,11 @@ export const queryKeys = {
   myVehicles: () => ['vehicles', 'mine'],
   detections: (params) => ['detections', params ?? {}],
   profile: () => ['profile'],
+  notifications: () => ['notifications'],
+  zones: () => ['zones'],
+  societies: () => ['visitors', 'societies'],
+  memberships: () => ['visitors', 'memberships'],
+  passes: () => ['visitors', 'passes'],
 };
 
 /**
@@ -200,3 +206,49 @@ function cleanParams(params) {
   const entries = Object.entries(params).filter(([, value]) => value !== null && value !== undefined && value !== '');
   return entries.length ? Object.fromEntries(entries) : undefined;
 }
+
+/** Messages to this citizen, newest first. Checked every minute while the app is open. */
+export function useNotifications() {
+  return useQuery({
+    queryKey: queryKeys.notifications(),
+    staleTime: 15_000,
+    refetchInterval: 60_000,
+    queryFn: async () => unwrap(await endpoints.notifications.mine()),
+  });
+}
+
+/** Mark one message read, or all of them with `null`. */
+export function useMarkNotificationsRead() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id) => endpoints.notifications.markRead(id),
+    onSettled: () => client.invalidateQueries({ queryKey: queryKeys.notifications() }),
+  });
+}
+
+/** Zones the server covers in one city, as options for a select. */
+export function useZoneOptions(cityCode) {
+  const city = CITIES.find((c) => c.code === cityCode)?.label;
+  const { data } = useQuery({ queryKey: queryKeys.zones(), staleTime: 10 * 60_000, queryFn: async () => unwrap(await endpoints.zones()) });
+  return (data ?? []).filter((z) => city && z.city === city).map((z) => ({ value: z.name, label: z.name }));
+}
+
+export function useSocieties() {
+  return useQuery({ queryKey: queryKeys.societies(), staleTime: 5 * 60_000, queryFn: async () => unwrap(await endpoints.visitors.societies()) });
+}
+
+export function useMemberships() {
+  return useQuery({ queryKey: queryKeys.memberships(), queryFn: async () => unwrap(await endpoints.visitors.memberships()) });
+}
+
+export function useMyPasses({ enabled = true } = {}) {
+  return useQuery({ queryKey: queryKeys.passes(), enabled, queryFn: async () => unwrap(await endpoints.visitors.passes()) });
+}
+
+function useVisitorMutation(mutationFn) {
+  const client = useQueryClient();
+  return useMutation({ mutationFn, onSuccess: () => client.invalidateQueries({ queryKey: ['visitors'] }) });
+}
+export const useJoinSociety = () => useVisitorMutation(endpoints.visitors.join);
+export const useCreatePass = () => useVisitorMutation(endpoints.visitors.createPass);
+export const useCancelPass = () => useVisitorMutation(endpoints.visitors.cancelPass);

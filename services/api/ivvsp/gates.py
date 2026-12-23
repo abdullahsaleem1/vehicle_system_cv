@@ -7,14 +7,14 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, status
 from sqlalchemy import and_, func, or_, select, text
 from sqlalchemy.orm import Session
 
+from . import outbox
 from .common import display_plate
-from .logic import _json, media_url, notify, raise_alert
+from .logic import LOCAL_TZ, _json, media_url, notify, raise_alert
 from .models import (
     Alert,
     AlertStatus,
@@ -40,7 +40,6 @@ from .models import (
 )
 from .realtime import hub
 
-LOCAL_TZ = ZoneInfo("Asia/Karachi")
 # The same plate at the same society within this time is one passage: a waiting car is read several times
 REPEAT_WINDOW = timedelta(minutes=2)
 # An exit without an entry is joined to an entry that arrives later only if it is at most this much earlier
@@ -103,6 +102,8 @@ def record_passage(db: Session, *, gate: Gate, society: Society, plate: str, dir
     db.add(event)
     db.flush()
     event.gate, event.visit, event.detection = gate, visit, detection
+    outbox.emit(db, "gate.passage", {k: v for k, v in event_dict(event).items() if k != "snapshot_url"},
+                zone_id=gate.zone_id)
     if direction == GateDirection.ENTRY:
         _after_entry(db, society, gate, visit, event)
     return event
@@ -253,6 +254,7 @@ def event_dict(e: GateEvent) -> dict:
             "visitor_name": v.visitor_pass.visitor_name if v.visitor_pass else None,
             "unit": v.visitor_pass.unit if v.visitor_pass else None,
             "vehicle_type": d.vehicle_type if d else None, "color": d.color if d else None,
+            "make": d.make if d else None, "model": d.model if d else None,
             "snapshot_url": media_url(d.snapshot_path) if d else None}
 
 

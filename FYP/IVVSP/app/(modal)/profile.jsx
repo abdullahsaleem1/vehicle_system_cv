@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Icon, Text } from 'react-native-paper';
 
@@ -7,6 +7,7 @@ import Screen from '../../components/common/Screen';
 import PrimaryButton from '../../components/common/PrimaryButton';
 import { endpoints } from '../../services/api';
 import { isSecureStorageAvailable } from '../../services/secureStore';
+import { confirmAction } from '../../utils/confirm';
 import { useAuthStore } from '../../store/authStore';
 import { API_BASE_URL, APP_NAME } from '../../constants/config';
 import { maskCnic, formatPhone, formatDate } from '../../utils/format';
@@ -27,6 +28,7 @@ export default function ProfileScreen() {
 
   const [signingOut, setSigningOut] = useState(false);
   const [secureStorage, setSecureStorage] = useState(null);
+  const [deletion, setDeletion] = useState(null);
 
   // Report honestly on the platform: web has no Keychain/Keystore, and a
   // citizen should not believe their JWT is hardware-encrypted when it is
@@ -41,25 +43,10 @@ export default function ProfileScreen() {
     };
   }, []);
 
-  const handleSignOut = () => {
-    // react-native-web ships `Alert.alert` as a no-op, so on web the button
-    // previously did nothing at all. Use the browser's own confirm there.
-    if (Platform.OS === 'web') {
-      const ok = globalThis.confirm?.(
-        'Sign out of IVVSP? You will need your password and a verification code to sign back in.',
-      );
-      if (ok) confirmSignOut();
-      return;
-    }
-    Alert.alert(
-      'Sign out of IVVSP?',
-      'You will need your password and a verification code to sign back in.',
-      [
-        { text: 'Stay signed in', style: 'cancel' },
-        { text: 'Sign out', style: 'destructive', onPress: confirmSignOut },
-      ],
-    );
-  };
+  const handleSignOut = () => confirmAction({
+    title: 'Sign out of IVVSP?', message: 'You will need your password and a verification code to sign back in.',
+    action: 'Sign out', onConfirm: () => confirmSignOut(),
+  });
 
   const confirmSignOut = async () => {
     setSigningOut(true);
@@ -155,12 +142,21 @@ export default function ProfileScreen() {
       <View style={styles.about}>
         <Text style={styles.appName}>{APP_NAME}</Text>
         <Text style={styles.aboutText}>
-          An official service of the Intelligent Vehicle Verification and
-          Surveillance Platform. In an emergency dial 15.
+          Intelligent Vehicle Verification and Surveillance Platform, a university
+          project with demo data. In an emergency dial 15.
         </Text>
         <Text style={styles.endpoint} selectable>
           {API_BASE_URL}
         </Text>
+      </View>
+
+      <View style={styles.about}>
+        <Text style={styles.aboutText}>
+          {deletion ?? 'You can ask staff to delete your account and everything linked to it.'}
+        </Text>
+        <PrimaryButton label="Ask to delete my data" icon="account-remove-outline" mode="text" compact disabled={Boolean(deletion)} testID="profile-delete"
+          onPress={() => confirmAction({ title: 'Ask to delete your data?', message: 'Staff will contact you by email to confirm before anything is deleted.', action: 'Send request',
+            onConfirm: () => endpoints.requestDeletion().then((r) => setDeletion(r.data.detail), (e) => setDeletion(e?.message)) })} />
       </View>
 
       <PrimaryButton

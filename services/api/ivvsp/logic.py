@@ -5,7 +5,9 @@ Rule engine (run for every accepted detection):
   2. Clone detection  -> same plate seen at another camera faster than physically
                          possible -> High-severity ``clone`` alert (G-02, FR-18)
      Average speed    -> plausible, but above the zone's limit -> Medium ``speed`` alert (FR-04)
-  3. Citizen monitoring -> notify owners of verified, monitored vehicles (FR-14)
+  3. Mismatch         -> the vehicle does not look like the one registered with that plate ->
+                         Medium or Low ``plate_mismatch`` alert
+  4. Citizen monitoring -> notify owners of verified, monitored vehicles (FR-14)
 """
 from __future__ import annotations
 
@@ -15,13 +17,14 @@ import hashlib
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, UploadFile, status
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
-from . import audit
-from .common import display_plate, haversine_km
+from . import audit, outbox
+from .common import display_plate, haversine_km, normalize_plate
 from .config import get_settings
 from .deps import can, zone_scope
 from .models import (
@@ -38,6 +41,7 @@ from .models import (
     Gate,
     GateEvent,
     Notification,
+    RegistryVehicle,
     Report,
     Role,
     Severity,
@@ -49,6 +53,8 @@ from .models import (
     Zone,
 )
 from .realtime import hub
+
+LOCAL_TZ = ZoneInfo("Asia/Karachi")
 
 ALLOWED_UPLOADS = {
     "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/heic": ".heic",
@@ -175,6 +181,9 @@ def notify(db: Session, user_ids: set[uuid.UUID], *, kind: str, title: str, body
             "id": str(n.id), "kind": kind, "title": title, "body": body,
             "ref_type": ref_type, "ref_id": str(ref_id) if ref_id else None,
         }, user_ids={str(uid)})
+    if kind not in ("report_received", "complaint_received"):      # they have just sent it themselves
+        outbox.push(db, user_ids, title=title, body=body,
+                    data={"kind": kind, "ref_type": ref_type, "ref_id": str(ref_id) if ref_id else None})
 
 
 def zone_managers(db: Session, zone_id: uuid.UUID | None) -> set[uuid.UUID]:
@@ -197,10 +206,12 @@ def detection_dict(d: Detection, watchlist_hit: bool = False) -> dict:
         "plate": d.plate, "plate_display": display_plate(d.plate), "plate_confidence": d.plate_confidence,
         "vehicle_confidence": d.vehicle_confidence, "vehicle_type": d.vehicle_type,
         "vehicle_type_confidence": d.vehicle_type_confidence, "color": d.color,
-        "color_confidence": d.color_confidence, "vehicle_bbox": d.vehicle_bbox, "plate_bbox": d.plate_bbox,
+        "color_confidence": d.color_confidence, "make": d.make, "model": d.model, "model_confidence": d.model_confidence,
+        "body_type": d.body_type, "body_type_confidence": d.body_type_confidence, "vehicle_bbox": d.vehicle_bbox, "plate_bbox": d.plate_bbox,
         "snapshot_url": media_url(d.snapshot_path), "plate_crop_url": media_url(d.plate_crop_path),
         "track_id": d.track_id, "source": d.source, "detected_at": d.detected_at,
-        "watchlist_hit": watchlist_hit,
+        "watchlist_hit": watchlist_hit, "corrected_at": d.corrected_at,
+        "plate_as_read": normalize_plate(d.plate_raw) if d.corrected_at else None,
     }
 
 
@@ -216,6 +227,8 @@ def alert_dict(a: Alert) -> dict:
         "camera_id": a.detection.camera_id if a.detection is not None else None,
         "vehicle_type": a.detection.vehicle_type if a.detection is not None else None,
         "vehicle_color": a.detection.color if a.detection is not None else None,
+        "vehicle_make": a.detection.make if a.detection is not None else None,
+        "vehicle_model": a.detection.model if a.detection is not None else None,
         "camera_name": (a.detection.camera.name if a.detection is not None
                         else a.details.get("camera") or a.details.get("camera_b")),
     }
@@ -245,12 +258,51 @@ def raise_alert(db: Session, *, alert_type: AlertType, severity: Severity, title
     audit.record(db, "alert.created", resource_type="alert", resource_id=alert.id, actor_role="system",
                  details={"type": alert_type.value, "severity": severity.value, "plate": plate})
     hub.publish("alert.created", _json(alert_dict(alert)), zone_id=zone_id)
+    outbox.emit(db, "alert.created", alert_event(alert), zone_id=zone_id)
     recipients = zone_managers(db, zone_id) | (extra_recipients or set())
     if alert.assigned_to:
         recipients.add(alert.assigned_to)
     notify(db, recipients, kind="alert", title=f"[{severity.value.upper()}] {title}",
            body=f"Plate {display_plate(plate) or 'unknown'}", ref_type="alert", ref_id=alert.id)
     return alert
+
+
+def alert_event(a: Alert) -> dict:
+    """What a webhook receives. Pictures are left out: opening them needs an account here."""
+    d = alert_dict(a)
+    return {**{k: d[k] for k in ("id", "alert_type", "severity", "status", "title", "plate", "zone_id", "camera_id",
+                                 "camera_name", "vehicle_type", "vehicle_color", "created_at")},
+            "details": {k: v for k, v in a.details.items() if k not in ("snapshot_path", "seen_in")}}
+
+
+def senior_staff(db: Session, zone_id: uuid.UUID | None) -> set[uuid.UUID]:
+    """Who an alert is escalated to: the platform owner and the admins of the zone's society."""
+    society = select(Zone.society_id).where(Zone.id == zone_id).scalar_subquery()
+    return set(db.scalars(select(User.id).where(User.is_active.is_(True), or_(
+        User.role == Role.SUPER_ADMIN, and_(User.role == Role.SOCIETY_ADMIN, User.society_id == society)))).all())
+
+
+def escalate(db: Session, alerts: list[Alert], *, note: str | None, actor: User | None = None) -> None:
+    """Hand alerts to senior staff. Each person gets one message, however many alerts there are."""
+    told: dict[uuid.UUID, list[Alert]] = {}
+    seniors: dict[uuid.UUID | None, set[uuid.UUID]] = {}
+    for a in alerts:
+        before, a.status = a.status, AlertStatus.ESCALATED
+        a.admin_action = f"escalate by {actor.name if actor else 'System'}" + (f": {note}" if note else "")
+        if actor is None:
+            audit.record(db, "alert.escalate", resource_type="alert", resource_id=a.id, actor_role="system",
+                         details={"from": before.value, "to": a.status.value, "note": note})
+        outbox.emit(db, "alert.escalated", {**alert_event(a), "note": note}, zone_id=a.zone_id)
+        if a.zone_id not in seniors:
+            seniors[a.zone_id] = senior_staff(db, a.zone_id)
+        for uid in seniors[a.zone_id] - ({actor.id} if actor else set()):
+            told.setdefault(uid, []).append(a)
+    text = note or f"Escalated by {actor.name if actor else 'the system'}"
+    for uid, mine in told.items():
+        one = mine[0]
+        notify(db, {uid}, kind="alert_escalated", ref_type="alert", ref_id=one.id,
+               title=(f"Escalated: {one.title}" if len(mine) == 1 else f"{len(mine)} alerts were escalated")[:200],
+               body=text[:1].upper() + text[1:])
 
 
 REPEAT_NOTIFY_AFTER = timedelta(minutes=30)
@@ -270,11 +322,12 @@ def alert_or_repeat(db: Session, *, alert_type: AlertType, zone_id: uuid.UUID, p
     if open_alert is None:
         return raise_alert(db, alert_type=alert_type, zone_id=zone_id, plate=plate, detection=detection,
                            extra_recipients=extra_recipients,
-                           details={**details, "sightings": 1, "last_seen_at": seen.isoformat(),
+                           details={**details, "sightings": 1, "seen_in": [str(detection.id)], "last_seen_at": seen.isoformat(),
                                     "last_camera": camera.name}, **kwargs)
     d = dict(open_alert.details)
     last = datetime.fromisoformat(d["last_seen_at"]) if d.get("last_seen_at") else open_alert.created_at
     d["sightings"] = d.get("sightings", 1) + 1
+    d["seen_in"] = (d.get("seen_in", []) + [str(detection.id)])[-20:]      # see corrections.py
     if seen >= last:                                       # an edge device may deliver older sightings later
         d.update(last_seen_at=seen.isoformat(), last_camera=camera.name, last_detection_id=str(detection.id))
     if "speed_kmh" in details and details["speed_kmh"] > d.get("speed_kmh", 0):
@@ -321,8 +374,67 @@ def _threshold(zone: Zone, key: str, default: float) -> float:
 
 def trusted_plate_of(det: Detection, zone: Zone) -> str | None:
     """The plate, if it was read well enough for this zone's rules."""
+    if det.corrected_at is not None:                       # a person read it from the picture
+        return det.plate
     min_conf = _threshold(zone, "min_plate_confidence", 0.0)
     return det.plate if det.plate and (det.plate_confidence or 0) >= min_conf else None
+
+
+# Colours that one car can show in different light, so a difference inside a group says nothing
+COLOUR_GROUPS = [{"white", "silver", "grey", "beige"}, {"black", "grey"}, {"black", "blue"}, {"grey", "blue"},
+                 {"red", "maroon", "orange", "brown"}, {"brown", "beige", "yellow", "orange"}, {"black", "brown", "maroon"},
+                 {"green", "grey"}, {"green", "black"}]
+MISMATCH_PLATE_CONF = 0.8      # below this, a misread plate is more likely than a wrong vehicle
+MISMATCH_TYPE_CONF = 0.7
+MISMATCH_COLOUR_CONF = 0.7
+MISMATCH_MAKE_CONF = 0.9
+NAMED_MODELS = {"cuore", "hijet", "mira", "v2", "x-pv", "br-v", "city", "civic", "grace", "vezel", "sportage", "alto", "bolan",
+                "carry", "cultus", "every", "khyber", "liana", "margalla", "mehran", "swift", "wagon r", "aqua", "axio",
+                "corolla", "fortuner", "hiace", "hilux", "land cruiser", "passo", "prado", "premio", "prius", "vitz"}
+# Checked on 653 labelled vehicles (Vehicle-Rear Set01, one frame each) against their true type and colour: at these
+# limits no false type difference and 2 false colour differences. The colour reader is this sure of only 4% of
+# vehicles, so few real colour differences are caught until it is replaced.
+
+
+def vehicle_differences(det: Detection, record: RegistryVehicle) -> list[str]:
+    """What clearly differs between the vehicle seen and the plate's record: "type", "make" and "colour".
+
+    Only a motorcycle against anything else counts as a different type: the detector mixes up vans, pickups and SUVs.
+    """
+    out = []
+    if det.vehicle_type and (det.vehicle_type_confidence or 0) >= MISMATCH_TYPE_CONF and (
+            (det.vehicle_type.lower() == "motorcycle") != (record.body_type.lower() == "motorcycle")):
+        out.append("type")
+    # Only for records of a model that the camera can name: it may give an unknown model the name of a similar one
+    if (det.make and (det.model_confidence or 0) >= MISMATCH_MAKE_CONF and record.model.lower() in NAMED_MODELS
+            and det.make.lower() != record.make.lower()):
+        out.append("make")
+    seen, known = (det.color or "").lower(), record.color.lower().replace("gray", "grey")
+    names = set().union(*COLOUR_GROUPS)
+    if (seen in names and known in names and seen != known and (det.color_confidence or 0) >= MISMATCH_COLOUR_CONF
+            and not any({seen, known} <= g for g in COLOUR_GROUPS)):
+        out.append("colour")
+    return out
+
+
+def mismatch_rule(db: Session, det: Detection, camera: Camera, zone: Zone, plate: str) -> None:
+    """A plate on the wrong vehicle: moved from another car, or copied."""
+    if det.corrected_at is None and (det.plate_confidence or 0) < MISMATCH_PLATE_CONF:
+        return
+    record = db.scalar(select(RegistryVehicle).where(RegistryVehicle.plate == plate))
+    differs = vehicle_differences(det, record) if record else []
+    if not differs:
+        return
+    seen = " ".join(x for x in (det.color.lower() if "colour" in differs else None,
+                                f"{det.make} {det.model}" if "make" in differs else (det.vehicle_type or "").lower()) if x)
+    alert_or_repeat(db, alert_type=AlertType.PLATE_MISMATCH, zone_id=zone.id, plate=plate, detection=det, camera=camera,
+                    severity=Severity.MEDIUM if {"type", "make"} & set(differs) else Severity.LOW,
+                    title=f"{display_plate(plate)} is registered to a {record.color.lower()} {record.make} "
+                          f"{record.model}, but the camera saw a {seen}"[:200],
+                    details={"camera": camera.name, "zone": zone.name, "differs": differs,
+                             "seen": {"type": det.vehicle_type, "make": det.make, "model": det.model, "color": det.color},
+                             "registered": {"make": record.make, "model": record.model, "color": record.color,
+                                            "type": record.body_type}, "plate_confidence": det.plate_confidence})
 
 
 def run_detection_rules(db: Session, det: Detection, camera: Camera, zone: Zone) -> bool:
@@ -391,13 +503,18 @@ def run_detection_rules(db: Session, det: Detection, camera: Camera, zone: Zone)
                                      "seconds_apart": round(hours * 3600, 1),
                                      "speed_kmh": round(speed, 1), "limit_kmh": limit, "advisory": True})
 
-    # 3. Citizen vehicle monitoring
+    # 3. The vehicle against the plate's registration record
+    mismatch_rule(db, det, camera, zone, trusted_plate)
+
+    # 4. Citizen vehicle monitoring. A corrected plate can be hours old, and "was seen" would then mislead.
+    if det.corrected_at is not None and datetime.now(timezone.utc) - det.detected_at > timedelta(hours=1):
+        return hit
     owners = db.scalars(select(CitizenVehicle.owner_id).where(
         CitizenVehicle.plate == trusted_plate, CitizenVehicle.monitoring_enabled.is_(True),
         CitizenVehicle.verification == VehicleVerification.VERIFIED)).all()
     if owners:
         notify(db, set(owners), kind="vehicle_sighting",
                title=f"Your vehicle {display_plate(trusted_plate)} was seen",
-               body=f"Detected in {zone.name} at {det.detected_at:%Y-%m-%d %H:%M} UTC",
+               body=f"Detected in {zone.name} on {det.detected_at.astimezone(LOCAL_TZ):%d %b at %H:%M}",
                ref_type="detection", ref_id=det.id)
     return hit
