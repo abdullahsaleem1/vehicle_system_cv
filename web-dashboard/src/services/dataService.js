@@ -347,6 +347,10 @@ export const safetyService = {
   warn: (plate, message) => http.post(path(E.driverWarning, { plate: B.apiPlate(plate) }), { message: message || null }),
   roads: (days) => http.get(E.dangerousRoads, { days }),
 };
+export const sosService = {
+  get: (id) => http.get(path(E.sos, { id })),
+  incident: (id) => http.post(path(E.sosIncident, { id })),
+};
 export const contactService = {
   list: () => http.get(E.contacts),
   update: (id, d) => http.patch(path(E.contact, { id }), d),

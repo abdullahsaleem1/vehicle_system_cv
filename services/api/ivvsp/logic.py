@@ -265,7 +265,7 @@ def raise_alert(db: Session, *, alert_type: AlertType, severity: Severity, title
     if alert.assigned_to:
         recipients.add(alert.assigned_to)
     notify(db, recipients, kind="alert", title=f"[{severity.value.upper()}] {title}",
-           body=f"Plate {display_plate(plate) or 'unknown'}", ref_type="alert", ref_id=alert.id)
+           body=f"Plate {display_plate(plate)}" if plate else "No plate", ref_type="alert", ref_id=alert.id)
     return alert
 
 

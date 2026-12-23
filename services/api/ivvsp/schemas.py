@@ -31,6 +31,7 @@ from .models import (
     VisitStatus,
     WatchReason,
     WatchStatus,
+    SosKind,
 )
 
 CNIC_PATTERN = r"^\d{5}-?\d{7}-?\d$"
@@ -649,6 +650,57 @@ class IncidentOut(ORM):
     case_number: str | None = None
     created_by_name: str | None = None
     created_at: datetime
+
+
+class SosLocation(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+    accuracy_m: float | None = Field(None, ge=0)
+
+
+class SosIn(BaseModel):
+    kind: SosKind = SosKind.OTHER
+    lat: float | None = Field(None, ge=-90, le=90, description="Leave lat and lng out if the phone gives no location")
+    lng: float | None = Field(None, ge=-180, le=180)
+    accuracy_m: float | None = Field(None, ge=0)
+    note: str | None = Field(None, max_length=500)
+
+    @model_validator(mode="after")
+    def _both(self):
+        if (self.lat is None) != (self.lng is None):
+            raise ValueError("Give both lat and lng, or neither")
+        return self
+
+
+class SosOut(BaseModel):
+    id: uuid.UUID
+    reference: str
+    kind: SosKind
+    status: str = Field(description="sent, unanswered (after 2 minutes), accepted or closed")
+    covered: bool = Field(description="False: the caller is outside the area that this system covers")
+    located: bool
+    safe: bool
+    created_at: datetime
+    accepted_at: datetime | None
+
+
+class SosStaffOut(SosOut):
+    caller_name: str
+    caller_phone: str | None
+    caller_home: str | None
+    lat: float | None
+    lng: float | None
+    accuracy_m: float | None
+    located_at: datetime | None
+    note: str | None
+    place: str
+    zone_id: uuid.UUID | None
+    alert_id: uuid.UUID
+    alert_status: AlertStatus
+    accepted_by_name: str | None
+    closed_at: datetime | None
+    outcome: str | None
+    incident_id: uuid.UUID | None
 
 
 class IncidentCaseIn(BaseModel):

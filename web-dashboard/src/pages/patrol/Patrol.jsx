@@ -45,7 +45,7 @@ const Patrol = () => {
   const byUrgency = (a, b) => RANK[a.severity] - RANK[b.severity] || b.ts - a.ts;
   const nearest = me && order === 'nearest';
   const list = alerts.filter((a) => a.status !== 'Closed' && now - a.ts < DAY)
-    .map((a) => { const c = camera[a.cameraId]; return { ...a, place: c, distance: me && c ? km(me, c) : null }; })
+    .map((a) => { const c = camera[a.cameraId] || (a.details.lat != null ? { lat: a.details.lat, lng: a.details.lng } : null); return { ...a, place: c, distance: me && c ? km(me, c) : null }; })
     .sort((a, b) => (nearest ? (a.distance ?? 1e9) - (b.distance ?? 1e9) || byUrgency(a, b) : byUrgency(a, b)));
   const openCases = cases.filter((c) => c.status !== 'Closed');
   const upload = async () => {

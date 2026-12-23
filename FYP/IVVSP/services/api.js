@@ -359,6 +359,15 @@ export const endpoints = {
     },
   },
 
+  // SOS: { id, reference, kind, status: sent | unanswered | accepted | closed, covered, located, safe }
+  sos: {
+    open: async () => ok((await api.get('/citizen/sos')).data),
+    get: async (id) => ok((await api.get(`/citizen/sos/${id}`)).data),
+    call: async ({ kind, point }) => ok((await api.post('/citizen/sos', { kind, ...point })).data),
+    location: async ({ id, point }) => ok((await api.post(`/citizen/sos/${id}/location`, point)).data),
+    safe: async (id) => ok((await api.post(`/citizen/sos/${id}/safe`)).data),
+  },
+
   // FR-14: personal vehicle monitoring
   vehicles: {
     mine: async () => {

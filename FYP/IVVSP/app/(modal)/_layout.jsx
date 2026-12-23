@@ -43,6 +43,7 @@ export default function ModalLayout() {
       }}
     >
       <Stack.Screen name="profile" options={{ title: t('My Profile') }} />
+      <Stack.Screen name="sos" options={{ title: t('Call for Help') }} />
       <Stack.Screen name="notifications" options={{ title: t('Notifications') }} />
       <Stack.Screen name="invite-visitor" options={{ title: t('Invite a Visitor') }} />
       <Stack.Screen name="plate-scanner" options={{ title: t('Scan Number Plate') }} />

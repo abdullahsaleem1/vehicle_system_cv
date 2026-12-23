@@ -31,7 +31,8 @@ from .metrics import RateLimiter, metrics
 from .models import AlertType, Evidence, Role
 from .realtime import Client, hub
 from .routers import (alerts, auth, cases, citizen, detections, edge, gates, governance, incidents, notifications,
-                      public, review, safety, users, watchlist, webhooks, zones)
+                      public, review, safety, sos, users, watchlist, webhooks, zones)
+from .sos import escalate_unanswered
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("ivvsp")
@@ -57,6 +58,9 @@ async def _maintenance_loop() -> None:
             with SessionLocal() as db:
                 if await asyncio.to_thread(_locked, db):
                     await asyncio.to_thread(close_overdue_visits, db)
+            with SessionLocal() as db:
+                if await asyncio.to_thread(_locked, db):
+                    await asyncio.to_thread(escalate_unanswered, db)
             if settings.alert_escalation_minutes > 0:
                 with SessionLocal() as db:
                     if await asyncio.to_thread(_locked, db):
@@ -187,7 +191,7 @@ app.add_middleware(CORSMiddleware, allow_origins=settings.cors_list, allow_crede
 
 
 for r in (auth, users, zones, detections, alerts, watchlist, cases, citizen, review, notifications,
-          governance, edge, gates, webhooks, public, incidents, safety):
+          governance, edge, gates, webhooks, public, incidents, safety, sos):
     app.include_router(r.router)
 
 
