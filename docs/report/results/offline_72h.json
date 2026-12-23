@@ -1,0 +1,9 @@
+{
+ "hours": 72,
+ "events": 6000,
+ "queue_gb": 0.71,
+ "killed_while_sending": 2,
+ "left_in_queue": 0,
+ "minutes_to_send": 1.1,
+ "run": "6baf409b"
+}

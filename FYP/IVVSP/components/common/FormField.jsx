@@ -1,7 +1,9 @@
 import { forwardRef } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { TextInput, HelperText, Text } from 'react-native-paper';
+import { TextInput } from 'react-native-paper';
+import { HelperText, Text } from '../../i18n/Text';
 import { palette, radius, spacing } from '../../constants/colors';
+import { t, textStart } from '../../i18n';
 
 /**
  * Labelled text input with inline validation (FR-01, FR-10, FR-12–15).
@@ -55,7 +57,7 @@ const FormField = forwardRef(function FormField(
         error={hasError}
         multiline={multiline}
         numberOfLines={multiline ? numberOfLines : 1}
-        placeholder={placeholder}
+        placeholder={t(placeholder)}
         placeholderTextColor={palette.slate300}
         left={left}
         right={right}
@@ -64,12 +66,12 @@ const FormField = forwardRef(function FormField(
         activeOutlineColor={palette.blue600}
         outlineStyle={styles.outline}
         style={multiline ? styles.multiline : styles.input}
-        contentStyle={multiline ? styles.multilineContent : styles.inputContent}
+        contentStyle={[multiline ? styles.multilineContent : styles.inputContent, textStart()]}
         accessibilityLabel={
-          required && label ? `${label}, required` : accessibleName
+          required && label ? t('{label}, required', { label: t(label) }) : t(accessibleName)
         }
         // Announce the error to screen readers as it appears.
-        accessibilityHint={hasError ? error : helperText}
+        accessibilityHint={t(hasError ? error : helperText)}
         {...textInputProps}
       />
 
@@ -101,7 +103,7 @@ const styles = StyleSheet.create({
   outline: { borderRadius: radius.md },
   multiline: { backgroundColor: palette.white, fontSize: 15 },
   multilineContent: { paddingTop: spacing.md, paddingHorizontal: spacing.md, textAlignVertical: 'top' },
-  helper: { marginTop: spacing.xs, marginLeft: spacing.xs },
+  helper: { marginTop: spacing.xs, marginStart: spacing.xs },
 });
 
 export default FormField;

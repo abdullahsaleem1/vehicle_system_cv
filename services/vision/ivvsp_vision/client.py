@@ -63,6 +63,8 @@ class ApiClient:
 
     def post_anomaly(self, payload: dict) -> dict | None:
         r = self.s.post(self._url("/ingest/anomalies"), json=payload, timeout=self.timeout)
+        if r.status_code >= 500:
+            r.raise_for_status()                 # the server is in trouble: the edge agent keeps it and tries again
         if r.status_code >= 400:
             log.warning("anomaly rejected (%s): %s", r.status_code, r.text[:300])
             return None

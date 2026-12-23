@@ -1,5 +1,7 @@
 import { ScrollView, View, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
-import { Text, Icon } from 'react-native-paper';
+import { Icon } from 'react-native-paper';
+import { Text } from '../../i18n/Text';
+import LanguageSwitch from '../common/LanguageSwitch';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { palette, spacing } from '../../constants/colors';
@@ -38,7 +40,8 @@ export default function AuthShell({
       <View style={[styles.brandBand, { paddingTop: insets.top + spacing.md }]}>
         <View style={styles.bandInner}>
           <Icon source={icon} size={18} color="rgba(255,255,255,0.92)" />
-          <Text style={styles.bandWordmark}>IVVSP</Text>
+          <Text style={[styles.bandWordmark, styles.bandGrow]}>IVVSP</Text>
+          <LanguageSwitch onColour />
         </View>
       </View>
 
@@ -56,7 +59,7 @@ export default function AuthShell({
           <Icon source="shield-check-outline" size={64} color={palette.green800} />
           <Text style={styles.wordmark}>IVVSP</Text>
           <Text style={styles.brandSub}>
-            Intelligent Vehicle Verification &{'\n'}Surveillance Platform
+            {'Intelligent Vehicle Verification &\nSurveillance Platform'}
           </Text>
           <Text style={styles.tagline}>
             Safer Roads | Safer Communities | A Smarter Pakistan
@@ -94,6 +97,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: 3,
   },
+  bandGrow: { flex: 1 },
 
   scroll: {
     width: '100%',

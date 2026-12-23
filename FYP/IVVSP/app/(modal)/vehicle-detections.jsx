@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { Icon, SegmentedButtons, Text } from 'react-native-paper';
+import { Icon, SegmentedButtons } from 'react-native-paper';
+import { Text } from '../../i18n/Text';
 
+import Segments from '../../components/common/Segments';
 import Screen from '../../components/common/Screen';
 import PrimaryButton from '../../components/common/PrimaryButton';
 import { EmptyState, ErrorState, LoadingState } from '../../components/common/States';
@@ -10,6 +12,7 @@ import { useVehicleDetections } from '../../hooks/queries';
 import { assetUrl } from '../../constants/config';
 import { palette, radius, spacing } from '../../constants/colors';
 import { formatDateTime, formatRelative, humanizeEnum } from '../../utils/format';
+import { t } from '../../i18n';
 
 /**
  * ANPR detection history for one monitored vehicle (FR-14).
@@ -83,14 +86,14 @@ export default function VehicleDetectionsScreen() {
         </View>
       ) : null}
 
-      <SegmentedButtons
+      <Segments
         value={filter}
         onValueChange={setFilter}
         style={styles.segmented}
         buttons={[
-          { value: 'alerts', label: 'Alerts', icon: 'bell-alert-outline' },
-          { value: 'all', label: 'All sightings', icon: 'format-list-bulleted' },
-          { value: 'zones', label: 'By zone', icon: 'map-marker-multiple-outline' },
+          { value: 'alerts', label: t('Alerts'), icon: 'bell-alert-outline' },
+          { value: 'all', label: t('All sightings'), icon: 'format-list-bulleted' },
+          { value: 'zones', label: t('By zone'), icon: 'map-marker-multiple-outline' },
         ]}
       />
 
@@ -179,7 +182,7 @@ function ZoneBreakdown({ detections }) {
               <Icon source="map-marker-outline" size={14} color={palette.slate500} />
               <Text style={styles.zoneName}>{entry.zone}</Text>
               {entry.alerts > 0 ? (
-                <Text style={styles.zoneAlerts}>{entry.alerts} flagged</Text>
+                <Text style={styles.zoneAlerts}>{t('{count} flagged', { count: entry.alerts })}</Text>
               ) : null}
               <Text style={styles.zoneCount}>{entry.count}</Text>
             </View>
@@ -196,7 +199,7 @@ function ZoneBreakdown({ detections }) {
                 ]}
               />
             </View>
-            <Text style={styles.zoneLast}>Most recent {formatRelative(entry.last)}</Text>
+            <Text style={styles.zoneLast}>{t('Most recent {when}', { when: formatRelative(entry.last) })}</Text>
           </View>
         ))}
     </View>
@@ -215,9 +218,8 @@ function DetectionRow({ detection }) {
       style={[styles.row, isAlert && styles.rowAlert]}
       accessibilityRole="button"
       accessibilityState={{ expanded }}
-      accessibilityLabel={`${isAlert ? 'Flagged sighting' : 'Sighting'} at ${
-        detection.camera?.name ?? detection.cameraName ?? 'an IVVSP camera'
-      }, ${formatDateTime(capturedAt)}`}
+      accessibilityLabel={[t(isAlert ? 'Flagged sighting' : 'Sighting'), detection.camera?.name ?? detection.cameraName ?? t('IVVSP camera'),
+        formatDateTime(capturedAt)].join(', ')}
       testID={`detection-${detection.id ?? capturedAt}`}
     >
       <View style={[styles.rowIcon, { backgroundColor: isAlert ? palette.amber100 : palette.blue50 }]}>
@@ -251,7 +253,7 @@ function DetectionRow({ detection }) {
 
         {detection.confidence != null ? (
           <Text style={styles.rowConfidence}>
-            Match confidence {Math.round(detection.confidence)}%
+            {t('Match confidence {percent}%', { percent: Math.round(detection.confidence) })}
           </Text>
         ) : null}
 
@@ -262,7 +264,7 @@ function DetectionRow({ detection }) {
                 source={{ uri: assetUrl(snapshotUrl) }}
                 style={styles.snapshot}
                 resizeMode="cover"
-                accessibilityLabel={`Camera snapshot from ${detection.camera?.name ?? 'the camera'}`}
+                accessibilityLabel={t('Camera snapshot from {camera}', { camera: detection.camera?.name ?? t('the camera') })}
               />
             ) : (
               <Text style={styles.expandedNote}>
@@ -277,12 +279,12 @@ function DetectionRow({ detection }) {
 
             {detection.speed != null ? (
               <Text style={styles.expandedNote}>
-                Recorded speed {detection.speed} km/h
+                {t('Recorded speed {speed} km/h', { speed: detection.speed })}
               </Text>
             ) : null}
 
             <Text style={styles.expandedNote}>
-              Reference {detection.reference ?? detection.id ?? '—'}
+              {t('Reference {number}', { number: detection.reference ?? detection.id ?? '—' })}
             </Text>
           </View>
         ) : null}
@@ -390,7 +392,7 @@ const styles = StyleSheet.create({
   zoneHead: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   zoneName: { flex: 1, fontSize: 13, fontWeight: '700', color: palette.slate900 },
   zoneAlerts: { fontSize: 11, color: palette.amber600, fontWeight: '700' },
-  zoneCount: { fontSize: 13, fontWeight: '800', color: palette.slate900, minWidth: 26, textAlign: 'right' },
+  zoneCount: { fontSize: 13, fontWeight: '800', color: palette.slate900, minWidth: 26, textAlign: 'center' },
   barTrack: {
     height: 8,
     borderRadius: 4,

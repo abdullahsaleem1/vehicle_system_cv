@@ -104,6 +104,7 @@ const unwrap = (res) => (res.data && typeof res.data === 'object' && 'data' in r
 
 export const http = {
   get: (url, params) => api.get(url, { params }).then(unwrap),
+  file: (url) => api.get(url, { responseType: 'blob', timeout: 0 }).then((res) => res.data),
   post: (url, body, config) => api.post(url, body, config).then(unwrap),
   put: (url, body) => api.put(url, body).then(unwrap),
   patch: (url, body) => api.patch(url, body).then(unwrap),

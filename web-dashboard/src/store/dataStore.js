@@ -93,7 +93,7 @@ const emptyState = () => ({
   zones: [], cameras: [], users: [], watchlist: [], alerts: [], detections: [], cases: [], reports: [], auditLogs: [],
   consents: [], notifications: [], edgeBuffer: {}, seq: {},
   settings: {
-    retention: { detections: 90, caseExtraDays: 180, reports: 365, auditLogs: 1825 },
+    retention: { detections: 90, caseExtraDays: 180, reports: 365 },
     anonymization: { cnic: true, phone: true, citizenName: false },
     permissions: JSON.parse(JSON.stringify(DEFAULT_PERMISSIONS)), lastPurge: null,
   },
@@ -498,7 +498,7 @@ const useDataStore = create(
         const s = get();
         const cutoff = Date.now() - s.settings.retention.detections * DAY;
         const linked = new Set(s.cases.flatMap((cs) => cs.linkedDetectionIds));
-        return s.detections.filter((d) => d.ts < cutoff && !linked.has(d.id)).length;
+        return { detections: s.detections.filter((d) => d.ts < cutoff && !linked.has(d.id)).length, reports: 0, cases: 0 };
       },
       runPurge: () => {
         let removed = 0;
@@ -511,7 +511,7 @@ const useDataStore = create(
           c.log('DATA_PURGE', 'detections', `Purged ${removed} unlinked detection records older than ${s.settings.retention.detections} days`);
           return c.done({ detections: keep, settings: { ...s.settings, lastPurge: { at: Date.now(), removed } } });
         });
-        return removed;
+        return `${removed} records deleted`;
       },
       setConsentStatus: (id, status) => set((s) => {
         const c = ctx(s);

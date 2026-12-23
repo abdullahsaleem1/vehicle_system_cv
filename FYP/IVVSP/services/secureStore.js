@@ -19,6 +19,7 @@ const KEYS = {
   refreshToken: `${NAMESPACE}.refreshToken`,
   user: `${NAMESPACE}.user`,
   lastPlate: `${NAMESPACE}.lastPlate`,
+  language: `${NAMESPACE}.language`,
 };
 
 /**
@@ -137,6 +138,15 @@ export async function saveLastPlate(plate) {
 
 export async function getLastPlate() {
   return read(KEYS.lastPlate);
+}
+
+/** The chosen language stays after signing out. */
+export async function saveLanguage(code) {
+  await write(KEYS.language, code);
+}
+
+export async function getLanguage() {
+  return read(KEYS.language);
 }
 
 /** Wipe everything on sign-out. Must be complete — a stale token is a risk. */

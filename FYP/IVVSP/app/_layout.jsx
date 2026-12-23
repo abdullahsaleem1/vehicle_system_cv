@@ -8,6 +8,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { useLanguage } from '../i18n';
 import { startPush } from '../services/push';
 import IVVSPTheme from '../constants/theme';
 import { palette } from '../constants/colors';
@@ -68,12 +69,14 @@ function SplashGate({ children }) {
 
 export default function RootLayout() {
   const status = useAuthStore((state) => state.status);
+  const { language, restore } = useLanguage();
   const hydrate = useAuthStore((state) => state.hydrate);
 
   // Restore the persisted session exactly once, on mount.
+  // The language comes first, so that no English screen shows before an Urdu one.
   useEffect(() => {
-    hydrate();
-  }, [hydrate]);
+    restore().finally(hydrate);
+  }, [restore, hydrate]);
 
   const isAuthenticated = status === AUTH_STATUS.AUTHENTICATED;
 
@@ -83,6 +86,8 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={styles.root}>
+      {/* The browser version reads `dir`, phones read the style */}
+      <View key={language} dir={language === 'ur' ? 'rtl' : 'ltr'} style={[styles.root, { direction: language === 'ur' ? 'rtl' : 'ltr' }]}>
       <SafeAreaProvider>
         <PaperProvider theme={IVVSPTheme}>
           <QueryClientProvider client={queryClient}>
@@ -111,6 +116,7 @@ export default function RootLayout() {
           </QueryClientProvider>
         </PaperProvider>
       </SafeAreaProvider>
+      </View>
     </GestureHandlerRootView>
   );
 }

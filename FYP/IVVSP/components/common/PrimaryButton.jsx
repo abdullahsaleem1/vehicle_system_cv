@@ -1,6 +1,7 @@
 import { StyleSheet } from 'react-native';
 import { Button } from 'react-native-paper';
 import { palette, radius, spacing } from '../../constants/colors';
+import { mirrored, t } from '../../i18n';
 
 /**
  * Primary action button.
@@ -49,7 +50,7 @@ export default function PrimaryButton({
       loading={loading}
       icon={icon}
       testID={testID}
-      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityLabel={t(accessibilityLabel ?? label)}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       style={[
@@ -59,7 +60,7 @@ export default function PrimaryButton({
         mode === 'text' && styles.text,
         style,
       ]}
-      contentStyle={[compact ? styles.compactContent : styles.content, contentStyle]}
+      contentStyle={[compact ? styles.compactContent : styles.content, contentStyle, mirrored() && styles.mirrored]}
       labelStyle={[compact ? styles.compactLabel : styles.label, labelStyle]}
       textColor={
         textColor ??
@@ -72,7 +73,7 @@ export default function PrimaryButton({
             : colors.ink)
       }
     >
-      {label}
+      {t(label)}
     </Button>
   );
 }
@@ -100,5 +101,7 @@ const styles = StyleSheet.create({
   compactContent: { height: 42 },
   label: { fontWeight: '700', fontSize: 16, letterSpacing: 0.3 },
   compactLabel: { fontWeight: '700', fontSize: 14, letterSpacing: 0.2 },
+  // The icon stays before the label: Paper gives it the right margins only in this combination
+  mirrored: { direction: 'ltr', flexDirection: 'row-reverse' },
   block: { marginTop: spacing.lg },
 });

@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Icon, Text } from 'react-native-paper';
+import { Icon } from 'react-native-paper';
+import { Text } from '../../i18n/Text';
 
 import Screen from '../../components/common/Screen';
 import PrimaryButton from '../../components/common/PrimaryButton';
@@ -9,6 +10,7 @@ import { useMarkNotificationsRead, useNotifications } from '../../hooks/queries'
 import { notificationRoute } from '../../services/push';
 import { palette, radius, spacing } from '../../constants/colors';
 import { formatRelative } from '../../utils/format';
+import { t } from '../../i18n';
 
 const ICONS = {
   vehicle_sighting: 'car-search', vehicle_verification: 'card-account-details-outline', visitor_arrived: 'account-arrow-right',
@@ -40,7 +42,7 @@ export default function NotificationsScreen() {
       ) : null}
       {items.map((item) => (
         <Pressable key={item.id} onPress={() => open(item)} accessibilityRole="button"
-          accessibilityLabel={`${item.read ? '' : 'Unread. '}${item.title}. ${item.body}`}
+          accessibilityLabel={`${item.read ? '' : t('Unread. ')}${t(item.title)}. ${t(item.body)}`}
           style={[styles.row, !item.read && styles.unread]}>
           <Icon source={ICONS[item.kind] ?? 'bell-outline'} size={22} color={item.read ? palette.slate500 : palette.blue600} />
           <View style={styles.text}>

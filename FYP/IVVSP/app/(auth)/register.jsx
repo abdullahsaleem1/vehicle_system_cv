@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Pressable, View, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Text, ProgressBar, TextInput, Checkbox } from 'react-native-paper';
+import { ProgressBar, TextInput, Checkbox } from 'react-native-paper';
+import { Text } from '../../i18n/Text';
 
 import AuthShell from '../../components/auth/AuthShell';
 import FormField from '../../components/common/FormField';
@@ -19,6 +20,7 @@ import {
   normalizePhone,
 } from '../../utils/validation';
 import { palette, spacing } from '../../constants/colors';
+import { forwardIcon, t, textStart } from '../../i18n';
 
 /**
  * Self-registration (FR-01).
@@ -118,7 +120,7 @@ export default function RegisterScreen() {
         </View>
         <PrimaryButton
           label="Go to sign in"
-          icon="arrow-right"
+          icon={forwardIcon('arrow')}
           onPress={() => router.replace('/(auth)/login')}
           style={styles.successAction}
           testID="register-goto-login"
@@ -199,7 +201,7 @@ export default function RegisterScreen() {
           <TextInput.Icon
             icon={showPassword ? 'eye-off-outline' : 'eye-outline'}
             onPress={() => setShowPassword((v) => !v)}
-            accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+            accessibilityLabel={showPassword ? t('Hide password') : t('Show password')}
             forceTextInputFocus={false}
           />
         }
@@ -220,12 +222,12 @@ export default function RegisterScreen() {
       ) : null}
 
       <Checkbox.Item
-        label="I agree that IVVSP stores my CNIC and phone number (encrypted) to verify my vehicles and reports, as described in the privacy notice."
+        label={t('I agree that IVVSP stores my CNIC and phone number (encrypted) to verify my vehicles and reports, as described in the privacy notice.')}
         status={consent ? 'checked' : 'unchecked'}
         onPress={() => { setConsent((v) => !v); if (formError) setFormError(''); }}
         position="leading"
         mode="android"
-        labelStyle={styles.consentText}
+        labelStyle={[styles.consentText, textStart()]}
         style={styles.consent}
         testID="register-consent"
       />
@@ -251,7 +253,7 @@ const styles = StyleSheet.create({
   successText: { color: palette.green600, fontSize: 14, lineHeight: 21 },
   successAction: { marginTop: spacing.xs },
   consent: { paddingHorizontal: 0 },
-  consentText: { fontSize: 13, lineHeight: 19, textAlign: 'left', color: palette.slate700 },
+  consentText: { fontSize: 13, lineHeight: 19, color: palette.slate700 },
   strengthRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: -spacing.xs },
   strengthBar: { flex: 1, height: 5, borderRadius: 3 },
   strengthText: { fontSize: 12, color: palette.slate500, width: 64, textAlign: 'right' },

@@ -16,6 +16,8 @@ const out = join(here, process.env.OUT_DIR || 'dist');
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const txt = esc;
+/** The residents' portal, opened in the language of the page. */
+const portal = (c, path = '') => `${PORTAL}/${path}${c.lang === 'ur' ? '?lang=ur' : ''}`;
 
 function page(c, file, title, description, body) {
   const root = c.lang === 'en' ? '' : '../';
@@ -40,12 +42,12 @@ ${alt}
 <a class="logo" href="./" dir="ltr">IVVSP</a>
 <nav id="nav" aria-label="${txt(c.menu)}">${nav}</nav>
 <a class="lang" href="${c.other.href}${file === 'index.html' ? '' : file}" lang="${c.other.lang}" hreflang="${c.other.lang}">${c.other.label}</a>
-<a class="btn small" href="${PORTAL}/">${txt(c.signIn)}</a>
+<a class="btn small" href="${portal(c)}">${txt(c.signIn)}</a>
 <button class="burger" type="button" aria-expanded="false" aria-controls="nav">${txt(c.menu)}</button>
 </div></header>
 <main id="main">${body}</main>
 <footer><div class="wrap foot"><div><p class="logo" dir="ltr">IVVSP</p><p>${txt(c.foot.about)}</p><p><strong>${txt(c.foot.emergency)}</strong></p></div>
-<nav aria-label="${txt(c.foot.links)}">${file === 'index.html' ? '' : `<a href="./">${txt(c.home)}</a>`}${nav}<a href="${PORTAL}/">${txt(c.signIn)}</a></nav></div></footer>
+<nav aria-label="${txt(c.foot.links)}">${file === 'index.html' ? '' : `<a href="./">${txt(c.home)}</a>`}${nav}<a href="${portal(c)}">${txt(c.signIn)}</a></nav></div></footer>
 </body></html>
 `;
 }
@@ -58,13 +60,13 @@ function home(c) {
   const field = (id, attrs) => `<label for="d-${id}">${txt(f[id])}</label><input id="d-${id}" name="${id}" ${attrs}>`;
   return `
 <section class="hero"><div class="wrap hero-text"><h1>${txt(c.hero.h)}</h1><p class="lead">${txt(c.hero.p)}</p>
-<p class="acts"><a class="btn light" href="${PORTAL}/">${txt(c.hero.a)}</a><a class="btn line" href="#demo">${txt(c.hero.b)}</a></p></div>
+<p class="acts"><a class="btn light" href="${portal(c)}">${txt(c.hero.a)}</a><a class="btn line" href="#demo">${txt(c.hero.b)}</a></p></div>
 ${scene(c)}</section>
 
 <section id="how" class="wrap"><h2>${txt(c.how.h)}</h2><ol class="road">${c.how.steps.map(([h, p]) => `<li><h3>${txt(h)}</h3><p>${txt(p)}</p></li>`).join('')}</ol></section>
 
 <section id="residents" class="tint"><div class="wrap split"><div><h2>${txt(c.residents.h)}</h2><p class="lead">${txt(c.residents.p)}</p><div class="stackd">${pairs(c.residents.list)}</div>
-<p class="acts"><a class="btn" href="${PORTAL}/register">${txt(c.residents.a)}</a></p></div>
+<p class="acts"><a class="btn" href="${portal(c, 'register')}">${txt(c.residents.a)}</a></p></div>
 <div class="phones" dir="ltr"><img src="${root}img/track.webp" width="780" height="1080" alt="${txt(c.residents.imgs[0])}"><img src="${root}img/visitors.webp" width="780" height="1300" loading="lazy" alt="${txt(c.residents.imgs[1])}"></div></div></section>
 
 <section id="societies" class="wrap"><h2>${txt(c.societies.h)}</h2><p class="lead">${txt(c.societies.p)}</p>
@@ -94,7 +96,7 @@ function transparency(c) {
 <section class="hero plain"><div class="wrap hero-text"><h1>${txt(t.h)}</h1><p class="lead">${txt(t.p)}</p></div>
 <div class="wrap" id="live" data-none="${txt(t.none)}"><p class="wait">${txt(t.loading)}</p><dl class="figures" hidden>${t.live.map(([k, l]) => `<div><dd data-k="${k}"></dd><dt>${txt(l)}</dt></div>`).join('')}</dl><p class="asof" hidden>${txt(t.asOf)} <span></span></p></div></section>
 <section class="wrap grid2">${t.sections.map(([h, l]) => `<div><h2>${txt(h)}</h2><ul>${l.map((x) => `<li>${txt(x)}</li>`).join('')}</ul></div>`).join('')}</section>
-<section class="tint"><div class="wrap narrow"><h2>${txt(t.del.h)}</h2><p>${txt(t.del.p)}</p><p class="acts"><a class="btn" href="${PORTAL}/">${txt(t.del.a)}</a></p></div></section>`;
+<section class="tint"><div class="wrap narrow"><h2>${txt(t.del.h)}</h2><p>${txt(t.del.p)}</p><p class="acts"><a class="btn" href="${portal(c)}">${txt(t.del.a)}</a></p></div></section>`;
 }
 
 rmSync(out, { recursive: true, force: true });

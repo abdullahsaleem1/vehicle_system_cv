@@ -145,7 +145,7 @@ export const buildSeed = () => {
   }).reverse();
 
   const settings = {
-    retention: { detections: 90, caseExtraDays: 180, reports: 365, auditLogs: 730 },
+    retention: { detections: 90, caseExtraDays: 180, reports: 365 },
     anonymization: { cnic: true, phone: true, citizenName: false },
     permissions: JSON.parse(JSON.stringify(DEFAULT_PERMISSIONS)),
     lastPurge: null,

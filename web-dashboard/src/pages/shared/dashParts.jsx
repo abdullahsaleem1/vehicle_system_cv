@@ -41,7 +41,7 @@ export const LatestDetection = ({ detections, onViewAll, title = 'Latest Detecti
         <>
           <div style={{ flex: 1, minHeight: 170, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '14px 0', borderRadius: 8, background: 'var(--surface-2)', border: '1px solid var(--border)', paddingInline: 12 }}>
             <button type="button" className="arrow-btn" onClick={prev} aria-label="Previous read"><LeftOutlined /></button>
-            <div key={cur.id} className="slide-in" role="button" tabIndex={0} style={{ textAlign: 'center', cursor: 'pointer', minWidth: 0 }} onClick={() => setOpen(cur)} onKeyDown={(e) => e.key === 'Enter' && setOpen(cur)}>
+            <div key={cur.id} className="slide-in" data-help="One sighting" role="button" tabIndex={0} style={{ textAlign: 'center', cursor: 'pointer', minWidth: 0 }} onClick={() => setOpen(cur)} onKeyDown={(e) => e.key === 'Enter' && setOpen(cur)}>
               {cur.plate ? <PlateBadge plate={cur.plate} size={0.92} /> : <Pill tone="warning" style={{ fontSize: 14, padding: '8px 16px' }}>Plate unreadable · Re-ID {cur.reidMatch}</Pill>}
               <div style={{ marginTop: 12 }}><VehicleChip color={cur.color} type={cur.type} name={cur.name} /></div>
               <div className="card-sub" style={{ marginTop: 4 }}>{Math.min(slide, recent.length - 1) + 1} of {recent.length} recent reads</div>

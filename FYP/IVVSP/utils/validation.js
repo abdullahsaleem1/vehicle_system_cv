@@ -4,6 +4,8 @@
  * so screens can render errors inline without extra mapping code.
  */
 
+import { t } from '../i18n';
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /** CNIC is 13 digits: 5 - 7 - 1 (the trailing digit is a check character). */
@@ -116,16 +118,16 @@ export function validateVehicleYear(raw) {
   const max = new Date().getFullYear() + 1;
   if (!Number.isInteger(year)) return 'Enter a valid year, for example 2022.';
   if (year < 1900) return 'Enter a valid year.';
-  if (year > max) return `Year cannot be later than ${max}.`;
+  if (year > max) return t('Year cannot be later than {year}.', { year: max });
   return null;
 }
 
 /** Description length guard used across FR-12 / FR-13 / FR-15. */
 export function validateDescription(raw, { required = true, min = 10, label = 'Description' } = {}) {
   const value = (raw ?? '').toString().trim();
-  if (!value) return required ? `${label} is required.` : null;
-  if (value.length < min) return `${label} must be at least ${min} characters.`;
-  if (value.length > 2000) return `${label} must be 2000 characters or fewer.`;
+  if (!value) return required ? t('{label} is required.', { label: t(label) }) : null;
+  if (value.length < min) return t('{label} must be at least {count} characters.', { label: t(label), count: min });
+  if (value.length > 2000) return t('{label} must be 2000 characters or fewer.', { label: t(label) });
   return null;
 }
 

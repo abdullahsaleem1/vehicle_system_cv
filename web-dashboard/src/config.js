@@ -52,7 +52,7 @@ export const ENDPOINTS = {
   detections: '/detections', describe: '/detections/describe', detectionPlate: '/detections/:id/plate', vehicle: '/vehicles/:plate', similar: '/detections/:id/similar', vehiclePath: '/vehicles/:plate/path',
   alerts: '/alerts', alertAction: '/alerts/:id/actions',
   cases: '/cases', case: '/cases/:id', caseStatus: '/cases/:id/status', caseAssign: '/cases/:id/assign',
-  caseNotes: '/cases/:id/notes', caseEvidence: '/cases/:id/evidence', caseLinks: '/cases/:id/links',
+  caseArchive: '/cases/:id/archive', caseNotes: '/cases/:id/notes', caseEvidence: '/cases/:id/evidence', caseLinks: '/cases/:id/links',
   reports: '/review/reports', reportReview: '/review/reports/:id',
   complaints: '/review/complaints', complaintReview: '/review/complaints/:id',
   watchlist: '/watchlist', watchItem: '/watchlist/:id',

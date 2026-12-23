@@ -38,7 +38,7 @@ export const getMenu = (user) => {
   const base = ROLE_BASE[user.role];
   return ITEMS
     .filter((i) => user.permissions?.[i.module])
-    .map((i) => ({ key: `${base}/${i.path}`, icon: i.icon, group: i.group, label: user.role === 'officer' && i.officerLabel ? i.officerLabel : i.label }));
+    .map((i) => ({ key: `${base}/${i.path}`, module: i.module, icon: i.icon, group: i.group, label: user.role === 'officer' && i.officerLabel ? i.officerLabel : i.label }));
 };
 
 // Where a user lands: the dashboard, or for roles without one the first page they may open
@@ -48,7 +48,8 @@ export const homePath = (user) => getMenu(user)[0]?.key || '/unauthorized';
 export const getMenuGroups = (user) => {
   const flat = getMenu(user);
   const groups = [];
-  flat.forEach(({ group, ...item }) => {
+  // eslint-disable-next-line no-unused-vars -- `module` is ours, and the menu would put it on the page
+  flat.forEach(({ group, module, ...item }) => {
     let g = groups.find((x) => x.label === group);
     if (!g) { g = { type: 'group', key: `g-${group}`, label: group, children: [] }; groups.push(g); }
     g.children.push(item);

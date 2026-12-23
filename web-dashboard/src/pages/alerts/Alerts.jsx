@@ -73,10 +73,10 @@ const Alerts = () => {
       <Card>
         <div className="toolbar">
           <Input allowClear prefix={<SearchOutlined />} placeholder="Search plate or alert ID" style={{ width: 220 }} value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
-          <Select value={f.status} onChange={(v) => setF({ ...f, status: v })} style={{ width: 150 }} options={[{ value: 'open', label: 'All open' }, { value: 'all', label: 'All statuses' }, ...['New', 'Acknowledged', 'Escalated', 'Closed'].map((s) => ({ value: s }))]} />
-          <Select value={f.severity} onChange={(v) => setF({ ...f, severity: v })} style={{ width: 140 }} options={[{ value: 'all', label: 'All severities' }, { value: 'high', label: 'High' }, { value: 'medium', label: 'Medium' }, { value: 'low', label: 'Low' }]} />
-          <Select value={f.type} onChange={(v) => setF({ ...f, type: v })} style={{ width: 170 }} options={[{ value: 'all', label: 'All types' }, ...Object.entries(ALERT_TYPES).map(([value, label]) => ({ value, label }))]} />
-          {zones.length > 1 && <Select value={f.zone} onChange={(v) => setF({ ...f, zone: v })} style={{ width: 130 }} options={[{ value: 'all', label: 'All zones' }, ...zones.map((z) => ({ value: z.id, label: z.name }))]} />}
+          <Select aria-label="Filter by status" value={f.status} onChange={(v) => setF({ ...f, status: v })} style={{ width: 150 }} options={[{ value: 'open', label: 'All open' }, { value: 'all', label: 'All statuses' }, ...['New', 'Acknowledged', 'Escalated', 'Closed'].map((s) => ({ value: s }))]} />
+          <Select aria-label="Filter by severity" value={f.severity} onChange={(v) => setF({ ...f, severity: v })} style={{ width: 140 }} options={[{ value: 'all', label: 'All severities' }, { value: 'high', label: 'High' }, { value: 'medium', label: 'Medium' }, { value: 'low', label: 'Low' }]} />
+          <Select aria-label="Filter by type" value={f.type} onChange={(v) => setF({ ...f, type: v })} style={{ width: 170 }} options={[{ value: 'all', label: 'All types' }, ...Object.entries(ALERT_TYPES).map(([value, label]) => ({ value, label }))]} />
+          {zones.length > 1 && <Select aria-label="Filter by zone" value={f.zone} onChange={(v) => setF({ ...f, zone: v })} style={{ width: 130 }} options={[{ value: 'all', label: 'All zones' }, ...zones.map((z) => ({ value: z.id, label: z.name }))]} />}
         </div>
         <Table rowKey="id" size="middle" columns={columns} dataSource={rows} pagination={{ pageSize: 10, showSizeChanger: false }} scroll={{ x: 900 }}
           onRow={(a) => ({ onClick: () => setSel(a.id), className: 'clickable-row' })} locale={{ emptyText: 'No alerts match these filters' }} />

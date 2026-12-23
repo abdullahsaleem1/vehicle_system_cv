@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 
 import { endpoints } from './api';
+import { t } from '../i18n';
 
 /**
  * Phone notifications through Expo's push service (FR-04, FR-14).
@@ -37,7 +38,7 @@ export function startPush(open) {
     try {
       if (Platform.OS === 'android') {     // must exist before Android 13+ will show the permission question
         await Notifications.setNotificationChannelAsync('default', {
-          name: 'Vehicle and report updates', importance: Notifications.AndroidImportance.HIGH,
+          name: t('Vehicle and report updates'), importance: Notifications.AndroidImportance.HIGH,
         });
       }
       let { granted, canAskAgain } = await Notifications.getPermissionsAsync();

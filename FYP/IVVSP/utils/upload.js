@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import { File } from 'expo-file-system';
 import { UPLOAD_LIMITS } from '../constants/config';
+import { t } from '../i18n';
 
 /**
  * Multipart upload helpers (FR-12, FR-13, FR-14, FR-15).
@@ -68,7 +69,7 @@ export function validateAsset(asset, limit = UPLOAD_LIMITS.photo) {
 
   const size = asset.fileSize;
   if (typeof size === 'number' && size > limit.maxSizeMb * 1024 * 1024) {
-    return `Each file must be ${limit.maxSizeMb} MB or smaller.`;
+    return t('Each file must be {size} MB or smaller.', { size: limit.maxSizeMb });
   }
 
   const mimeType = asset.mimeType ?? guessMimeType(asset.fileName ?? asset.uri);
@@ -87,7 +88,7 @@ export function partitionAssets(incoming, existing, limit = UPLOAD_LIMITS.photo)
 
   for (const asset of incoming ?? []) {
     if (kept.length >= limit.maxCount) {
-      rejectedReason = `You can attach up to ${limit.maxCount} files.`;
+      rejectedReason = t('You can attach up to {count} files.', { count: limit.maxCount });
       break;
     }
     const message = validateAsset(asset, limit);

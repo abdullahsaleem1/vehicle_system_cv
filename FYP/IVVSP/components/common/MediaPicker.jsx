@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { ActivityIndicator, Icon, Text } from 'react-native-paper';
+import { ActivityIndicator, Icon } from 'react-native-paper';
+import { Text } from '../../i18n/Text';
 
 import PrimaryButton from './PrimaryButton';
 import { InlineError } from './States';
@@ -9,6 +10,7 @@ import { UPLOAD_LIMITS } from '../../constants/config';
 import { palette, radius, spacing } from '../../constants/colors';
 import { partitionAssets } from '../../utils/upload';
 import { formatFileSize } from '../../utils/format';
+import { t } from '../../i18n';
 
 /**
  * Multi-media evidence picker (FR-12, FR-13, FR-14, FR-15).
@@ -138,7 +140,7 @@ export default function MediaPicker({
                 hitSlop={8}
                 style={styles.remove}
                 accessibilityRole="button"
-                accessibilityLabel={`Remove attachment ${index + 1} of ${value.length}`}
+                accessibilityLabel={t('Remove attachment {number} of {count}', { number: index + 1, count: value.length })}
                 testID={`${testID}-remove-${index}`}
               >
                 <Icon source="close" size={14} color={palette.white} />
@@ -180,10 +182,9 @@ export default function MediaPicker({
 
       <Text style={styles.helper}>
         {helperText ??
-          `Up to ${limit.maxCount} files, ${limit.maxSizeMb} MB each${
-            allowVideo ? ', video up to 30 seconds' : ''
-          }.`}
-        {remaining < limit.maxCount ? ` ${remaining} remaining.` : ''}
+          t(allowVideo ? 'Up to {count} files, {size} MB each, video up to 30 seconds.' : 'Up to {count} files, {size} MB each.',
+            { count: limit.maxCount, size: limit.maxSizeMb })}
+        {remaining < limit.maxCount ? ` ${t('{count} remaining.', { count: remaining })}` : ''}
       </Text>
 
       {error ? <InlineError message={error} /> : null}
@@ -260,7 +261,7 @@ const styles = StyleSheet.create({
   remove: {
     position: 'absolute',
     top: 4,
-    right: 4,
+    end: 4,
     width: 22,
     height: 22,
     borderRadius: 11,

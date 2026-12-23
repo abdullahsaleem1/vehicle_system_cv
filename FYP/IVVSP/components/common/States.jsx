@@ -1,5 +1,6 @@
 import { View, StyleSheet } from 'react-native';
-import { ActivityIndicator, Text, Icon } from 'react-native-paper';
+import { ActivityIndicator, Icon } from 'react-native-paper';
+import { Text } from '../../i18n/Text';
 import PrimaryButton from './PrimaryButton';
 import { palette, spacing } from '../../constants/colors';
 

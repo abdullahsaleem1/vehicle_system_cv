@@ -49,10 +49,10 @@ const Cases = () => {
       <Card>
         <div className="toolbar">
           <Input allowClear prefix={<SearchOutlined />} placeholder="Search case ID or title" style={{ width: 230 }} value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
-          <Select value={f.status} onChange={(v) => setF({ ...f, status: v })} style={{ width: 150 }} options={[{ value: 'all', label: 'All statuses' }, { value: 'active', label: 'All active' }, ...['Open', 'Re-opened', 'In Progress', 'Under Review', 'Closed'].map((s) => ({ value: s }))]} />
-          <Select value={f.priority} onChange={(v) => setF({ ...f, priority: v })} style={{ width: 140 }} options={[{ value: 'all', label: 'All priorities' }, ...PRIORITIES.map((s) => ({ value: s }))]} />
-          <Select value={f.type} onChange={(v) => setF({ ...f, type: v })} style={{ width: 170 }} options={[{ value: 'all', label: 'All types' }, ...CASE_TYPES.map((s) => ({ value: s }))]} />
-          {zones.length > 1 && <Select value={f.zone} onChange={(v) => setF({ ...f, zone: v })} style={{ width: 130 }} options={[{ value: 'all', label: 'All zones' }, ...zones.map((z) => ({ value: z.id, label: z.name }))]} />}
+          <Select aria-label="Filter by status" value={f.status} onChange={(v) => setF({ ...f, status: v })} style={{ width: 150 }} options={[{ value: 'all', label: 'All statuses' }, { value: 'active', label: 'All active' }, ...['Open', 'Re-opened', 'In Progress', 'Under Review', 'Closed'].map((s) => ({ value: s }))]} />
+          <Select aria-label="Filter by priority" value={f.priority} onChange={(v) => setF({ ...f, priority: v })} style={{ width: 140 }} options={[{ value: 'all', label: 'All priorities' }, ...PRIORITIES.map((s) => ({ value: s }))]} />
+          <Select aria-label="Filter by type" value={f.type} onChange={(v) => setF({ ...f, type: v })} style={{ width: 170 }} options={[{ value: 'all', label: 'All types' }, ...CASE_TYPES.map((s) => ({ value: s }))]} />
+          {zones.length > 1 && <Select aria-label="Filter by zone" value={f.zone} onChange={(v) => setF({ ...f, zone: v })} style={{ width: 130 }} options={[{ value: 'all', label: 'All zones' }, ...zones.map((z) => ({ value: z.id, label: z.name }))]} />}
         </div>
         <Table rowKey="id" size="middle" columns={columns} dataSource={rows} pagination={{ pageSize: 10, showSizeChanger: false }} scroll={{ x: 800 }}
           onRow={(c) => ({ onClick: () => nav(`${base}/cases/${c.id}`), className: 'clickable-row' })} locale={{ emptyText: officer ? 'No cases are assigned to you.' : 'No cases match these filters' }} />

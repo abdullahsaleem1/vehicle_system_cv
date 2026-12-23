@@ -1,0 +1,57 @@
+name: Checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: {POSTGRES_USER: ivvsp, POSTGRES_PASSWORD: ivvsp, POSTGRES_DB: ivvsp_test}
+        ports: ["5433:5432"]
+        options: --health-cmd "pg_isready -U ivvsp" --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.12", cache: pip, cache-dependency-path: services/api/requirements.txt}
+      - run: pip install -r services/api/requirements.txt opencv-python-headless
+      - run: python scripts/init_env.py && sed -i "s#^IVVSP_DATABASE_URL=.*#IVVSP_DATABASE_URL=postgresql+psycopg://ivvsp:ivvsp@127.0.0.1:5433/ivvsp#" .env
+        working-directory: services/api
+      - run: python -m pytest
+        working-directory: services/api
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: {node-version: 22, cache: npm, cache-dependency-path: "web-dashboard/package-lock.json\nFYP/IVVSP/package-lock.json"}
+      - run: npm ci && npx eslint src && npx vite build
+        working-directory: web-dashboard
+      - run: npm ci && npm run check-translations && npx expo export -p web --output-dir /tmp/app
+        working-directory: FYP/IVVSP
+      - run: node build.mjs
+        working-directory: marketing-site
+
+  server:
+    # The whole server from nothing: images, database, certificates and one real sign-in
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      # GitHub's own proxy has port 443 of 127.0.0.2, so the server cannot take every address here
+      - env: {LISTEN: "127.0.0.1:"}
+        run: python3 deploy/setup.py && docker compose -f deploy/compose.yaml up -d --build
+      - run: python3 deploy/check.py --new-admin
+      - if: failure()
+        run: sudo ss -ltnp; docker compose -f deploy/compose.yaml logs --tail 80

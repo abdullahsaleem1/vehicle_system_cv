@@ -1,3 +1,5 @@
+import { dateLocale, isolate, t } from '../i18n';
+
 /**
  * Presentation helpers.
  *
@@ -13,20 +15,14 @@
 export function formatDateTime(value) {
   const date = toDate(value);
   if (!date) return '—';
-  return date.toLocaleString(undefined, {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  return `${formatDate(date)}${t(', ')}${formatTime(date)}`;
 }
 
 /** Date only: `2 Mar 2026`. */
 export function formatDate(value) {
   const date = toDate(value);
   if (!date) return '—';
-  return date.toLocaleDateString(undefined, {
+  return date.toLocaleDateString(dateLocale(), {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -37,7 +33,7 @@ export function formatDate(value) {
 export function formatTime(value) {
   const date = toDate(value);
   if (!date) return '—';
-  return date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  return isolate(date.toLocaleTimeString(dateLocale(), { hour: 'numeric', minute: '2-digit' }));
 }
 
 /**
@@ -50,16 +46,16 @@ export function formatRelative(value) {
 
   const seconds = Math.floor((Date.now() - date.getTime()) / 1000);
   if (seconds < 0) return formatDate(date); // clock skew / future-dated record
-  if (seconds < 60) return 'just now';
+  if (seconds < 60) return t('just now');
 
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 60) return t('{count}m ago', { count: minutes });
 
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return t('{count}h ago', { count: hours });
 
   const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}d ago`;
+  if (days < 7) return t('{count}d ago', { count: days });
 
   return formatDate(date);
 }
@@ -121,12 +117,12 @@ export function humanizeEnum(value) {
   const raw = (value ?? '').toString();
   if (!raw) return '';
   if (/\s/.test(raw)) return raw;
-  return raw
+  return t(raw
     .toLowerCase()
     .split('_')
     .filter(Boolean)
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
+    .join(' '));
 }
 
 function toDate(value) {

@@ -69,7 +69,7 @@ const Result = ({ plate, reason, hours }) => {
             <Timeline style={{ marginTop: 6, maxHeight: 340, overflowY: 'auto', paddingTop: 6 }} items={[...sightings].reverse().slice(0, 50).map((s) => ({
               color: 'blue',
               content: (
-                <button type="button" onClick={() => setOpen(s)} style={{ all: 'unset', cursor: 'pointer', fontSize: 13 }}>
+                <button type="button" data-help="One sighting" onClick={() => setOpen(s)} style={{ all: 'unset', cursor: 'pointer', fontSize: 13 }}>
                   <b style={{ color: 'var(--text)' }}>{s.cameraName}</b> <span className="card-sub">· {s.zoneName}</span>
                   <div className="card-sub" style={{ fontSize: 11.5 }}>{fmtDateTime(s.ts)} · <VehicleChip color={s.color} type={s.type} name={s.name} /> · {s.correctedAt ? 'plate typed by staff' : `${Math.round(s.confidence * 100)}%`}</div>
                 </button>),

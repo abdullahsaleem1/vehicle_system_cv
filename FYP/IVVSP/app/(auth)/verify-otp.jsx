@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { View, Pressable, StyleSheet } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Text } from 'react-native-paper';
+import { Text } from '../../i18n/Text';
 
 import AuthShell from '../../components/auth/AuthShell';
 import FormField from '../../components/common/FormField';
@@ -11,6 +11,7 @@ import { endpoints, unwrap } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
 import { validateOtp } from '../../utils/validation';
 import { palette, spacing } from '../../constants/colors';
+import { t } from '../../i18n';
 
 const OTP_LENGTH = 6;
 const RESEND_COOLDOWN_SECONDS = 30;
@@ -138,8 +139,8 @@ export default function VerifyOtpScreen() {
       title={userId ? 'Verify your email' : 'Enter your sign-in code'}
       subtitle={
         maskedDestination
-          ? `Enter the ${OTP_LENGTH}-digit code sent to ${maskedDestination}.`
-          : `Enter the ${OTP_LENGTH}-digit code we sent you.`
+          ? t('Enter the {digits}-digit code sent to {address}.', { digits: OTP_LENGTH, address: maskedDestination })
+          : t('Enter the {digits}-digit code we sent you.', { digits: OTP_LENGTH })
       }
       icon="message-badge-outline"
       footer={
@@ -148,12 +149,12 @@ export default function VerifyOtpScreen() {
           disabled={secondsLeft > 0}
           accessibilityRole="button"
           accessibilityLabel={
-            secondsLeft > 0 ? `Resend available in ${secondsLeft} seconds` : 'Resend code'
+            secondsLeft > 0 ? t('Resend available in {seconds} seconds', { seconds: secondsLeft }) : t('Resend code')
           }
           hitSlop={12}
         >
           <Text style={[styles.footerLink, secondsLeft > 0 && styles.footerLinkDim]}>
-            {secondsLeft > 0 ? `Resend code in ${secondsLeft}s` : 'Resend code'}
+            {secondsLeft > 0 ? t('Resend code in {seconds}s', { seconds: secondsLeft }) : 'Resend code'}
           </Text>
         </Pressable>
       }
@@ -173,7 +174,7 @@ export default function VerifyOtpScreen() {
       ) : null}
 
       <FormField
-        label={`${OTP_LENGTH}-digit code`}
+        label={t('{digits}-digit code', { digits: OTP_LENGTH })}
         value={otp}
         onChangeText={(text) => {
           const digits = text.replace(/\D/g, '').slice(0, OTP_LENGTH);
@@ -201,7 +202,7 @@ export default function VerifyOtpScreen() {
           />
         ))}
         <Text style={styles.attemptsText}>
-          {locked ? 'Attempts exhausted' : `${5 - attempts} attempts remaining`}
+          {locked ? 'Attempts exhausted' : t('{count} attempts remaining', { count: 5 - attempts })}
         </Text>
       </View>
 
@@ -233,7 +234,7 @@ const styles = StyleSheet.create({
     backgroundColor: palette.slate200,
   },
   attemptDotUsed: { backgroundColor: palette.red600 },
-  attemptsText: { fontSize: 12, color: palette.slate500, marginLeft: spacing.xs },
+  attemptsText: { fontSize: 12, color: palette.slate500, marginStart: spacing.xs },
   devHint: {
     backgroundColor: palette.amber100,
     borderRadius: 10,

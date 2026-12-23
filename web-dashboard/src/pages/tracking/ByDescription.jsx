@@ -68,7 +68,7 @@ const ByDescription = () => {
           aria-label="Describe the vehicle" placeholder="For example: red Mehran near Gate 2 last night" style={{ maxWidth: 680 }} />
         <div style={{ marginTop: 12, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <span className="card-sub">Try:</span>
-          {EXAMPLES.map((e) => <button type="button" key={e} className="tag seen-try" onClick={() => search(e)}>{e}</button>)}
+          {EXAMPLES.map((e) => <button type="button" key={e} className="tag seen-try" data-help="Example search" onClick={() => search(e)}>{e}</button>)}
         </div>
       </Card>
       {text ? <Found text={text} /> : <Card><Empty description="Write the colour, make, model or type, and where and when it was seen" /></Card>}

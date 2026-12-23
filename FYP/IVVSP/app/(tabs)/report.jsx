@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Icon, SegmentedButtons, Text } from 'react-native-paper';
+import { Icon, SegmentedButtons } from 'react-native-paper';
+import { Text } from '../../i18n/Text';
 
+import Segments from '../../components/common/Segments';
 import Screen from '../../components/common/Screen';
 import EmergencyCallout from '../../components/common/EmergencyCallout';
 import ReportCard from '../../components/reports/ReportCard';
 import { EmptyState, ErrorState, LoadingState } from '../../components/common/States';
 import { useMyReports } from '../../hooks/queries';
 import { palette, radius, spacing } from '../../constants/colors';
+import { forwardIcon, t } from '../../i18n';
 
 /**
  * Report hub (FR-12, FR-13, FR-15).
@@ -85,12 +88,12 @@ export default function ReportHubScreen() {
       onRefresh={tab === 'tracking' ? reports.refetch : undefined}
       refreshing={reports.isRefetching && reports.isSuccess}
     >
-      <SegmentedButtons
+      <Segments
         value={tab}
         onValueChange={setTab}
         buttons={[
-          { value: 'new', label: 'Make a report', icon: 'plus-circle-outline' },
-          { value: 'tracking', label: 'Track reports', icon: 'clipboard-check-outline' },
+          { value: 'new', label: t('Make a report'), icon: 'plus-circle-outline' },
+          { value: 'tracking', label: t('Track reports'), icon: 'clipboard-check-outline' },
         ]}
         style={styles.segmented}
       />
@@ -138,7 +141,7 @@ export default function ReportHubScreen() {
 
           {reports.isSuccess && list.length > 0 ? (
             <Text style={styles.trackingCount}>
-              {list.length} report{list.length === 1 ? '' : 's'}
+              {list.length === 1 ? t('1 report') : t('{count} reports', { count: list.length })}
             </Text>
           ) : null}
 
@@ -161,10 +164,10 @@ function FlowCard({ flow, onPress, testID }) {
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${flow.title}. ${flow.body} You will need: ${flow.requirement}.`}
+      accessibilityLabel={`${t(flow.title)}. ${t(flow.body)} ${t('You need: {things}', { things: t(flow.requirement) })}`}
       style={({ pressed }) => [
         styles.card,
-        { borderLeftColor: tone.color },
+        { borderStartColor: tone.color },
         pressed && styles.cardPressed,
       ]}
       testID={testID}
@@ -177,17 +180,17 @@ function FlowCard({ flow, onPress, testID }) {
           <Text style={styles.cardTitle}>{flow.title}</Text>
           <View style={styles.requirement}>
             <Icon source="check-circle-outline" size={13} color={palette.slate500} />
-            <Text style={styles.requirementText}>You need: {flow.requirement}</Text>
+            <Text style={styles.requirementText}>{t('You need: {things}', { things: t(flow.requirement) })}</Text>
           </View>
         </View>
-        <Icon source="chevron-right" size={24} color={palette.slate300} />
+        <Icon source={forwardIcon('chevron')} size={24} color={palette.slate300} />
       </View>
 
       <Text style={styles.cardBody}>{flow.body}</Text>
 
       <View style={styles.cardCta}>
         <Text style={[styles.cardCtaText, { color: tone.color }]}>{flow.cta}</Text>
-        <Icon source="arrow-right" size={16} color={tone.color} />
+        <Icon source={forwardIcon('arrow')} size={16} color={tone.color} />
       </View>
     </Pressable>
   );
@@ -205,7 +208,7 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: palette.white,
     borderRadius: radius.md,
-    borderLeftWidth: 4,
+    borderStartWidth: 4,
     padding: spacing.md,
     marginBottom: spacing.md,
     borderWidth: 1,

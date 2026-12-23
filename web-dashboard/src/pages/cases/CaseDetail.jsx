@@ -10,7 +10,7 @@ import { useScoped, useLookups, useUserName, useAction } from '../../hooks/useDa
 import { caseService } from '../../services/dataService';
 import { ROLE_BASE, ALLOWED_EVIDENCE, REPORT_KINDS } from '../../data/constants';
 import { can, worksIn } from '../../utils/access';
-import { fmtDateTime, timeAgo } from '../../utils/format';
+import { fmtDate, fmtDateTime, timeAgo } from '../../utils/format';
 import { downloadCasePdf } from '../../utils/export';
 
 const STEP_OF = { Open: 0, 'Re-opened': 0, 'In Progress': 1, 'Under Review': 2, Closed: 3 };
@@ -95,7 +95,8 @@ const CaseDetail = () => {
           <Button icon={<RollbackOutlined />} onClick={() => { setPrompt('reject'); setText(''); }}>Return for rework</Button>
         </>
       )}
-      {isManager && closed && <Button icon={<RedoOutlined />} onClick={() => { setPrompt('reopen'); setText(''); }}>Re-open</Button>}
+      {isManager && closed && !c.archivedAt && <Button icon={<RedoOutlined />} onClick={() => { setPrompt('reopen'); setText(''); }}>Re-open</Button>}
+      {c.archivedAt && <Button icon={<InboxOutlined />} loading={busy === 'archive'} onClick={() => run(() => caseService.downloadArchive(c.id), { key: 'archive' })}>Archive file</Button>}
       <Button icon={<FilePdfOutlined />} onClick={() => downloadCasePdf(c, { zoneName, nameOf, fmt: fmtDateTime })}>Summary PDF</Button>
     </Space>
   );
@@ -194,6 +195,7 @@ const CaseDetail = () => {
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <span className="mono" style={{ color: 'var(--muted)', fontSize: 13 }}>{c.id}</span><CaseStatusTag status={c.status} /><PriorityTag priority={c.priority} />
+              {c.archivedAt && <Pill tone="neutral">Archived {fmtDate(c.archivedAt)}</Pill>}
               {isOfficer && !mine && <Pill tone="neutral">Read only</Pill>}
             </div>
             <h2 style={{ fontSize: 22, marginTop: 8 }}>{c.title}</h2>

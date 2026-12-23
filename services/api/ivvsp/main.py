@@ -101,8 +101,8 @@ async def lifespan(app: FastAPI):
     media_root()
     if settings.realtime_bus:
         hub.start_bus(engine, engine.url.set(drivername="postgresql").render_as_string(hide_password=False))
-    tasks = [asyncio.create_task(_maintenance_loop()), *(
-        [asyncio.create_task(_outbox_loop())] if settings.outbox_interval_s > 0 else [])]
+    tasks = [asyncio.create_task(loop()) for loop, on in (
+        (_maintenance_loop, settings.maintenance), (_outbox_loop, settings.outbox_interval_s > 0)) if on]
     log.info("IVVSP API %s started (env=%s)", __version__, settings.environment)
     yield
     for task in tasks:

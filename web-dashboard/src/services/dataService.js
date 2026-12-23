@@ -7,6 +7,7 @@ import useDataStore from '../store/dataStore';
 import useAuthStore from '../store/authStore';
 import { http, path, ApiError } from './api';
 import * as B from './backend';
+import { save } from '../utils/export';
 import { USE_MOCK_DATA, ENDPOINTS as E } from '../config';
 
 const store = () => useDataStore.getState();
@@ -129,6 +130,8 @@ const setCaseStatus = async (id, status, extra = {}) => {
   return refreshCase(id);
 };
 export const caseService = {
+  // API mode only: the ZIP of a case whose retention is over
+  downloadArchive: async (id) => save(await http.file(path(E.caseArchive, { id: B.idOf(id) })), `${id}.zip`),
   // API mode: re-read one case in full (no-op in demo mode, where the store already holds everything)
   refresh: (id) => (USE_MOCK_DATA ? Promise.resolve(null) : refreshCase(id)),
   create: (data) => pick(() => store().createCase(data), async () => {
@@ -278,12 +281,13 @@ export const settingsService = {
     () => notSupported('Use the Roles page to change permissions.')),
   resetPermissions: (defaults) => pick(() => store().resetPermissions(defaults),
     () => notSupported('Use the Roles page to change permissions.')),
-  purgePreview: () => pick(() => store().purgePreview(), async () => (await http.get(E.purgePreview))?.detections ?? 0),
+  purgePreview: () => pick(() => store().purgePreview(), () => http.get(E.purgePreview)),
   runPurge: () => pick(() => store().runPurge(), async () => {
     const res = await http.post(E.purge);
-    store().setSettings({ lastPurge: Date.now() });
-    await reloadCollection('detections');
-    return res?.detections_deleted ?? 0;
+    const removed = res.detections_deleted + res.reports_deleted;
+    store().setSettings({ lastPurge: { at: Date.now(), removed } });
+    await Promise.all(['detections', 'reports', 'cases'].map(reloadCollection));
+    return `Records deleted: ${removed}. Cases archived: ${res.cases_archived}`;
   }),
   setConsentStatus: (id, status) => pick(() => store().setConsentStatus(id, status),
     () => notSupported('Consent is granted or withdrawn by the citizen in the mobile app.')),

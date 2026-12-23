@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Checkbox, Text } from 'react-native-paper';
+import { Checkbox } from 'react-native-paper';
+import { Text } from '../../i18n/Text';
 
 import Screen from '../../components/common/Screen';
 import FormField from '../../components/common/FormField';
@@ -13,6 +14,7 @@ import { useCreatePass, useMemberships, useSocieties } from '../../hooks/queries
 import { palette, spacing } from '../../constants/colors';
 import { validatePlate } from '../../utils/plate';
 import { formatDateTime } from '../../utils/format';
+import { dateLocale, t, textStart } from '../../i18n';
 
 const HOUR = 3600_000;
 const LENGTHS = [[3, '3 hours'], [6, '6 hours'], [12, '12 hours'], [24, '1 day'], [72, '3 days'], [168, '1 week'], [720, '30 days']]
@@ -22,7 +24,7 @@ function dayOptions() {
   return Array.from({ length: 14 }, (_, i) => {
     const d = new Date();
     d.setDate(d.getDate() + i);
-    const label = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
+    const label = i === 0 ? t('Today') : i === 1 ? t('Tomorrow') : d.toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'short' });
     return { value: i, label };
   });
 }
@@ -60,7 +62,7 @@ export default function InviteVisitorScreen() {
   const thisHour = new Date().getHours();
   const hours = [
     ...(day === 0 ? [{ value: 'now', label: 'Now' }] : []),
-    ...Array.from({ length: 24 }, (_, h) => ({ value: h, label: new Date(2000, 0, 1, h).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) }))
+    ...Array.from({ length: 24 }, (_, h) => ({ value: h, label: new Date(2000, 0, 1, h).toLocaleTimeString(dateLocale(), { hour: 'numeric', minute: '2-digit' }) }))
       .filter((o) => day > 0 || o.value > thisHour),
   ];
   const from = startOf(day, hour);
@@ -78,13 +80,13 @@ export default function InviteVisitorScreen() {
 
   return (
     <Screen scroll>
-      <FormIntro icon="account-plus" title="Invite a visitor" body={`They are expected at ${home.unit}, ${home.societyName}.`} />
+      <FormIntro icon="account-plus" title="Invite a visitor" body={t('They are expected at {home}, {society}.', { home: home.unit, society: home.societyName })} />
       {create.isError ? <InlineError message={create.error?.message} /> : null}
       {approved.length > 1 ? (
         <SelectField label="Which home?" value={home.id} onValueChange={(v) => { setHomeId(v); setGates([]); }} options={approved.map((m) => ({ value: m.id, label: `${m.unit}, ${m.societyName}` }))} testID="invite-home" />
       ) : null}
       <FormField label="Visitor’s name" required value={name} onChangeText={setName} error={errors.name} maxLength={100} testID="invite-name" />
-      <FormField label="Number plate" required value={plate} onChangeText={(t) => setPlate(t.toUpperCase())} error={errors.plate} placeholder="LEA-1234"
+      <FormField label="Number plate" required value={plate} onChangeText={(text) => setPlate(text.toUpperCase())} error={errors.plate} placeholder="LEA-1234"
         autoCapitalize="characters" autoCorrect={false} maxLength={10} testID="invite-plate" />
       <SelectField label="Day" value={day} onValueChange={(v) => { setDay(v ?? 0); setHour(v ? 9 : 'now'); }} options={dayOptions()} testID="invite-day" />
       <SelectField label="From" value={hour} onValueChange={(v) => setHour(v ?? (day ? 9 : 'now'))} options={hours} testID="invite-hour" />
@@ -95,13 +97,13 @@ export default function InviteVisitorScreen() {
           <Text style={styles.label}>Gates</Text>
           <Text style={styles.hint}>Leave all unticked to allow any gate.</Text>
           {allGates.map((g) => (
-            <Checkbox.Item key={g.id} label={g.name} status={gates.includes(g.id) ? 'checked' : 'unchecked'} color={palette.blue600} style={styles.gate}
+            <Checkbox.Item key={g.id} label={g.name} status={gates.includes(g.id) ? 'checked' : 'unchecked'} color={palette.blue600} style={styles.gate} labelStyle={textStart()}
               onPress={() => setGates((v) => (v.includes(g.id) ? v.filter((x) => x !== g.id) : [...v, g.id]))} />
           ))}
         </View>
       ) : null}
 
-      <Text style={styles.summary}>The pass works from {formatDateTime(from)} to {formatDateTime(until)}.</Text>
+      <Text style={styles.summary}>{t('The pass works from {from} to {until}.', { from: formatDateTime(from), until: formatDateTime(until) })}</Text>
       <FormSubmitButton label="Create pass" icon="check" loading={create.isPending} onPress={submit} testID="invite-submit" />
     </Screen>
   );

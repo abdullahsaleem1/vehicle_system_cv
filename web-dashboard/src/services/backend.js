@@ -118,7 +118,9 @@ export const toApiZone = (d) => {
 // ---------------------------------------------------------------- cameras
 const CAM_STATUS = { online: 'online', degraded: 'degraded', offline: 'offline', offline_caching: 'offline' };
 // a viewing link from GET /cameras/:id/preview: signed by the API and valid for a minute, so it is fetched when needed
-export const previewUrl = (link) => `http://${API_HOST}:${link.port}${link.path}`;
+// On a server with HTTPS the web server passes the camera program's port on (deploy/Caddyfile).
+export const previewUrl = (link) => (API_ORIGIN.startsWith('https:') ? `${API_ORIGIN}/live/${link.port}${link.path}`
+  : `http://${API_HOST}:${link.port}${link.path}`);
 // CAM-01, CAM-02, ... in registration order; a camera keeps its code for the whole session
 let camSeq = 0;
 const cameraCode = (uuid) => (toCode.has(String(uuid)) ? toCode.get(String(uuid))
@@ -276,7 +278,7 @@ export const toDashCase = (c) => {
     linkedAlertIds: linked('alert'), linkedReportIds: [...linked('report'), ...linked('complaint')], linkedDetectionIds: linked('detection'),
     evidence: [...files, ...refs], notes: (c.timeline || []).filter((n) => n.kind === 'note').map((n) => ({ id: String(n.id), by: String(n.author_id), at: ts(n.created_at), text: n.body })),
     timeline: [{ id: `${id}-created`, at: ts(c.created_at), by: String(c.created_by), action: 'Case created', detail: '' }, ...timeline],
-    resolution: c.resolution_notes || '', closedAt: ts(c.closed_at), summary: c.summary || null,
+    resolution: c.resolution_notes || '', closedAt: ts(c.closed_at), archivedAt: ts(c.archived_at), summary: c.summary || null,
   };
 };
 export const toApiCase = (d) => ({
@@ -341,7 +343,7 @@ export const toDashNotification = (n, userId) => ({
 export const toDashSettings = (p) => ({
   retention: {
     detections: p.retention_days?.detections_unlinked ?? 90, caseExtraDays: p.retention_days?.case_linked_after_close ?? 180,
-    reports: p.retention_days?.reports ?? 365, auditLogs: p.retention_days?.audit_logs ?? 1825,
+    reports: p.retention_days?.reports ?? 365,
     notifications: p.retention_days?.notifications ?? 90, gateLog: p.retention_days?.gate_log ?? 90,
   },
   anonymization: {
@@ -352,7 +354,7 @@ export const toDashSettings = (p) => ({
 export const toApiSettings = (s) => ({
   retention_days: {
     detections_unlinked: s.retention.detections, case_linked_after_close: s.retention.caseExtraDays,
-    reports: s.retention.reports, audit_logs: s.retention.auditLogs, notifications: s.retention.notifications ?? 90,
+    reports: s.retention.reports, notifications: s.retention.notifications ?? 90,
     gate_log: s.retention.gateLog ?? 90,
   },
   anonymize: {
