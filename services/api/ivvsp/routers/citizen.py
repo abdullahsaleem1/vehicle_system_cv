@@ -9,7 +9,7 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import audit, voice
+from .. import audit, outbox, voice
 from ..common import display_plate, make_reference, validate_plate, zone_for_point
 from ..db import DB
 from ..deps import require_citizen
@@ -297,6 +297,10 @@ async def create_complaint(
            body=c.description[:140], ref_type="complaint", ref_id=c.id)
     notify(db, {user.id}, kind="complaint_received", title=f"Complaint {c.reference} received",
            body="Your complaint has been routed to the traffic authority.", ref_type="complaint", ref_id=c.id)
+    # Without the citizen's name or contact details: the receiver asks us if it needs them
+    outbox.emit(db, "complaint.created", {
+        "reference": c.reference, "category": category, "plate": p, "description": c.description, "lat": lat, "lng": lng,
+        "address": address, "zone_id": c.zone_id, "created_at": c.created_at}, zone_id=c.zone_id)
     audit.record(db, "citizen.complaint_submitted", actor=user, resource_type="complaint", resource_id=c.id,
                  details={"category": category.value, "voice": has_audio}, request=request)
     db.commit()

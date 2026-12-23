@@ -21,6 +21,7 @@ import re
 import subprocess
 import sys
 import time
+import unicodedata
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
@@ -48,7 +49,9 @@ TTS_SET = [
 
 
 def words(text: str) -> list[str]:
-    text = text.lower()
+    # Marks above and below letters are optional in Urdu, and keyboards type two forms of ye and kaf
+    text = "".join(c for c in unicodedata.normalize("NFKD", text.lower()) if not unicodedata.combining(c))
+    text = text.translate(str.maketrans("\u064a\u0649\u0643\u06c0", "\u06cc\u06cc\u06a9\u06c1"))
     text = re.sub(r"[^\w\s]", " ", text)          # \w keeps Urdu letters as well
     return text.split()
 

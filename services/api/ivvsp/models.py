@@ -67,6 +67,7 @@ class AlertType(str, enum.Enum):
     SPEED = "speed"
     SUSPICIOUS_REPORT = "suspicious_report"
     UNUSUAL_VISIT = "unusual_visit"
+    PLATE_MISMATCH = "plate_mismatch"      # the vehicle does not look like the one the plate belongs to
 
 
 class Severity(str, enum.Enum):
@@ -436,6 +437,9 @@ class Detection(Base):
     client_event_id: Mapped[str | None] = mapped_column(String(80), unique=True)
     detected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # Set when staff typed the plate from the picture; plate_raw keeps what the camera read
+    corrected_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    corrected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     camera: Mapped[Camera] = relationship()
     zone: Mapped[Zone] = relationship()
@@ -690,6 +694,40 @@ class AuditLog(Base):
     chain_seq: Mapped[int | None] = mapped_column(BigInteger, unique=True)
     prev_hash: Mapped[str | None] = mapped_column(String(64))
     hash: Mapped[str | None] = mapped_column(String(64))
+
+
+class Webhook(Base):
+    """Another system that is told about events, e.g. a traffic authority's portal or a society's own software."""
+    __tablename__ = "webhooks"
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(String(100))
+    url: Mapped[str] = mapped_column(String(500))
+    secret_enc: Mapped[str] = mapped_column(Text)
+    events: Mapped[list] = mapped_column(JSONB)
+    society_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("societies.id"))    # None: every zone
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class OutboundMessage(Base):
+    """A phone notification or webhook call waiting to be sent, or its result (see outbox.py)."""
+    __tablename__ = "outbound_messages"
+    __table_args__ = (Index("ix_outbound_due", "status", "next_attempt_at"),
+                      Index("ix_outbound_webhook", "webhook_id", "created_at"))
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    kind: Mapped[str] = mapped_column(String(16))                       # push | webhook
+    webhook_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("webhooks.id", ondelete="CASCADE"))
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    event: Mapped[str] = mapped_column(String(40))
+    payload: Mapped[dict] = mapped_column(JSONB)
+    status: Mapped[str] = mapped_column(String(16), default="pending")  # pending | sent | failed
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    receipt_id: Mapped[str | None] = mapped_column(String(100))         # push: still to be asked about
+    last_error: Mapped[str | None] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class SystemSetting(Base):

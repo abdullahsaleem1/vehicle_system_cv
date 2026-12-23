@@ -1,0 +1,31 @@
+﻿file,language,reference,category
+ur01.m4a,ur,کلمہ چوک پر ایک سفید گاڑی نے سرخ اشارہ توڑ دیا,signal_violation
+ur02.m4a,ur,لبرٹی چوک پر رکشے والے نے ٹریفک سگنل کی پرواہ نہیں کی,signal_violation
+ur03.m4a,ur,جیل روڈ پر ایک موٹر سائیکل اشارہ توڑ کر نکل گئی,signal_violation
+ur04.m4a,ur,شادمان چوک پر ایک بس نے لال بتی پر رکنے کے بجائے گزرنا مناسب سمجھا,signal_violation
+ur05.m4a,ur,ایک کالی گاڑی نے اشارہ بند ہونے کے باوجود سڑک پار کی,signal_violation
+ur06.m4a,ur,کینال روڈ پر دو لڑکے موٹر سائیکل پر ون ویلنگ کر رہے ہیں,reckless_driving
+ur07.m4a,ur,مال روڈ پر ایک بس بہت تیز رفتاری سے چل رہی تھی,reckless_driving
+ur08.m4a,ur,رنگ روڈ پر دو گاڑیاں آپس میں ریس لگا رہی ہیں,reckless_driving
+ur09.m4a,ur,ایک ڈرائیور بہت لاپرواہی سے گاڑی چلا رہا ہے,reckless_driving
+ur10.m4a,ur,سکول کے سامنے ایک ویگن بہت تیز چل رہی تھی,reckless_driving
+ur11.m4a,ur,ہسپتال کے گیٹ کے سامنے ایک ٹرک کھڑا ہے اور راستہ بند ہے,illegal_parking
+ur12.m4a,ur,ہمارے گھر کے سامنے کسی نے غلط پارکنگ کی ہوئی ہے,illegal_parking
+ur13.m4a,ur,ماڈل ٹاؤن میں سکول کے باہر گاڑیاں ڈبل لائن میں کھڑی ہوتی ہیں,illegal_parking
+ur14.m4a,ur,انارکلی بازار میں فٹ پاتھ پر گاڑی کھڑی کر دی گئی ہے,illegal_parking
+ur15.m4a,ur,مسجد کے دروازے پر کسی نے موٹر سائیکل کھڑی کر دی ہے,illegal_parking
+ur16.m4a,ur,فیروزپور روڈ پر میٹرو سٹیشن کے قریب بہت بڑا گڑھا ہے,road_hazard
+ur17.m4a,ur,ایکسپو سینٹر کے پاس حادثہ ہوا ہے اور سڑک بند ہے,road_hazard
+ur18.m4a,ur,سڑک پر تیل گرا ہوا ہے اور موٹر سائیکلیں پھسل رہی ہیں,road_hazard
+ur19.m4a,ur,گلی کے کونے پر مین ہول کا ڈھکن غائب ہے یہ بچوں کے لیے خطرہ ہے,road_hazard
+ur20.m4a,ur,بارش کے بعد انڈر پاس میں پانی کھڑا ہے اور گاڑیاں بند ہو رہی ہیں,road_hazard
+en01.m4a,en,A white car jumped the red light at Kalma Chowk,signal_violation
+en02.m4a,en,A rickshaw driver ignored the traffic signal at Liberty Chowk,signal_violation
+en03.m4a,en,Two boys on a motorcycle are doing one wheeling on Canal Road,reckless_driving
+en04.m4a,en,A bus was driving very fast and overtaking from the wrong side on Mall Road,reckless_driving
+en05.m4a,en,Two cars were racing on the Ring Road last night,reckless_driving
+en06.m4a,en,A truck is parked outside the hospital and is blocking an ambulance,illegal_parking
+en07.m4a,en,Cars are double parked in front of the school gate every morning,illegal_parking
+en08.m4a,en,Someone has parked a van on the footpath near the market,illegal_parking
+en09.m4a,en,There is a big pothole on Ferozepur Road near the metro station,road_hazard
+en10.m4a,en,There was an accident near Expo Centre and the road is blocked,road_hazard

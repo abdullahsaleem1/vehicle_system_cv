@@ -12,10 +12,11 @@ from pathlib import Path
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from . import audit
-from .logic import media_root
+from . import audit, outbox
+from .logic import _json, alert_dict, escalate, media_root
 from .models import (
     Alert,
+    AlertStatus,
     Camera,
     CameraHealth,
     CaseLink,
@@ -87,6 +88,7 @@ def run_purge(db: Session, actor=None) -> dict:
         WatchlistEntry.status == WatchStatus.ACTIVE, WatchlistEntry.expiry_date < date.today())
         .values(status=WatchStatus.EXPIRED)).rowcount or 0
     db.execute(delete(RevokedToken).where(RevokedToken.expires_at < now))
+    outbox.purge(db)
 
     result = {"detections_deleted": len(ids), "snapshots_deleted": files_deleted,
               "notifications_deleted": notif, "visits_deleted": visits, "watchlist_expired": expired, "ran_at": now}
@@ -102,6 +104,20 @@ def close_overdue_visits(db: Session) -> None:
     late, gone = close_overdue(db)
     if late or gone:
         log.info("gate log: %s overstays, %s exits not seen", late, gone)
+
+
+def escalate_unacknowledged(db: Session, minutes: int, now: datetime | None = None) -> int:
+    """Alerts nobody acknowledged in time go to senior staff (FR-04)."""
+    cutoff = (now or datetime.now(timezone.utc)) - timedelta(minutes=minutes)
+    late = db.scalars(select(Alert).where(Alert.status == AlertStatus.NEW, Alert.created_at < cutoff)
+                      .order_by(Alert.created_at).limit(500).with_for_update(skip_locked=True, of=Alert)).all()
+    if late:
+        escalate(db, late, note=f"nobody acknowledged it within {minutes} minutes")
+        db.commit()
+        for a in late:
+            hub.publish("alert.updated", _json(alert_dict(a)), zone_id=a.zone_id)
+        log.info("%s alerts escalated", len(late))
+    return len(late)
 
 
 def mark_stale_cameras(db: Session) -> int:

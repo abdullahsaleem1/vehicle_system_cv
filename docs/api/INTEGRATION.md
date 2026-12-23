@@ -243,6 +243,39 @@ CSV downloads need the bearer header. Fetch them as a blob, or append `?token=` 
 
 ---
 
+### Plates, searches and escalation
+
+| Endpoint | Notes |
+|---|---|
+| `GET /vehicles/{plate}?hours=168&reason=...` | Registration record (demo data, never the owner), watchlist reason and sightings. |
+| `POST /detections/{id}/plate` `{"plate": "LEA-1856"}` | Correct a misread plate (`plates.correct`). Alerts that rest only on the wrong reading are closed, the gate log moves to the new plate and the rules run again. Sends `detection.updated`. |
+
+Every search for one plate (`/vehicles/{plate}`, `/vehicles/{plate}/path`, `/detections?plate=`) is written to the audit
+log. Operators get `422` without a `reason` of at least 5 characters. An alert still `new` after 30 minutes
+(`IVVSP_ALERT_ESCALATION_MINUTES`, 0 turns it off) becomes `escalated`, and the society's admins and the owner are told.
+
+### Webhooks (platform owner)
+
+`POST /webhooks` `{name, url, events, society_id?}` returns the signing `secret` once. `GET /webhooks/events` lists the
+events. Each message is a JSON `POST`: `{"id", "event", "created_at", "data"}`. To check one, compute the hex
+HMAC-SHA256 of `<X-IVVSP-Timestamp>.<raw body>` with the secret, compare it with `X-IVVSP-Signature`, and refuse a
+timestamp more than 5 minutes old. Answer with any 2xx within 5 seconds. Anything else is tried again after 30 s, 2 min,
+10 min, 1 h and 6 h. A message can arrive twice, so ignore an `id` you have already handled. Addresses must be public
+and use https unless `IVVSP_WEBHOOK_ALLOW_PRIVATE=true` (for a barrier controller on the same network, or a demo).
+
+### Phone notifications
+
+The app registers its Expo push token with `PUT /auth/push-token`. The API sends through Expo's push service, so the
+title and text of a message pass through Expo and Google or Apple. `IVVSP_PUSH_ENABLED=false` turns this off. Phones
+receive them only in an installed build, not in Expo Go on Android:
+
+1. Create a free Expo account, then run `npx eas-cli init` in `FYP/IVVSP`. It writes `extra.eas.projectId` to `app.json`.
+2. Create a Firebase project for `pk.gov.ivvsp.citizen`, add its `google-services.json` to the app and upload its FCM V1
+   service account key with `npx eas-cli credentials` (https://docs.expo.dev/push-notifications/fcm-credentials/).
+3. Build with `npx eas-cli build --profile preview --platform android` and install it. iPhones need a paid Apple account.
+
+Until then the app shows every message in its own Notifications screen.
+
 ## 7. Running the backend (backend laptop)
 
 ```powershell

@@ -12,7 +12,7 @@ from .. import audit
 from ..common import normalize_plate, paginate
 from ..db import DB
 from ..deps import ASSIGNABLE_ROLES, can, ensure_assignee_zone, ensure_zone_access, load_access, require, zone_scope
-from ..logic import _json, alert_dict, notify
+from ..logic import _json, alert_dict, escalate, notify
 from ..models import (
     Alert,
     AlertStatus,
@@ -96,6 +96,8 @@ def act_on_alert(alert_id: uuid.UUID, body: AlertAction, request: Request, user:
         allowed, target = TRANSITIONS[body.action]
         if a.status not in allowed:
             raise HTTPException(status.HTTP_409_CONFLICT, f"Cannot {body.action} an alert that is {a.status.value}")
+        if target == AlertStatus.ESCALATED:
+            escalate(db, [a], note=body.note, actor=user)
         a.status = target
         if target == AlertStatus.CLOSED:
             a.resolved_at = datetime.now(timezone.utc)

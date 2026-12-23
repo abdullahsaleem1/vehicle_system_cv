@@ -79,6 +79,8 @@ ALTER TABLE zones ADD COLUMN IF NOT EXISTS society_id uuid REFERENCES societies(
 ALTER TABLE users ADD COLUMN IF NOT EXISTS society_id uuid REFERENCES societies(id);
 ALTER TABLE cameras ADD COLUMN IF NOT EXISTS gate_id uuid REFERENCES gates(id);
 ALTER TABLE cameras ADD COLUMN IF NOT EXISTS gate_direction varchar(32);
+ALTER TABLE detections ADD COLUMN IF NOT EXISTS corrected_by uuid REFERENCES users(id);
+ALTER TABLE detections ADD COLUMN IF NOT EXISTS corrected_at timestamptz;
 CREATE INDEX IF NOT EXISTS ix_zones_society_id ON zones (society_id);
 CREATE INDEX IF NOT EXISTS ix_users_society_id ON users (society_id);
 CREATE INDEX IF NOT EXISTS ix_cameras_gate_id ON cameras (gate_id);

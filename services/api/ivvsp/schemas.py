@@ -19,6 +19,7 @@ from .models import (
     NotifyPref,
     PassStatus,
     Priority,
+    RegistrationStatus,
     ReportStatus,
     ReportType,
     Role,
@@ -193,7 +194,7 @@ class MfaDisableIn(BaseModel):
 
 
 class PushTokenIn(BaseModel):
-    push_token: str = Field(max_length=255)
+    push_token: str | None = Field(None, max_length=255, pattern=r"^Expo(nent)?PushToken\[[^\[\]\s]+\]$")
 
 
 # ------------------------------------------------------------------ users
@@ -417,6 +418,37 @@ class DetectionOut(ORM):
     source: str
     detected_at: datetime
     watchlist_hit: bool = False
+    corrected_at: datetime | None = None
+    plate_as_read: str | None = Field(None, description="What the camera read, if staff corrected the plate")
+
+
+class RegistryRecord(ORM):
+    """From the simulated registry. The owner is left out: staff do not need it to recognise a vehicle."""
+    make: str
+    model: str
+    color: str
+    year: int
+    body_type: str
+    province: str
+    status: RegistrationStatus
+
+
+class Sighting(DetectionOut):
+    lat: float
+    lng: float
+
+
+class VehicleSummary(BaseModel):
+    plate: str
+    plate_display: str
+    registry: RegistryRecord | None = Field(description="None: the plate is not in the registry")
+    registry_is_demo: bool = True
+    watchlist_reason: WatchReason | None
+    sightings: list[Sighting]
+
+
+class PlateCorrection(BaseModel):
+    plate: str
 
 
 class SimilarDetection(BaseModel):
@@ -988,3 +1020,46 @@ class RolePermissionsIn(BaseModel):
 TokenPair.model_rebuild()
 
 AnyDict = dict[str, Any]
+
+
+# ------------------------------------------------------------------ webhooks
+class WebhookIn(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    url: str = Field(max_length=500)
+    events: list[str] = Field(min_length=1)
+    society_id: uuid.UUID | None = Field(None, description="Only events in this society; empty means everywhere")
+
+
+class WebhookUpdate(BaseModel):
+    name: str | None = Field(None, min_length=2, max_length=100)
+    url: str | None = Field(None, max_length=500)
+    events: list[str] | None = Field(None, min_length=1)
+    society_id: uuid.UUID | None = None
+    active: bool | None = None
+
+
+class WebhookOut(ORM):
+    id: uuid.UUID
+    name: str
+    url: str
+    events: list[str]
+    society_id: uuid.UUID | None
+    active: bool
+    created_at: datetime
+    sent: int = 0
+    failed: int = 0
+    waiting: int = 0
+
+
+class WebhookCreated(WebhookOut):
+    secret: str = Field(description="Shown only now. The receiver uses it to check X-IVVSP-Signature")
+
+
+class WebhookDelivery(ORM):
+    id: uuid.UUID
+    event: str
+    status: str
+    attempts: int
+    last_error: str | None
+    created_at: datetime
+    sent_at: datetime | None

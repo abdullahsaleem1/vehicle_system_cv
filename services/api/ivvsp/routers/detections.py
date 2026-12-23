@@ -5,21 +5,22 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 import numpy as np
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import audit
-from ..common import normalize_plate, paginate
+from ..common import display_plate, normalize_plate, paginate, validate_plate
+from ..corrections import correct_plate
 from ..db import DB
 from ..deps import IngestDevice, ensure_zone_access, require, require_ingest_token, zone_scope
 from ..gates import circling_rule, gate_rules, publish_event
-from ..logic import (_json, detection_dict, raise_alert, run_detection_rules, save_b64_jpeg,
+from ..logic import (_json, active_watch_entry, alert_dict, detection_dict, raise_alert, run_detection_rules, save_b64_jpeg,
                      trusted_plate_of)
-from ..models import AlertType, Camera, CameraHealth, Detection, User, Zone
+from ..models import AlertStatus, AlertType, Camera, CameraHealth, Detection, RegistryVehicle, Role, User, Zone
 from ..realtime import hub
-from ..schemas import AnomalyIngest, DetectionIngest, DetectionOut, SimilarDetection
+from ..schemas import AnomalyIngest, DetectionIngest, DetectionOut, PlateCorrection, SimilarDetection, VehicleSummary
 
 router = APIRouter(prefix="/api/v1", tags=["Detections"])
 
@@ -117,11 +118,23 @@ def ingest_anomaly(body: AnomalyIngest, device: IngestDevice = Depends(require_i
     return {"alert_id": str(alert.id)}
 
 
+def record_plate_search(db: Session, user: User, plate: str, reason: str | None, request: Request) -> None:
+    """Every search for one plate is in the audit log. Operators must also say why they search."""
+    reason = (reason or "").strip()
+    if user.role == Role.OPERATOR and len(reason) < 5:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Say why you are searching for this plate")
+    audit.record(db, "vehicle.searched", actor=user, resource_type="plate", resource_id=normalize_plate(plate),
+                 details={"reason": reason[:300] or None}, request=request)
+    db.commit()
+
+
 @router.get("/detections", summary="Search detections (plate, zone, camera, type, colour, time range)")
 def list_detections(
+    request: Request,
     plate: str | None = None, zone_id: uuid.UUID | None = None, camera_id: uuid.UUID | None = None,
     vehicle_type: str | None = None, color: str | None = None, has_plate: bool | None = None,
     since: datetime | None = None, until: datetime | None = None,
+    reason: str | None = Query(None, max_length=300, description="Why this plate is searched; operators must give it"),
     page: int = 1, page_size: int = Query(25, le=200),
     user: User = Depends(require("live.view")), db: Session = DB,
 ):
@@ -130,6 +143,7 @@ def list_detections(
     if scope is not None:
         stmt = stmt.where(Detection.zone_id.in_(scope))
     if plate:
+        record_plate_search(db, user, plate, reason, request)
         p = normalize_plate(plate)
         stmt = stmt.where(Detection.plate.like(f"%{p}%"))
     if zone_id:
@@ -158,6 +172,31 @@ def get_detection(detection_id: uuid.UUID, user: User = Depends(require("live.vi
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Detection not found")
     ensure_zone_access(user, d.zone_id)
     return detection_dict(d)
+
+
+@router.post("/detections/{detection_id}/plate", response_model=DetectionOut,
+             summary="Correct a misread plate (alerts and the gate log follow)")
+def correct_detection(detection_id: uuid.UUID, body: PlateCorrection, request: Request,
+                      user: User = Depends(require("plates.correct")), db: Session = DB):
+    d = db.get(Detection, detection_id, with_for_update={"of": Detection})
+    if d is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Detection not found")
+    ensure_zone_access(user, d.zone_id)
+    plate, before = validate_plate(body.plate), d.plate
+    if plate == before:
+        raise HTTPException(status.HTTP_409_CONFLICT, "The detection already has this plate")
+    changed, hit = correct_plate(db, d, plate, user)
+    audit.record(db, "detection.plate_corrected", actor=user, resource_type="detection", resource_id=d.id,
+                 details={"from": before, "to": plate, "alerts_closed": sum(a.status == AlertStatus.CLOSED for a in changed)},
+                 request=request)
+    db.commit()
+    data = detection_dict(d, watchlist_hit=hit)
+    hub.publish("detection.updated", _json(data), zone_id=d.zone_id)
+    for a in changed:
+        hub.publish("alert.updated", _json(alert_dict(a)), zone_id=a.zone_id)
+    if d.gate_event is not None:
+        publish_event(d.gate_event)
+    return data
 
 
 @router.get("/detections/{detection_id}/similar", response_model=list[SimilarDetection],
@@ -205,16 +244,36 @@ def similar_detections(
     return out
 
 
-@router.get("/vehicles/{plate}/path", summary="Cross-camera travel path of a plate (chronological sightings)")
-def vehicle_path(plate: str, hours: int = Query(24, ge=1, le=720), user: User = Depends(require("vehicles.search")),
-                 db: Session = DB):
-    p = normalize_plate(plate)
+def _sightings(db: Session, user: User, plate: str, hours: int) -> list[Detection]:
+    """Oldest first; the newest 1,000 if there are more."""
     since = datetime.now(timezone.utc) - timedelta(hours=hours)
-    stmt = select(Detection).where(Detection.plate == p, Detection.detected_at >= since).order_by(Detection.detected_at)
+    stmt = select(Detection).where(Detection.plate == plate, Detection.detected_at >= since)
     scope = zone_scope(user)
     if scope is not None:
         stmt = stmt.where(Detection.zone_id.in_(scope))
-    rows = db.scalars(stmt.limit(1000)).all()
+    return db.scalars(stmt.order_by(Detection.detected_at.desc()).limit(1000)).all()[::-1]
+
+
+@router.get("/vehicles/{plate}/path", summary="Cross-camera travel path of a plate (chronological sightings)")
+def vehicle_path(plate: str, request: Request, hours: int = Query(24, ge=1, le=720),
+                 reason: str | None = Query(None, max_length=300, description="Operators must give it"),
+                 user: User = Depends(require("vehicles.search")), db: Session = DB):
+    record_plate_search(db, user, plate, reason, request)
     return [{"detection_id": r.id, "detected_at": r.detected_at, "camera_id": r.camera_id,
              "camera_name": r.camera.name, "zone_name": r.zone.name, "lat": r.camera.lat, "lng": r.camera.lng,
-             "snapshot_url": detection_dict(r)["snapshot_url"]} for r in rows]
+             "snapshot_url": detection_dict(r)["snapshot_url"]} for r in _sightings(db, user, normalize_plate(plate), hours)]
+
+
+@router.get("/vehicles/{plate}", response_model=VehicleSummary,
+            summary="Everything about one plate: registration record, watchlist entry and sightings")
+def vehicle_summary(plate: str, request: Request, hours: int = Query(168, ge=1, le=720),
+                    reason: str | None = Query(None, max_length=300, description="Operators must give it"),
+                    user: User = Depends(require("vehicles.search")), db: Session = DB):
+    p = validate_plate(plate)
+    record_plate_search(db, user, p, reason, request)
+    entry = active_watch_entry(db, p)
+    return {"plate": p, "plate_display": display_plate(p),
+            "registry": db.scalar(select(RegistryVehicle).where(RegistryVehicle.plate == p)),     # never the owner
+            "watchlist_reason": entry.reason if entry else None,
+            "sightings": [{**detection_dict(r, entry is not None), "lat": r.camera.lat, "lng": r.camera.lng}
+                          for r in _sightings(db, user, p, hours)]}

@@ -21,17 +21,17 @@ from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from . import __version__
+from . import __version__, outbox
 from .config import get_settings
 from .db import DB, SessionLocal, engine
 from .deps import user_from_token
-from .jobs import backup_due, close_overdue_visits, mark_stale_cameras, run_backup, run_purge
+from .jobs import backup_due, close_overdue_visits, escalate_unacknowledged, mark_stale_cameras, run_backup, run_purge
 from .logic import media_root, staff_may_open
 from .metrics import RateLimiter, metrics
 from .models import Evidence, Role
 from .realtime import Client, hub
 from .routers import (alerts, auth, cases, citizen, detections, edge, gates, governance, notifications, review, users,
-                      watchlist, zones)
+                      watchlist, webhooks, zones)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("ivvsp")
@@ -57,6 +57,12 @@ async def _maintenance_loop() -> None:
             with SessionLocal() as db:
                 if await asyncio.to_thread(_locked, db):
                     await asyncio.to_thread(close_overdue_visits, db)
+            if settings.alert_escalation_minutes > 0:
+                with SessionLocal() as db:
+                    if await asyncio.to_thread(_locked, db):
+                        await asyncio.to_thread(escalate_unacknowledged, db, settings.alert_escalation_minutes)
+            with SessionLocal() as db:
+                await asyncio.to_thread(outbox.check_receipts, db)
             if time.time() - last_purge > 24 * 3600:
                 with SessionLocal() as db:
                     if await asyncio.to_thread(_locked, db):
@@ -68,6 +74,17 @@ async def _maintenance_loop() -> None:
                         await asyncio.to_thread(run_backup, settings)
         except Exception:  # keep the loop alive; errors are logged
             log.exception("maintenance loop error")
+
+
+async def _outbox_loop() -> None:
+    while True:
+        sent = 0
+        try:
+            with SessionLocal() as db:
+                sent = await asyncio.to_thread(outbox.deliver_due, db)
+        except Exception:  # keep the loop alive; errors are logged
+            log.exception("outbox loop error")
+        await asyncio.sleep(0.1 if sent else settings.outbox_interval_s)
 
 
 @asynccontextmanager
@@ -84,10 +101,12 @@ async def lifespan(app: FastAPI):
     media_root()
     if settings.realtime_bus:
         hub.start_bus(engine, engine.url.set(drivername="postgresql").render_as_string(hide_password=False))
-    task = asyncio.create_task(_maintenance_loop())
+    tasks = [asyncio.create_task(_maintenance_loop()), *(
+        [asyncio.create_task(_outbox_loop())] if settings.outbox_interval_s > 0 else [])]
     log.info("IVVSP API %s started (env=%s)", __version__, settings.environment)
     yield
-    task.cancel()
+    for task in tasks:
+        task.cancel()
     hub.stop_bus()
 
 
@@ -104,6 +123,7 @@ TAGS = [
     {"name": "Notifications", "description": "In-app notifications"},
     {"name": "Governance & Analytics", "description": "FR-07 privacy, FR-08 audit, analytics, NFR-21 health"},
     {"name": "Societies & Gates", "description": "Societies, gates, entry and exit log, visitor passes, residents, roles"},
+    {"name": "Webhooks", "description": "Signed events sent to other systems"},
     {"name": "Edge sync", "description": "FR-19 offline cache synchronisation"},
 ]
 
@@ -158,7 +178,7 @@ async def guard(request: Request, call_next):
 
 
 for r in (auth, users, zones, detections, alerts, watchlist, cases, citizen, review, notifications,
-          governance, edge, gates):
+          governance, edge, gates, webhooks):
     app.include_router(r.router)
 
 
