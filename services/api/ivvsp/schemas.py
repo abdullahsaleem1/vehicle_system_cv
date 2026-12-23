@@ -884,7 +884,7 @@ class VehicleStatusOut(BaseModel):
 
 
 class CitizenStep(BaseModel):
-    step: str = Field(description="received, under_review, assigned, investigating, resolved or dismissed")
+    step: str = Field(description="received, under_review, assigned, investigating, late, reopened, resolved or dismissed")
     message: str | None = Field(None, description="Written by staff for the citizen")
     at: datetime
 
@@ -906,8 +906,25 @@ class ReportOut(ORM):
     admin_notes: str | None = None
     created_at: datetime
     updated_at: datetime
+    occurred_at: datetime | None = None
+    due_at: datetime | None = Field(None, description="Staff promise to have dealt with it by then")
+    late: bool = False
+    can_reopen: bool = False
     media: list[EvidenceOut] = []
     timeline: list[CitizenStep] = []
+
+
+class ReopenIn(BaseModel):
+    message: str = Field(min_length=5, max_length=1000, description="What is still wrong")
+
+
+class AnswerFigures(BaseModel):
+    open: int
+    late: int
+    answered: int
+    answered_in_time: int
+    median_hours: float | None
+    days: int
 
 
 class ReportReview(BaseModel):
@@ -934,6 +951,10 @@ class ComplaintOut(ORM):
     admin_notes: str | None = None
     created_at: datetime
     updated_at: datetime
+    occurred_at: datetime | None = None
+    due_at: datetime | None = Field(None, description="Staff promise to have dealt with it by then")
+    late: bool = False
+    can_reopen: bool = False
     has_audio: bool = False
     media: list[EvidenceOut] = []
     timeline: list[CitizenStep] = []
@@ -1378,3 +1399,15 @@ class WebhookDelivery(ORM):
     last_error: str | None
     created_at: datetime
     sent_at: datetime | None
+
+
+class CameraEvidence(BaseModel):
+    occurred_at: datetime
+    time_given: bool = Field(description="False: the citizen gave no time, so the time of sending is used")
+    margin_min: int = Field(description="Searched this many minutes before and after")
+    located: bool
+    cameras: list[IncidentCamera]
+    plate_seen: list[DetectionOut] = Field(description="Sightings of the plate that the citizen named, at any camera")
+    vehicles: list[IncidentVehicle]
+    vehicles_found: int
+    events: list[AlertOut] = Field(description="Dangerous-driving alerts from these cameras at that time")

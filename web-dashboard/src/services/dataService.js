@@ -181,6 +181,13 @@ export const caseService = {
 
 // ------------------------------------------------------------------ citizen reports and complaints (FR-12, 13, 15)
 export const reportService = {
+  // API mode only: what the cameras saw, the full vehicle search, and how many answers came in time
+  cameras: async (r) => {
+    const e = await http.get(path(E.reportCameras, { source: `${r.source}s`, id: r.uuid }), undefined, { timeout: 30000 });
+    return { ...e, plate_seen: e.plate_seen.map(B.toDashDetection), vehicles: e.vehicles.map((v) => ({ ...v, detection: B.toDashDetection(v.detection) })) };
+  },
+  openSearch: (r) => http.post(path(E.reportSearch, { source: `${r.source}s`, id: r.uuid })),
+  deadlines: () => http.get(E.deadlines),
   // `note` stays with staff; `toCitizen` is what the citizen reads in their timeline
   setStatus: (id, status, note, toCitizen) => pick(() => store().setReportStatus(id, status, note), async () => {
     const r = store().reports.find((x) => x.id === id);

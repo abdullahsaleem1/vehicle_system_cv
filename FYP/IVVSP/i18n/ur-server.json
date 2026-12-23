@@ -80,5 +80,9 @@
  "Your SOS call is closed": "آپ کی SOS کال بند کر دی گئی ہے",
  "If you still need help, call again or ring 15.": "اگر اب بھی مدد چاہیے تو دوبارہ کال کریں یا 15 پر فون کریں۔",
  "Nobody has answered yet. Ring 15 now.": "ابھی تک کسی نے جواب نہیں دیا۔ ابھی 15 پر فون کریں۔",
- "We have told senior staff as well.": "ہم نے اعلیٰ عملے کو بھی اطلاع دے دی ہے۔"
+ "We have told senior staff as well.": "ہم نے اعلیٰ عملے کو بھی اطلاع دے دی ہے۔",
+ "Report {number}: late": "رپورٹ {number}: تاخیر",
+ "Complaint {number}: late": "شکایت {number}: تاخیر",
+ "It was not answered in time. Senior staff have been told.": "وقت پر جواب نہیں ملا۔ اعلیٰ عملے کو بتا دیا گیا ہے۔",
+ "This report cannot be opened again. Please send a new one.": "یہ رپورٹ دوبارہ نہیں کھل سکتی۔ نئی رپورٹ بھیجیں۔"
 }

@@ -9097,6 +9097,257 @@
           }
         }
       }
+    },
+    "/api/v1/review/deadlines": {
+      "get": {
+        "tags": [
+          "Citizen input review"
+        ],
+        "summary": "Open, late, and answered in time",
+        "operationId": "deadlines_api_v1_review_deadlines_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 365,
+              "minimum": 1,
+              "default": 30,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerFigures"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/review/{source}/{item_id}/cameras": {
+      "get": {
+        "tags": [
+          "Citizen input review"
+        ],
+        "summary": "What the cameras near this report saw at that time",
+        "operationId": "camera_evidence_api_v1_review__source___item_id__cameras_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "reports",
+                "complaints"
+              ],
+              "type": "string",
+              "title": "Source"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CameraEvidence"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/review/{source}/{item_id}/incident": {
+      "post": {
+        "tags": [
+          "Citizen input review"
+        ],
+        "summary": "Open the full vehicle search around this report",
+        "operationId": "open_search_api_v1_review__source___item_id__incident_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "reports",
+                "complaints"
+              ],
+              "type": "string",
+              "title": "Source"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/citizen/{source}/{item_id}/reopen": {
+      "post": {
+        "tags": [
+          "Citizen input review"
+        ],
+        "summary": "It is not solved: open my report again (once, within 14 days)",
+        "operationId": "reopen_api_v1_citizen__source___item_id__reopen_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "reports",
+                "complaints"
+              ],
+              "type": "string",
+              "title": "Source"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReopenIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ReportOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ComplaintOut"
+                    }
+                  ],
+                  "title": "Response Reopen Api V1 Citizen  Source   Item Id  Reopen Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -9952,6 +10203,33 @@
             },
             "type": "array",
             "title": "Files"
+          },
+          "occurred_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occurred At",
+            "description": "When it happened"
+          },
+          "time_margin_min": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 720.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Margin Min",
+            "description": "How far off that time can be"
           }
         },
         "type": "object",
@@ -10034,6 +10312,33 @@
             },
             "type": "array",
             "title": "Files"
+          },
+          "occurred_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occurred At",
+            "description": "When the citizen saw it"
+          },
+          "time_margin_min": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 720.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Margin Min",
+            "description": "How far off that time can be"
           }
         },
         "type": "object",
@@ -11352,7 +11657,7 @@
           "step": {
             "type": "string",
             "title": "Step",
-            "description": "received, under_review, assigned, investigating, resolved or dismissed"
+            "description": "received, under_review, assigned, investigating, late, reopened, resolved or dismissed"
           },
           "message": {
             "anyOf": [
@@ -11730,6 +12035,41 @@
             "type": "array",
             "title": "Timeline",
             "default": []
+          },
+          "occurred_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occurred At"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At",
+            "description": "Staff promise to have dealt with it by then"
+          },
+          "late": {
+            "type": "boolean",
+            "title": "Late",
+            "default": false
+          },
+          "can_reopen": {
+            "type": "boolean",
+            "title": "Can Reopen",
+            "default": false
           }
         },
         "type": "object",
@@ -14781,6 +15121,41 @@
             "type": "array",
             "title": "Timeline",
             "default": []
+          },
+          "occurred_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occurred At"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At",
+            "description": "Staff promise to have dealt with it by then"
+          },
+          "late": {
+            "type": "boolean",
+            "title": "Late",
+            "default": false
+          },
+          "can_reopen": {
+            "type": "boolean",
+            "title": "Can Reopen",
+            "default": false
           }
         },
         "type": "object",
@@ -17382,6 +17757,121 @@
         "type": "object",
         "title": "ZoneUpdate"
       },
+      "AnswerFigures": {
+        "properties": {
+          "open": {
+            "type": "integer",
+            "title": "Open"
+          },
+          "late": {
+            "type": "integer",
+            "title": "Late"
+          },
+          "answered": {
+            "type": "integer",
+            "title": "Answered"
+          },
+          "answered_in_time": {
+            "type": "integer",
+            "title": "Answered In Time"
+          },
+          "median_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Hours"
+          },
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "open",
+          "late",
+          "answered",
+          "answered_in_time",
+          "median_hours",
+          "days"
+        ],
+        "title": "AnswerFigures"
+      },
+      "CameraEvidence": {
+        "properties": {
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurred At"
+          },
+          "time_given": {
+            "type": "boolean",
+            "title": "Time Given",
+            "description": "False: the citizen gave no time, so the time of sending is used"
+          },
+          "margin_min": {
+            "type": "integer",
+            "title": "Margin Min",
+            "description": "Searched this many minutes before and after"
+          },
+          "located": {
+            "type": "boolean",
+            "title": "Located"
+          },
+          "cameras": {
+            "items": {
+              "$ref": "#/components/schemas/IncidentCamera"
+            },
+            "type": "array",
+            "title": "Cameras"
+          },
+          "plate_seen": {
+            "items": {
+              "$ref": "#/components/schemas/DetectionOut"
+            },
+            "type": "array",
+            "title": "Plate Seen",
+            "description": "Sightings of the plate that the citizen named, at any camera"
+          },
+          "vehicles": {
+            "items": {
+              "$ref": "#/components/schemas/IncidentVehicle"
+            },
+            "type": "array",
+            "title": "Vehicles"
+          },
+          "vehicles_found": {
+            "type": "integer",
+            "title": "Vehicles Found"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/AlertOut"
+            },
+            "type": "array",
+            "title": "Events",
+            "description": "Dangerous-driving alerts from these cameras at that time"
+          }
+        },
+        "type": "object",
+        "required": [
+          "occurred_at",
+          "time_given",
+          "margin_min",
+          "located",
+          "cameras",
+          "plate_seen",
+          "vehicles",
+          "vehicles_found",
+          "events"
+        ],
+        "title": "CameraEvidence"
+      },
       "IncidentCamera": {
         "properties": {
           "id": {
@@ -17947,6 +18437,22 @@
           "distance_m"
         ],
         "title": "NearestCamera"
+      },
+      "ReopenIn": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 5,
+            "title": "Message",
+            "description": "What is still wrong"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "title": "ReopenIn"
       },
       "SosIn": {
         "properties": {

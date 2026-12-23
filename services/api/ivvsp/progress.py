@@ -14,6 +14,7 @@ STEPS = {
     "under_review": ("under review", "Staff are looking at it."),
     "assigned": ("given to an officer", "An officer will follow it up."),
     "investigating": ("being investigated", "An officer has started work on it."),
+    "late": ("late", "It was not answered in time. Senior staff have been told."),
     "resolved": ("resolved", "Staff have finished with it."),
     "dismissed": ("closed without action", "Staff could not take this further."),
 }

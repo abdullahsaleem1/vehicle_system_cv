@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from . import audit
 from .common import display_plate, make_reference
+from .followup import begin
 from .logic import LOCAL_TZ, _json, alert_dict, alert_or_repeat, notify, raise_alert
 from .models import (Alert, AlertStatus, AlertType, Camera, CitizenVehicle, Detection, GateDirection, Incident, IncidentKind,
                      MembershipStatus, Report, ReportStatus, ReportType, Role, Severity,
@@ -181,6 +182,7 @@ def report_stolen(db: Session, v: CitizenVehicle, owner: User, note: str | None)
                description=text, lat=last.camera.lat if last else None, lng=last.camera.lng if last else None,
                incident_date=now.astimezone(LOCAL_TZ).date(), zone_id=last.zone_id if last else None,
                status=ReportStatus.UNDER_REVIEW)
+    begin(r, None, None)
     db.add(r)
     db.flush()
     entry = WatchlistEntry(plate=v.plate, reason=WatchReason.STOLEN, status=WatchStatus.ACTIVE, source_report_id=r.id,

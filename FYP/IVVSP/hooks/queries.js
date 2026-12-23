@@ -177,6 +177,11 @@ export function useSubmitLostPlateReport() {
   });
 }
 
+export function useReopenReport() {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: endpoints.reports.reopen, onSuccess: () => invalidateCitizenData(client) });
+}
+
 export function useSubmitComplaint() {
   const client = useQueryClient();
   return useMutation({
