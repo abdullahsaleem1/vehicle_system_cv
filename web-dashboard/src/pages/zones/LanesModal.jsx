@@ -55,7 +55,7 @@ const LanesModal = ({ camera, onClose }) => {
       ) : (
         <>
           <Space wrap style={{ marginBottom: 10 }}>
-            {lanes.map((l, i) => <Button key={i} type={i === at ? 'primary' : 'default'} onClick={() => { setAt(i); setStep('area'); }}>{l.name || 'No name'}</Button>)}
+            {lanes.map((l, i) => <Button key={i} data-help="One lane" type={i === at ? 'primary' : 'default'} onClick={() => { setAt(i); setStep('area'); }}>{l.name || 'No name'}</Button>)}
             <Button icon={<PlusOutlined />} onClick={add} disabled={lanes.length >= 12}>Add lane</Button>
           </Space>
           <div style={{ position: 'relative', lineHeight: 0, borderRadius: 8, overflow: 'hidden', cursor: lane ? 'crosshair' : 'default' }} onClick={click} data-testid="lane-picture">

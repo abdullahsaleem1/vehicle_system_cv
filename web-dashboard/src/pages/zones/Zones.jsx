@@ -142,7 +142,7 @@ const Zones = () => {
   return (
     <div>
       <PageTop title="Zones & Devices" sub="Define geographic zones with detection thresholds and register the cameras that cover them. New cameras start streaming into the Live Monitor immediately."
-        right={<Select value={sel} onChange={setSel} style={{ width: 170 }} options={[{ value: 'all', label: 'All zones' }, ...zones.map((z) => ({ value: z.id, label: z.name }))]} />} />
+        right={<Select aria-label="Zone on the map" value={sel} onChange={setSel} style={{ width: 170 }} options={[{ value: 'all', label: 'All zones' }, ...zones.map((z) => ({ value: z.id, label: z.name }))]} />} />
       <Card style={{ marginBottom: 16, height: 'auto' }} padding={12}><ZonesMap zones={zones} cameras={cameras} selected={sel} height={320} /></Card>
       <Card>
         <Tabs items={[

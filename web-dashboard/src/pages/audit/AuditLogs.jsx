@@ -70,9 +70,9 @@ const AuditLogs = () => {
       <Card>
         <div className="toolbar">
           <Input allowClear prefix={<SearchOutlined />} placeholder="Search resource or details" style={{ width: 220 }} value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
-          <Select showSearch value={f.userId} onChange={(v) => setF({ ...f, userId: v })} style={{ width: 160 }} optionFilterProp="label" options={[{ value: 'all', label: 'All users' }, ...people.map(([value, label]) => ({ value, label }))]} />
-          <Select showSearch value={f.action} onChange={(v) => setF({ ...f, action: v })} style={{ width: 200 }} options={[{ value: 'all', label: 'All actions' }, ...actions.map((a) => ({ value: a }))]} />
-          <RangePicker onChange={(r) => setF({ ...f, range: r })} />
+          <Select aria-label="Filter by user" showSearch value={f.userId} onChange={(v) => setF({ ...f, userId: v })} style={{ width: 160 }} optionFilterProp="label" options={[{ value: 'all', label: 'All users' }, ...people.map(([value, label]) => ({ value, label }))]} />
+          <Select aria-label="Filter by action" showSearch value={f.action} onChange={(v) => setF({ ...f, action: v })} style={{ width: 200 }} options={[{ value: 'all', label: 'All actions' }, ...actions.map((a) => ({ value: a }))]} />
+          <RangePicker aria-label="Filter by date" onChange={(r) => setF({ ...f, range: r })} />
           <span style={{ flex: 1 }} />
           <Space wrap>
             {(USE_MOCK_DATA ? user.role === 'super_admin' : true) && (

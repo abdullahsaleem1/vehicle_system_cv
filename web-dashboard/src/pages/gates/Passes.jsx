@@ -67,7 +67,7 @@ const Passes = () => {
         <LoadError error={passes.error || societies.error} reload={() => { societies.reload(); gates.reload(); passes.reload(); }} />
         <div className="toolbar">
           <Input.Search allowClear prefix={<SearchOutlined />} placeholder="Search plate" style={{ width: 220 }} onSearch={(v) => { setPlate(v.trim()); setPage(1); }} />
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13 }}><Switch size="small" checked={current} onChange={(v) => { setCurrent(v); setPage(1); }} /> Only valid and upcoming</label>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13 }}><Switch size="small" aria-label="Only valid and upcoming" checked={current} onChange={(v) => { setCurrent(v); setPage(1); }} /> Only valid and upcoming</label>
         </div>
         <Table rowKey="id" size="middle" loading={passes.loading} columns={columns} dataSource={passes.data?.items || []} scroll={{ x: 1000 }}
           pagination={{ current: page, pageSize: SIZE, total: passes.data?.total || 0, onChange: setPage, showSizeChanger: false, hideOnSinglePage: true }} />

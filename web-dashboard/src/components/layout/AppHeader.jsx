@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Layout, Dropdown, Badge, Popover, Tooltip, Button, Grid, Breadcrumb } from 'antd';
-import { LogoutOutlined, DownOutlined, BellOutlined, MenuOutlined, EnvironmentOutlined, UserOutlined, SafetyCertificateOutlined } from '@ant-design/icons';
+import { Layout, Dropdown, Badge, Popover, Tooltip, Button, Grid, Breadcrumb, Drawer } from 'antd';
+import { LogoutOutlined, DownOutlined, BellOutlined, MenuOutlined, EnvironmentOutlined, UserOutlined, SafetyCertificateOutlined, QuestionCircleOutlined } from '@ant-design/icons';
 import { useNavigate, useLocation } from 'react-router-dom';
 import useAuthStore from '../../store/authStore';
 import useUiStore from '../../store/uiStore';
@@ -13,6 +13,7 @@ import { ROLE_BASE } from '../../data/constants';
 import { timeAgo } from '../../utils/format';
 import { TONES } from '../../theme';
 import AccountSecurity from '../common/AccountSecurity';
+import Guide from '../common/Guide';
 import { USE_MOCK_AUTH } from '../../config';
 
 const { Header } = Layout;
@@ -59,6 +60,7 @@ const AppHeader = () => {
   const [now, setNow] = useState(new Date());
   const [open, setOpen] = useState(false);
   const [security, setSecurity] = useState(false);
+  const [guide, setGuide] = useState(false);
   const screens = Grid.useBreakpoint();
   const mobile = screens.lg === false;
   const setNavOpen = useUiStore((st) => st.setNavOpen);
@@ -98,6 +100,9 @@ const AppHeader = () => {
             <span className="hide-sm num" style={{ color: 'var(--muted)', fontWeight: 500 }}>{now.toLocaleTimeString('en-GB')}</span>
           </span>
         </Tooltip>
+        <Tooltip title="Help for this page">
+          <button type="button" className="icon-pill" aria-label="Help for this page" onClick={() => setGuide(true)}><QuestionCircleOutlined /></button>
+        </Tooltip>
         <Popover trigger="click" placement="bottomRight" open={open} onOpenChange={setOpen}
           content={<NotificationPanel items={notes} user={user} onClose={() => setOpen(false)} onOpen={(n) => n.link && navigate(`${base}/${n.link}`)} />}>
           <Badge count={unread} size="small" offset={[-4, 4]}>
@@ -127,6 +132,7 @@ const AppHeader = () => {
             <DownOutlined className="hide-sm" style={{ fontSize: 10, color: 'var(--muted)' }} />
           </button>
         </Dropdown>
+        <Drawer title="Help & Guide" open={guide} onClose={() => setGuide(false)} size={520} destroyOnHidden><Guide page={page?.module} /></Drawer>
         {security && <AccountSecurity open onClose={() => setSecurity(false)} />}
       </div>
     </Header>

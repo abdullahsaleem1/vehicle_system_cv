@@ -1,0 +1,363 @@
+// NFR-15: the short help shown when the pointer rests on a control, or when it gets the keyboard focus.
+// A control is found by its name: its data-help, its aria-label, its form label, or the words on it without the count.
+// `HelpTips` in components/common shows them. Buttons that already have a Tooltip of their own are not listed here.
+
+const EVERYWHERE = {
+  // side menu and header
+  Dashboard: 'Today in numbers: cameras, plates, alerts and cases',
+  'Live Monitor': 'Camera pictures and plates as they are read',
+  Alerts: 'What the rules found, and who is dealing with it',
+  Patrol: 'Alerts near you and a quick plate check, made for a phone',
+  'Citizen Reports': 'Reports and complaints that residents sent from the app or website',
+  Watchlist: 'Plates that raise an alert when a camera sees them',
+  'Vehicle Tracking': 'Find a vehicle by plate or description, and see its path',
+  'Gate Log': 'Every entry and exit, and who is inside now',
+  'Visitor Passes': 'Expected visitors, with their plate, times and gates',
+  Residents: 'Requests from people who say they live in the society',
+  Cases: 'Investigations with their notes, evidence and officer',
+  'My Cases': 'The investigations given to you',
+  'Zones & Devices': 'Areas on the map, their limits, and their cameras',
+  'Societies & Gates': 'Housing societies, their gates and their time limits',
+  'User Management': 'Staff accounts, their roles and where they work',
+  'Role Permissions': 'What each role may see and do',
+  'Contact Requests': 'Demo requests from the website and data deletion requests',
+  Webhooks: 'Send events to other systems as they happen',
+  'Audit Logs': 'Who did what and when. Nobody can change it',
+  'Privacy & Compliance': 'Masking of personal data and how long records are kept',
+  'Help & Guide': 'Short how-tos for every page you can open',
+  Notifications: 'Alerts, cases and reports that need you',
+  'Account menu': 'Your account, its security, and sign out',
+  'Account security': 'Change your password or set up the authenticator app',
+  'Open navigation': 'Show the menu',
+  'Sign out': 'End your session on this computer',
+  'Mark all read': 'Clear the counter. The notifications stay in the list',
+
+  // words used on many pages
+  'View all': 'Open the page with the full list',
+  'Audit logs': 'Open the audit log',
+  'Live monitor': 'Open the camera view',
+  Search: 'Start the search',
+  'One sighting': 'See the picture, the vehicle details and the camera',
+  Cancel: 'Close without saving',
+  'Try again': 'Ask the server once more',
+  Retry: 'Ask the server once more',
+  Refresh: 'Load the newest records',
+  'Filter by zone': 'Show one zone only',
+  'Filter by camera': 'Show one camera only',
+  'Filter by status': 'Show one stage only',
+  'Filter by type': 'Show one kind only',
+  'Filter by priority': 'Show one priority only',
+  'Filter by severity': 'Show high, medium or low only',
+  'Filter by reason': 'Show plates listed for one reason',
+  'Filter by role': 'Show one role only',
+  'Filter by user': 'Show what one person did',
+  'Filter by action': 'Show one kind of action, such as sign-ins',
+  'Filter by date': 'Show the days between two dates',
+  'Search plate': 'Type a plate or a part of it, then press Enter',
+  'Number plate': 'Letters then digits, such as LEA-1234. The dash is optional',
+  Zone: 'The area it belongs to. Staff of other zones cannot see it',
+  Notes: 'Anything the next person should know',
+
+  // case form, which opens from several pages
+  'Case title': 'One line that says what happened',
+  'Case type': 'What kind of incident it is',
+  Priority: 'High priority cases come first in the officer\'s list',
+  'Assign to officer (optional)': 'The officer is told at once. You can also assign it later',
+  Description: 'What is known so far and what must be found out',
+  'Create case': 'Open an investigation from this',
+
+  // sighting panel
+  'Wrong plate? Correct it': 'Fix a misread plate. Alerts and the gate log follow the new one',
+  'Type the plate': 'Enter the plate you can read in the picture',
+  'Open in Vehicle Tracking': 'See every sighting of this plate and its path',
+  'Add to watchlist': 'Raise an alert each time a camera sees this plate',
+
+  // account security
+  'Set up authenticator app': 'Ask for a code from your phone at every sign-in',
+  'New recovery codes': 'Ten new codes for when the phone is lost. The old ones stop working',
+  'Current password': 'The password you use now',
+  'New password': 'At least 8 characters, with letters and digits',
+  'Repeat new password': 'The same password again',
+  'Change password': 'Other devices are signed out',
+};
+
+const PAGES = {
+  dashboard: {
+    'Open live monitor': 'Watch the cameras as they read plates',
+    'Registered Zones': 'All areas with cameras. Press to manage them',
+    'Cameras Online': 'Cameras that are sending now. Press to see the others',
+    'Zone Cameras': 'Cameras of your zone that are sending now',
+    'Detections Today': 'Vehicles seen since midnight, with or without a readable plate',
+    'Active Alerts': 'Alerts nobody has closed yet',
+    'Escalated Alerts': 'Alerts that waited more than 30 minutes and went to senior staff',
+    'Pending Cases': 'Cases that are not closed yet',
+    'Resolved Cases': 'Closed cases. The line below counts this week',
+    'New Citizen Reports': 'Reports from residents that nobody has opened yet',
+    'Assigned Cases': 'All open cases in your name',
+    'Requires Action': 'Cases you have not started yet',
+    'Pending Investigation': 'Cases you are working on',
+    'Under Review': 'Cases you sent for approval',
+    'My cases': 'Open your case list',
+    'Start investigation': 'Tell the control room that you have started',
+    'Open case': 'See the notes, evidence and timeline',
+    '7 days': 'Count alerts per day over the last week',
+    '12 hours': 'Count alerts per hour over the last 12 hours',
+    'Open alert management': 'See and handle every alert',
+    'Manage devices': 'Open the camera list',
+    'Previous read': 'The vehicle seen before this one',
+    'Next read': 'The vehicle seen after this one',
+    Acknowledge: 'Take this alert, so that others know someone has it',
+  },
+  'live-monitor': {
+    'Plate, colour or type': 'Filter the list, for example “white” or “LEA”',
+    'Flagged only': 'Hide everything except watchlist and clone matches',
+  },
+  alerts: {
+    New: 'Nobody has taken these yet',
+    Acknowledged: 'Someone is dealing with these',
+    Escalated: 'These waited more than 30 minutes and went to senior staff',
+    Closed: 'Dealt with or dismissed',
+    'Search plate or alert ID': 'Type a plate or an alert number',
+    'Create new case': 'Open a case for this alert if no case fits',
+  },
+  patrol: {
+    'Use my location': 'Sort the alerts by distance. The location stays in this browser',
+    'Update my location': 'Measure the distances again from where you are now',
+    'Plate to check': 'Type a plate to see its record and watchlist status',
+    Check: 'Look the plate up. The search is saved in the audit log',
+    'Nearest first': 'Closest alert at the top',
+    'Most urgent first': 'High severity at the top',
+    'I am on it': 'Take this alert, so that others know someone is on the way',
+    Directions: 'Open the camera\'s place in Google Maps',
+    'Add evidence': 'Put a photo or video in one of your open cases',
+    Close: 'Dealt with on site. The alert leaves the list',
+  },
+  reports: {
+    New: 'Nobody has opened these yet',
+    'Under Review': 'Staff are checking these',
+    'Linked to Case': 'An investigation is open for these',
+    Resolved: 'Finished. The resident sees the answer',
+    Rejected: 'Turned down. The resident sees the reason',
+    'Search reports': 'Search by number, plate or words in the report',
+    'Start review': 'The resident sees that staff are looking at it',
+    Resolve: 'Finish the report and write an answer to the resident',
+    'Verify & resolve': 'Confirm the claim. The plate goes on the watchlist',
+    Reject: 'Turn the report down with a reason. A plate claim loses its flag',
+  },
+  watchlist: {
+    'Add plate': 'Start alerts for a plate',
+    Active: 'These raise alerts now',
+    Expired: 'Past their expiry date, so they raise no alerts',
+    Removed: 'Taken off by staff',
+    'Search plate or notes': 'Type a plate or a word from the notes',
+    'Edit entry': 'Change the reason, expiry date, officer or notes',
+    'Remove entry': 'Stop alerts for this plate',
+    Reason: 'Why it is listed. The alert shows it',
+    'Expiry date (optional)': 'Alerts stop after this day. Leave it empty for no end',
+    'Responsible officer (optional)': 'This officer is told at every sighting',
+  },
+  'vehicle-tracking': {
+    'By plate': 'Search when you know the plate',
+    'By description': 'Search by colour, make, type, place and time',
+    Plate: 'Letters then digits, such as LEA-1234',
+    'Reason for the search': 'Your role must say why. It is saved in the audit log',
+    'Reason (optional)': 'Saved with the search in the audit log',
+    Period: 'How far back to look',
+    'Example search': 'Try this search',
+    'Describe the vehicle': 'Plain words, for example “red Mehran near Gate 2 last night”',
+  },
+  'gate-log': {
+    'Add by hand': 'Record a car that the camera did not read',
+    'Entries and exits': 'Each time a car passed a gate',
+    Visits: 'One line for each stay, from entry to exit',
+    Status: 'Show who is inside, who left, or exits that were not seen',
+    Gate: 'The gate it passed',
+    'What happened': 'Did the car enter or leave?',
+    'Note (optional)': 'Why it was added by hand',
+    Add: 'Save it in the gate log under your name',
+  },
+  passes: {
+    'New pass': 'Let a visitor in without a call to the house',
+    'Only valid and upcoming': 'Hide passes that ended or were cancelled',
+    Society: 'Where the visitor is going',
+    'Visitor\'s name': 'As it is on their identity card, so that the guard can check it',
+    'House being visited': 'House, street and sector',
+    'Valid from and until': 'Staff get an alert if the visitor stays past the end',
+    Gates: 'Leave it empty for every gate',
+    'Create pass': 'The guards see it at once',
+  },
+  residents: {
+    Waiting: 'People whose house nobody has checked yet',
+    Approved: 'They can make passes, and their cars count as residents\' cars',
+    'Not approved': 'Requests that were turned down or removed',
+    Approve: 'Confirm that this person lives in this house',
+    'Turn down': 'The person can ask again',
+    Remove: 'They can no longer make passes, and their cars count as visitors',
+  },
+  cases: {
+    'New case': 'Open an investigation',
+    Open: 'Not started yet',
+    'In Progress': 'An officer is working on these',
+    'Under Review': 'Finished by the officer, waiting for approval',
+    Closed: 'Approved and finished',
+    'Search case ID or title': 'Type a case number or words from the title',
+    'All cases': 'Go back to the list',
+    Assign: 'Give the case to this officer. The officer is told at once',
+    'Start investigation': 'Move the case to In Progress',
+    'Submit for review': 'Send it for approval. It needs a note or a piece of evidence first',
+    'Approve & close': 'Finish the case with a resolution note',
+    'Return for rework': 'Send it back to the officer with a reason',
+    'Re-open': 'Start work on a closed case again',
+    'Archive file': 'Download everything about this closed case in one ZIP file',
+    'Summary PDF': 'A printable record of the case and its timeline',
+    Evidence: 'Photos, videos, sound and documents of the case',
+    Notes: 'What the investigators wrote',
+    Timeline: 'Everything that happened in the case, in order',
+    'Link detection event': 'Attach a camera sighting to the case',
+    'Link citizen report': 'Attach a resident\'s report to the case',
+    'Add note': 'Save the note in the case. It cannot be changed later',
+    'Add an investigation note...': 'What you did or found. Other staff on the case can read it',
+    'Add an annotation...': 'A short remark about this piece of evidence',
+  },
+  zones: {
+    Zones: 'Areas with their speed limit and rules',
+    Cameras: 'Cameras, their addresses, gates and lanes',
+    'Zone on the map': 'Show one zone on the map',
+    'Create zone': 'Draw a new area on the map',
+    'Zone name': 'The name staff see in every list',
+    'Area / description': 'Roads or sectors that it covers',
+    Society: 'A zone needs a society before it can have gates',
+    'Speed limit (km/h)': 'Faster vehicles raise a speed alert',
+    'Minimum plate confidence (%)': 'Reads below this are not used',
+    'Clone-detection window (min)': 'The same plate in two zones within this time raises an alert',
+    'Map colour': 'The colour of the area on the map',
+    Undo: 'Take the last point away',
+    Clear: 'Remove all points and draw again',
+    'Save zone': 'The new rules start at once',
+    'Register camera': 'Add a camera and choose where it stands',
+    'Camera name': 'Say where it stands, such as Gate 1 In',
+    'IP address': 'The camera\'s address on your network',
+    'Stream URL': 'The rtsp:// address from the camera\'s manual',
+    'Gate it watches': 'Leave it empty if the camera does not stand at a gate',
+    'What it sees': 'Cars entering, leaving, or both',
+    'Verify connection': 'Test the address. A camera can only be saved after this',
+    'Save camera': 'Add the camera to the list',
+    'Add lane': 'Draw another lane on the picture',
+    'One lane': 'Work on this lane',
+    'Lane name': 'Alerts show this name',
+    Area: 'Press the corners of the lane on the picture',
+    Direction: 'Press where cars come from, then where they go',
+    'No stopping': 'Raise an alert when a vehicle stands still here',
+    'Remove lane': 'Delete this lane and its rules',
+    'Save lanes': 'The camera program gets them within a minute',
+    'Key label': 'Where the key is used',
+    'Create key': 'A key lets one camera program send events. It is shown once',
+    Revoke: 'The program that uses this key stops at once',
+  },
+  gates: {
+    'Add society': 'Create a housing society',
+    'Add gate': 'Create a gate in one of the society\'s zones',
+    Name: 'The name that guards and residents see',
+    City: 'Used in the address',
+    'Visitor exit limit (hours)': 'After this, a visitor\'s exit counts as not seen',
+    'Resident exit limit (days)': 'After this, a resident\'s exit counts as not seen',
+    'Night alert from': 'From this hour, a car without a pass raises an alert',
+    'Night alert until': 'The same hour twice turns night alerts off',
+    Save: 'The change starts at once',
+  },
+  users: {
+    'Add user': 'Create a staff account',
+    'Search name or email': 'Type a part of the name or email',
+    'Full name': 'Shown in cases and the audit log',
+    Email: 'Used to sign in and to get codes',
+    Role: 'Decides what the person may see and do',
+    Zones: 'The zones where the person works',
+    Gates: 'The gates where the guard stands',
+    Society: 'The society that the person looks after',
+    'Mobile number': 'Eleven digits, such as 0300-1234567',
+    'Temporary password': 'Give it to the person. They should change it after the first sign-in',
+    'Create account': 'The person can sign in at once',
+    'Save changes': 'The change starts at once',
+    'Super Admin': 'Runs the whole platform', 'Society Admin': 'Runs one society', 'Zone Admin': 'Runs one or more zones',
+    'Control Room': 'Watches cameras and handles alerts', 'Gate Guard': 'Sees only their own gates',
+    'Field Officer': 'Investigates cases and answers alerts', Auditor: 'Reads records but changes nothing',
+  },
+  roles: {
+    'Use defaults': 'Put back what each role could do at first',
+    Undo: 'Forget the changes you have not saved',
+    'Save changes': 'The server applies them at once',
+  },
+  contacts: {
+    'Mark as handled': 'Say how you answered, and take it off the list',
+    'Open again': 'Put it back on the list',
+  },
+  webhooks: {
+    'Add webhook': 'Tell the platform where to send events',
+    Name: 'The system that receives the events',
+    Address: 'An https:// address of the other system',
+    Covers: 'Send events of one society, or of all',
+    Events: 'Only ticked events are sent',
+    Save: 'The signing secret is shown once after this',
+    'I have copied it': 'The secret cannot be shown again',
+  },
+  'audit-logs': {
+    'Search resource or details': 'Type a plate, a case number or a word',
+    'Verify integrity': 'Check that no entry was changed or removed',
+    CSV: 'Download the filtered entries for a spreadsheet',
+    PDF: 'Download the filtered entries as a document',
+  },
+  privacy: {
+    'Mask CNIC numbers': 'Hide most digits in exports, and from everyone except the super admin',
+    'Mask phone numbers': 'Hide most digits in exports, and from everyone except the super admin',
+    'Mask citizen names': 'Show initials in exports, and to everyone except the super admin',
+    'Detection events (not linked to a case)': 'Days before these sightings are deleted',
+    'Closed cases, before they move to the archive': 'Days after closing. The case can still be read after that, but not changed',
+    'Finished citizen reports': 'Days after the answer. Reports in an open case are kept',
+    'Gate log and visitor passes': 'Days before old gate records are deleted',
+    'Save retention': 'The new periods apply to the next clean-up',
+    'Purge now': 'Do the daily clean-up now. Deleted records cannot be brought back',
+  },
+  help: {
+    'Search the guide': 'Type a word such as evidence, pass or speed',
+  },
+};
+
+// Names with a person, camera or place in them
+const WITH_NAMES = [
+  [/^Edit /, 'Change its details'],
+  [/^Delete /, 'Remove it. You are asked to confirm'],
+  [/^Remove /, 'Take it off the list. You are asked to confirm'],
+  [/^Enable or disable /, 'A camera that is off sends nothing and raises no alerts'],
+  [/ open$/, 'Close the gate in the system. Its cameras stop adding entries'],
+  [/ on or off$/, 'Stop or start sending events to this address'],
+  [/^(.+): (.+)$/, (m) => `Tick to let the role ${m[1]} do this: ${m[2].charAt(0).toLowerCase()}${m[2].slice(1)}`],
+];
+
+export const tipFor = (page, name) => {
+  if (!name) return null;
+  const known = PAGES[page]?.[name] ?? EVERYWHERE[name];
+  if (known) return known;
+  for (const [pattern, tip] of WITH_NAMES) {
+    const m = pattern.exec(name);
+    if (m) return typeof tip === 'function' ? tip(m) : tip;
+  }
+  return null;
+};
+
+const CONTROL = 'button, a, [role="button"], [role="tab"], [role="menuitem"], [role="switch"], input, textarea, .ant-select, .ant-picker, .ant-segmented-item, .ant-checkbox-wrapper';
+const words = (el) => (el?.innerText || '').split('\n')[0].trim();
+
+// The control under an element, and the name it goes by
+export const controlAt = (el) => {
+  const box = el?.closest?.('.ant-select, .ant-picker, .ant-checkbox-wrapper, .ant-radio-group, .ant-checkbox-group') || el?.closest?.(CONTROL);
+  if (box) {
+    const field = box.closest('.ant-form-item')?.querySelector('label')?.textContent;
+    const inner = box.querySelector('[aria-label]:is(input, button)');
+    const small = box.querySelector('.stat-label, .status-chip .label');
+    const name = box.dataset.help || box.getAttribute('aria-label') || field || inner?.getAttribute('aria-label') || words(small || box) || (box.closest('.ant-input-search') && 'Search') || box.getAttribute('placeholder') || '';
+    // "New 3", "Zones (7)", "Notifications, 4 unread" and "Search the guide (e.g. ...)" go by the words alone
+    return { el: box, name: name.replace(/\s*(\(e\.g\..*|\(\d+\)|, \d+ unread|\s\d+)$/, '').trim() };
+  }
+  const label = el?.closest?.('.ant-form-item-label');
+  return label ? { el: label, name: label.textContent.trim() } : null;
+};

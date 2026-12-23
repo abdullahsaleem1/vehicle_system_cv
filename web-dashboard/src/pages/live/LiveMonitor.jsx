@@ -135,9 +135,9 @@ const LiveMonitor = () => {
             <CardHead icon={<ThunderboltOutlined />} title="Detection Stream" right={<Pill tone="neutral">{feed.length} shown</Pill>} />
             <div className="toolbar" style={{ marginBottom: 14 }}>
               <Input allowClear prefix={<SearchOutlined />} placeholder="Plate, colour or type" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 190 }} />
-              {zones.length > 1 && <Select value={zoneFilter} onChange={(v) => { setZoneFilter(v); setCamFilter('all'); }} style={{ width: 130 }} options={[{ value: 'all', label: 'All zones' }, ...zones.map((z) => ({ value: z.id, label: z.name }))]} />}
-              <Select value={camFilter} onChange={setCamFilter} style={{ width: 130 }} options={[{ value: 'all', label: 'All cameras' }, ...visibleCams.map((c) => ({ value: c.id, label: c.id }))]} />
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--text-2)' }}><Switch size="small" checked={flaggedOnly} onChange={setFlaggedOnly} /> Flagged only</span>
+              {zones.length > 1 && <Select aria-label="Filter by zone" value={zoneFilter} onChange={(v) => { setZoneFilter(v); setCamFilter('all'); }} style={{ width: 130 }} options={[{ value: 'all', label: 'All zones' }, ...zones.map((z) => ({ value: z.id, label: z.name }))]} />}
+              <Select aria-label="Filter by camera" value={camFilter} onChange={setCamFilter} style={{ width: 130 }} options={[{ value: 'all', label: 'All cameras' }, ...visibleCams.map((c) => ({ value: c.id, label: c.id }))]} />
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--text-2)' }}><Switch size="small" aria-label="Flagged only" checked={flaggedOnly} onChange={setFlaggedOnly} /> Flagged only</span>
             </div>
             <div style={{ maxHeight: 640, overflowY: 'auto', paddingRight: 4 }}>
               {feed.length === 0 && <Empty description="No detections match" />}

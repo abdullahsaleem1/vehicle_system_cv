@@ -69,8 +69,8 @@ const Watchlist = () => {
       <Card>
         <div className="toolbar">
           <Input allowClear prefix={<SearchOutlined />} placeholder="Search plate or notes" style={{ width: 230 }} value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
-          <Select value={f.status} onChange={(v) => setF({ ...f, status: v })} style={{ width: 140 }} options={[{ value: 'all', label: 'All statuses' }, ...Object.keys(STATUS).map((s) => ({ value: s }))]} />
-          <Select value={f.reason} onChange={(v) => setF({ ...f, reason: v })} style={{ width: 140 }} options={[{ value: 'all', label: 'All reasons' }, ...WATCH_REASONS.map((s) => ({ value: s }))]} />
+          <Select aria-label="Filter by status" value={f.status} onChange={(v) => setF({ ...f, status: v })} style={{ width: 140 }} options={[{ value: 'all', label: 'All statuses' }, ...Object.keys(STATUS).map((s) => ({ value: s }))]} />
+          <Select aria-label="Filter by reason" value={f.reason} onChange={(v) => setF({ ...f, reason: v })} style={{ width: 140 }} options={[{ value: 'all', label: 'All reasons' }, ...WATCH_REASONS.map((s) => ({ value: s }))]} />
         </div>
         <Table rowKey="id" size="middle" columns={columns} dataSource={rows} pagination={{ pageSize: 10, showSizeChanger: false }} scroll={{ x: 900 }} locale={{ emptyText: 'No watchlist entries match' }} />
       </Card>

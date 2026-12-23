@@ -71,7 +71,7 @@ const Users = () => {
     { title: 'Status', dataIndex: 'active', width: 100, render: (v) => <Pill tone={v ? 'success' : 'danger'} dot>{v ? 'Active' : 'Deactivated'}</Pill> },
     { title: '', width: 190, render: (_, u) => (
       <Space size={4}>
-        <Tooltip title="Edit"><Button size="small" icon={<EditOutlined />} onClick={() => open(u)} aria-label={`Edit ${u.name}`} /></Tooltip>
+        <Button size="small" icon={<EditOutlined />} onClick={() => open(u)} aria-label={`Edit ${u.name}`} />
         <Tooltip title="Reset password"><Button size="small" icon={<KeyOutlined />} onClick={() => { setReset(u); setNewPass(''); }} aria-label={`Reset password for ${u.name}`} /></Tooltip>
         {!USE_MOCK_DATA && u.mfaEnabled && u.id !== me.id && (
           <Popconfirm title={`Reset two-factor for ${u.name}?`} description="Use this when they lost their phone. They are signed out and set up the app again at their next sign-in."
@@ -96,7 +96,7 @@ const Users = () => {
       <Card>
         <div className="toolbar">
           <Input allowClear prefix={<SearchOutlined />} placeholder="Search name or email" style={{ width: 240 }} value={q} onChange={(e) => setQ(e.target.value)} />
-          <Select value={role} onChange={setRole} style={{ width: 160 }} options={[{ value: 'all', label: 'All roles' }, ...Object.entries(ROLE_LABEL).map(([value, label]) => ({ value, label }))]} />
+          <Select aria-label="Filter by role" value={role} onChange={setRole} style={{ width: 160 }} options={[{ value: 'all', label: 'All roles' }, ...Object.entries(ROLE_LABEL).map(([value, label]) => ({ value, label }))]} />
         </div>
         <Table rowKey="id" size="middle" columns={columns} dataSource={rows} pagination={{ pageSize: 10, showSizeChanger: false }} scroll={{ x: 850 }} />
       </Card>

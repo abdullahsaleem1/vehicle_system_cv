@@ -18,6 +18,7 @@ const DetectionRow = ({ det, onClick, fresh }) => {
       style={{ gridTemplateColumns: `34px minmax(0,1fr) minmax(0,1.5fr) ${det.speed != null ? 'minmax(0,0.6fr) ' : ''}minmax(0,64px)`, cursor: onClick ? 'pointer' : 'default', borderColor: flagged ? 'var(--danger-border)' : undefined }}
       onClick={onClick}
       role={onClick ? 'button' : undefined}
+      data-help="One sighting"
       tabIndex={onClick ? 0 : undefined}
       onKeyDown={onClick ? (e) => { if (e.key === 'Enter') onClick(); } : undefined}
     >
