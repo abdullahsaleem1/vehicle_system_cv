@@ -1,10 +1,12 @@
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Icon, Text } from 'react-native-paper';
+import { Icon } from 'react-native-paper';
+import { Text } from '../../i18n/Text';
 
 import StatusBadge from '../common/StatusBadge';
 import ReportTimeline from './ReportTimeline';
 import { palette, radius, spacing } from '../../constants/colors';
 import { formatRelative, humanizeEnum } from '../../utils/format';
+import { t } from '../../i18n';
 
 /**
  * One filed report / complaint (FR-12, FR-13, FR-15 tracking).
@@ -43,9 +45,9 @@ export default function ReportCard({ report, compact = false, onPress, testID })
       </View>
 
       <View style={styles.metaRow}>
-        <Text style={styles.meta}>Filed {formatRelative(report.createdAt)}</Text>
+        <Text style={styles.meta}>{t('Filed {when}', { when: formatRelative(report.createdAt) })}</Text>
         {!compact && report.updatedAt && report.updatedAt !== report.createdAt ? (
-          <Text style={styles.meta}> · Updated {formatRelative(report.updatedAt)}</Text>
+          <Text style={styles.meta}> · {t('Updated {when}', { when: formatRelative(report.updatedAt) })}</Text>
         ) : null}
         {report.plate ? (
           <View style={styles.plateTag}>
@@ -79,7 +81,7 @@ export default function ReportCard({ report, compact = false, onPress, testID })
     </>
   );
 
-  const label = `${typeLabel}, reference ${reference}, status ${humanizeEnum(report.status)}`;
+  const label = `${typeLabel}, ${t('Reference {number}', { number: reference })}, ${t('Status: {status}', { status: humanizeEnum(report.status) })}`;
 
   if (!onPress) {
     return (
@@ -94,7 +96,7 @@ export default function ReportCard({ report, compact = false, onPress, testID })
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityHint="Opens your report tracking list"
+      accessibilityHint={t('Opens your report tracking list')}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
       testID={testID}
     >
@@ -161,11 +163,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexWrap: 'wrap',
     marginTop: spacing.sm,
-    marginLeft: 38 + spacing.md,
+    marginStart: 38 + spacing.md,
   },
   meta: { fontSize: 12, color: palette.slate500 },
   plateTag: {
-    marginLeft: spacing.sm,
+    marginStart: spacing.sm,
     backgroundColor: palette.slate100,
     borderRadius: radius.sm,
     paddingHorizontal: spacing.sm,

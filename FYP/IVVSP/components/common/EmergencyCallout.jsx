@@ -1,8 +1,10 @@
 import { Linking, Platform, StyleSheet, View } from 'react-native';
-import { Icon, Text } from 'react-native-paper';
+import { Icon } from 'react-native-paper';
+import { Text } from '../../i18n/Text';
 
 import PrimaryButton from './PrimaryButton';
 import { palette, radius, spacing } from '../../constants/colors';
+import { t } from '../../i18n';
 
 /**
  * Emergency numbers as one-tap calls.
@@ -49,7 +51,7 @@ export default function EmergencyCallout({
             compact
             onPress={() => dialNumber(item.number)}
             accessibilityHint={
-              Platform.OS === 'web' ? undefined : `Opens your phone dialer with ${item.number}`
+              Platform.OS === 'web' ? undefined : t('Opens your phone dialer with {number}', { number: item.number })
             }
             style={styles.action}
             testID={`emergency-call-${item.number}`}

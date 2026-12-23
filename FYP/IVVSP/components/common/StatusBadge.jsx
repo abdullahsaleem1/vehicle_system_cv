@@ -1,7 +1,9 @@
 import { StyleSheet, View } from 'react-native';
-import { Text, Icon } from 'react-native-paper';
+import { Icon } from 'react-native-paper';
+import { Text } from '../../i18n/Text';
 import { VEHICLE_STATUS_META, WORKFLOW_STATUS_META, SEVERITY_META } from '../../constants/colors';
 import { palette, radius, spacing } from '../../constants/colors';
+import { t } from '../../i18n';
 
 /**
  * Colour-coded status badge (FR-10, NFR-04).
@@ -90,7 +92,7 @@ export default function StatusBadge({
     <View
       style={[styles.badge, { backgroundColor: config.background }, style]}
       accessibilityRole="text"
-      accessibilityLabel={`Status: ${text}`}
+      accessibilityLabel={t('Status: {status}', { status: t(text) })}
     >
       <View style={styles.row}>
         {config.icon ? (
@@ -98,7 +100,6 @@ export default function StatusBadge({
             source={config.icon}
             size={iconSize}
             color={config.color}
-            style={styles.icon}
           />
         ) : (
           // Workflow/severity variants without a glyph still need a non-colour
@@ -120,9 +121,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: 6,
   },
-  row: { flexDirection: 'row', alignItems: 'center' },
-  icon: { marginRight: 6 },
-  dot: { width: 8, height: 8, borderRadius: 4, marginRight: 6 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
   label: { fontWeight: '700', letterSpacing: 0.2 },
   unknown: { backgroundColor: palette.slate100 },
   unknownText: { color: palette.slate500, fontSize: 12, fontWeight: '600' },

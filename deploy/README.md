@@ -107,4 +107,6 @@ docker compose -f deploy/compose.yaml ps                             # what is r
 docker compose -f deploy/compose.yaml logs --tail 100 api            # or web, db, cameras
 ```
 
+"Address already in use" means that another web server has port 80 or 443. On Windows that is often IIS: stop it with `iisreset /stop`.
+
 `docker compose down` keeps the data. `down -v` deletes all of it.

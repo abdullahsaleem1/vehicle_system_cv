@@ -2,7 +2,8 @@ import { useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useIsFocused, useRouter } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { ActivityIndicator, Icon, Text } from 'react-native-paper';
+import { ActivityIndicator, Icon } from 'react-native-paper';
+import { Text } from '../../i18n/Text';
 
 import Screen from '../../components/common/Screen';
 import FormField from '../../components/common/FormField';
@@ -11,6 +12,7 @@ import { InlineError } from '../../components/common/States';
 import { saveLastPlate } from '../../services/secureStore';
 import { normalizePlate, validatePlate } from '../../utils/plate';
 import { palette, radius, spacing } from '../../constants/colors';
+import { t } from '../../i18n';
 
 /**
  * Plate scanner (FR-10).
@@ -113,7 +115,7 @@ export default function PlateScannerScreen() {
             source={{ uri: captured }}
             style={styles.preview}
             resizeMode="cover"
-            accessibilityLabel="The photo you just took. Read the plate from it and type it below."
+            accessibilityLabel={t('The photo you just took. Read the plate from it and type it below.')}
           />
           <View style={styles.reviewBar}>
             <Text style={styles.reviewText}>
@@ -156,7 +158,7 @@ export default function PlateScannerScreen() {
             disabled={capturing}
             style={styles.shutter}
             accessibilityRole="button"
-            accessibilityLabel="Take a photo of the number plate"
+            accessibilityLabel={t('Take a photo of the number plate')}
             testID="scanner-shutter"
           >
             {capturing ? (

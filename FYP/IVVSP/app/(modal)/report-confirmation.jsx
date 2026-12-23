@@ -1,12 +1,14 @@
 import { StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Icon, Text } from 'react-native-paper';
+import { Icon } from 'react-native-paper';
+import { Text } from '../../i18n/Text';
 
 import Screen from '../../components/common/Screen';
 import PrimaryButton from '../../components/common/PrimaryButton';
 import StatusBadge from '../../components/common/StatusBadge';
 import { palette, radius, spacing } from '../../constants/colors';
 import { formatDateTime, humanizeEnum } from '../../utils/format';
+import { t } from '../../i18n';
 
 /**
  * Default "what happens next" copy. Each flow may override it by passing
@@ -48,14 +50,13 @@ export default function ReportConfirmationScreen() {
         <View style={styles.tick}>
           <Icon source="check" size={40} color={palette.white} />
         </View>
-        <Text style={styles.title}>Report submitted</Text>
+        <Text style={styles.title}>{t('{kind} submitted', { kind: typeLabel })}</Text>
         <Text style={styles.subtitle}>
-          Your {typeLabel.toLowerCase()} has reached the IVVSP control room. Keep
-          the reference number below — you will need it for any follow-up.
+          {t('It has reached the IVVSP control room. Keep the reference number below — you will need it for any follow-up.')}
         </Text>
       </View>
 
-      <View style={styles.refBox} accessibilityRole="summary" accessibilityLabel={`Reference number ${reference_}`}>
+      <View style={styles.refBox} accessibilityRole="summary" accessibilityLabel={`${t('Reference number')} ${reference_}`}>
         <Text style={styles.refLabel}>Reference number</Text>
         <Text style={styles.refValue} selectable testID="confirmation-reference">
           {reference_}

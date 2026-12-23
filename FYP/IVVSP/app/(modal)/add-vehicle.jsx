@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Icon, Text } from 'react-native-paper';
+import { Icon } from 'react-native-paper';
+import { Text } from '../../i18n/Text';
 
 import Screen from '../../components/common/Screen';
 import { FinePrint, FormIntro, SectionHeading } from '../../components/common/FormParts';
@@ -17,6 +18,7 @@ import { VEHICLE_STATUS_META, palette, radius, spacing } from '../../constants/c
 import { normalizePlate, validatePlate } from '../../utils/plate';
 import { validateVehicleYear } from '../../utils/validation';
 import { appendAssets, appendIfPresent } from '../../utils/upload';
+import { t } from '../../i18n';
 
 /**
  * Make options.
@@ -310,7 +312,7 @@ export default function AddVehicleScreen() {
         style={styles.switchRow}
         accessibilityRole="checkbox"
         accessibilityState={{ checked: values.isPrimary }}
-        accessibilityLabel="Make this my primary vehicle"
+        accessibilityLabel={t('Make this my primary vehicle')}
         testID="add-vehicle-primary"
       >
         <View style={styles.switchText}>
@@ -361,7 +363,7 @@ function Acknowledgement({ checked, onChange }) {
       style={styles.ackRow}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: Boolean(checked) }}
-      accessibilityLabel="I understand this plate is flagged and still want to monitor it"
+      accessibilityLabel={t('I understand this plate is flagged and still want to monitor it')}
       testID="add-vehicle-ack"
     >
       <Icon

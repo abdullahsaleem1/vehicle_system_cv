@@ -7,12 +7,14 @@ import {
   useAudioRecorder,
   useAudioRecorderState,
 } from 'expo-audio';
-import { Icon, ProgressBar, Text } from 'react-native-paper';
+import { Icon, ProgressBar } from 'react-native-paper';
+import { Text } from '../../i18n/Text';
 
 import PrimaryButton from './PrimaryButton';
 import { InlineError } from './States';
 import { palette, radius, spacing } from '../../constants/colors';
 import { formatDuration } from '../../utils/format';
+import { t } from '../../i18n';
 
 /**
  * Voice note recorder (FR-15).
@@ -135,13 +137,13 @@ export default function AudioRecorder({
     return (
       <View style={styles.container} testID={testID}>
         <Text style={styles.label}>{label}</Text>
-        <View style={styles.clipRow} accessibilityRole="text" accessibilityLabel={`Voice note attached, ${formatDuration(value.durationMs)} long`}>
+        <View style={styles.clipRow} accessibilityRole="text" accessibilityLabel={`${t('Voice note attached')}, ${formatDuration(value.durationMs)}`}>
           <View style={styles.clipIcon}>
             <Icon source="microphone" size={18} color={palette.green600} />
           </View>
           <View style={styles.clipText}>
             <Text style={styles.clipTitle}>Voice note attached</Text>
-            <Text style={styles.clipMeta}>{formatDuration(value.durationMs)} recorded</Text>
+            <Text style={styles.clipMeta}>{t('{time} recorded', { time: formatDuration(value.durationMs) })}</Text>
           </View>
           <PrimaryButton
             label="Remove"
@@ -164,12 +166,12 @@ export default function AudioRecorder({
         <View
           style={styles.recordingBox}
           accessibilityRole="progressbar"
-          accessibilityLabel={`Recording, ${formatDuration(state.durationMillis)} elapsed, ${remainingLabel} remaining`}
+          accessibilityLabel={t('Recording, {time} elapsed, {left} remaining', { time: formatDuration(state.durationMillis), left: remainingLabel })}
         >
           <View style={styles.recordingHead}>
             <Icon source="record-circle" size={20} color={palette.red600} />
             <Text style={styles.recordingTimer}>{formatDuration(state.durationMillis)}</Text>
-            <Text style={styles.recordingLimit}>max {remainingLabel}</Text>
+            <Text style={styles.recordingLimit}>{t('{time} left', { time: remainingLabel })}</Text>
           </View>
           <ProgressBar
             progress={remainingSeconds}
@@ -205,7 +207,7 @@ export default function AudioRecorder({
       />
       {helperText ? (
         <Text style={styles.helper}>
-          {helperText} Up to {formatDuration(MAX_DURATION_MS)}.
+          {helperText} {t('Up to {time}.', { time: formatDuration(MAX_DURATION_MS) })}
         </Text>
       ) : null}
       {error ? <InlineError message={error} /> : null}

@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Icon, Text } from 'react-native-paper';
+import { Icon } from 'react-native-paper';
+import { Text } from '../../i18n/Text';
 
 import Screen from '../../components/common/Screen';
 import PrimaryButton from '../../components/common/PrimaryButton';
@@ -8,6 +9,7 @@ import { EmptyState, ErrorState, LoadingState } from '../../components/common/St
 import { useMyVehicles } from '../../hooks/queries';
 import { formatRelative } from '../../utils/format';
 import { palette, radius, spacing } from '../../constants/colors';
+import { t } from '../../i18n';
 
 /**
  * My vehicles (FR-14).
@@ -92,7 +94,7 @@ function VehicleCard({ vehicle, onDetections, onCheck }) {
   const alertCount = vehicle.alertCount ?? 0;
 
   return (
-    <View style={styles.card} accessibilityRole="text" accessibilityLabel={`${vehicle.plate}, ${vehicle.make ?? ''} ${vehicle.model ?? ''}. ${alertCount} alerts.`}>
+    <View style={styles.card} accessibilityRole="text" accessibilityLabel={`${vehicle.plate}, ${vehicle.make ?? ''} ${vehicle.model ?? ''}. ${t('{count} alerts.', { count: alertCount })}`}>
       <View style={styles.plateBand}>
         <Text style={styles.plate}>{vehicle.plate}</Text>
         {vehicle.isPrimary ? (
@@ -106,13 +108,13 @@ function VehicleCard({ vehicle, onDetections, onCheck }) {
       <View style={styles.cardBody}>
         <Text style={styles.vehicleName}>
           {[vehicle.make, vehicle.model].filter(Boolean).join(' ') || 'Vehicle'}
-          {vehicle.color ? ` · ${vehicle.color}` : ''}
+          {vehicle.color ? ` · ${t(vehicle.color)}` : ''}
         </Text>
         <Text style={styles.vehicleMeta}>
-          {vehicle.yearOfManufacture ? `Year ${vehicle.yearOfManufacture}` : 'Details not recorded'}
+          {vehicle.yearOfManufacture ? t('Year {year}', { year: vehicle.yearOfManufacture }) : t('Details not recorded')}
           {vehicle.lastDetectedAt
-            ? ` · Last seen ${formatRelative(vehicle.lastDetectedAt)}`
-            : ' · No sightings yet'}
+            ? ` · ${t('Last seen {when}', { when: formatRelative(vehicle.lastDetectedAt) })}`
+            : ` · ${t('No sightings yet')}`}
         </Text>
 
         <View style={styles.statRow}>

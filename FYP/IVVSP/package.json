@@ -6,7 +6,8 @@
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "check-translations": "node scripts/check-translations.js"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",

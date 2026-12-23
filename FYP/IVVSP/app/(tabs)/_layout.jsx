@@ -1,10 +1,11 @@
 import { StyleSheet, View } from 'react-native';
 import { Tabs } from 'expo-router/js-tabs';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Text } from 'react-native-paper';
+import { Text } from '../../i18n/Text';
 
 import useWide from '../../hooks/useWide';
 import { palette, spacing } from '../../constants/colors';
+import { isUrdu, t } from '../../i18n';
 
 /**
  * Bottom tab navigator (NFR-22 navigation clarity).
@@ -73,70 +74,71 @@ export default function TabsLayout() {
           backgroundColor: palette.white,
           borderTopColor: palette.slate200,
           // Clear the Android gesture bar now that edge-to-edge is enabled.
-          height: 64,
+          height: 72,
           paddingBottom: 8,
           paddingTop: 6,
         },
-        tabBarLabelStyle: { fontSize: wide ? 14 : 11, fontWeight: '600' },
+        tabBarLabelStyle: { fontSize: wide ? 14 : 11, fontWeight: '600', lineHeight: isUrdu() ? 22 : 18 },
         sceneStyle: { backgroundColor: palette.white },
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Home',
+          title: t('Home'),
           headerTitle: () => <BrandTitle />,
-          headerTitleAlign: 'left',
+          headerTitleAlign: isUrdu() ? 'right' : 'left',
           tabBarIcon: tabIcon('home', 'home-outline'),
-          tabBarAccessibilityLabel: 'Home dashboard',
+          tabBarAccessibilityLabel: t('Home dashboard'),
         }}
       />
       <Tabs.Screen
         name="check-vehicle"
         options={{
-          title: 'Check Vehicle',
+          title: t('Check Vehicle'),
+          tabBarLabel: wide || isUrdu() ? undefined : 'Check',
           headerStyle: { backgroundColor: palette.blue600 },
           headerTintColor: palette.white,
           headerTitleStyle: { fontWeight: '700', fontSize: 17 },
           tabBarIcon: tabIcon('car', 'car-outline'),
-          tabBarAccessibilityLabel: 'Check vehicle status',
+          tabBarAccessibilityLabel: t('Check vehicle status'),
         }}
       />
       <Tabs.Screen
         name="advisories"
         options={{
-          title: 'Advisories',
+          title: t('Advisories'),
           tabBarIcon: tabIcon('bullhorn', 'bullhorn-outline'),
-          tabBarAccessibilityLabel: 'Traffic and safety advisories for your area',
+          tabBarAccessibilityLabel: t('Traffic and safety advisories for your area'),
         }}
       />
       <Tabs.Screen
         name="report"
         options={{
-          title: 'Report',
+          title: t('Report'),
           headerStyle: { backgroundColor: palette.blue600 },
           headerTintColor: palette.white,
           headerTitleStyle: { fontWeight: '700', fontSize: 17 },
           tabBarIcon: tabIcon('shield-alert', 'shield-alert-outline'),
-          tabBarAccessibilityLabel: 'Report a vehicle or traffic issue',
+          tabBarAccessibilityLabel: t('Report a vehicle or traffic issue'),
         }}
       />
       <Tabs.Screen
         name="vehicles"
         options={{
-          title: 'My Vehicles',
+          title: t('My Vehicles'),
           tabBarIcon: tabIcon('garage', 'garage-variant'),
-          tabBarAccessibilityLabel: 'My registered vehicles',
+          tabBarAccessibilityLabel: t('My registered vehicles'),
         }}
       />
       <Tabs.Screen
         name="visitors"
         options={{
-          title: 'Visitors',
+          title: t('Visitors'),
           // Six tabs do not fit on a phone: there it opens from the Home screen
           tabBarItemStyle: wide ? undefined : { display: 'none' },
           tabBarIcon: tabIcon('account-clock', 'account-clock-outline'),
-          tabBarAccessibilityLabel: 'Visitor passes for your home',
+          tabBarAccessibilityLabel: t('Visitor passes for your home'),
         }}
       />
     </Tabs>
@@ -144,7 +146,7 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
-  sidebar: { backgroundColor: palette.white, borderRightColor: palette.slate200, minWidth: 220, paddingTop: 12 },
+  sidebar: { backgroundColor: palette.white, borderEndColor: palette.slate200, minWidth: 220, paddingTop: 12 },
   brandTitle: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   brandMark: {
     width: 26,

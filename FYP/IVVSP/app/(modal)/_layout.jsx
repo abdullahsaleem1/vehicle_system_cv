@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { palette } from '../../constants/colors';
+import { t } from '../../i18n';
 
 // NOTE: no `unstable_settings.anchor` here. An anchor must name a route INSIDE
 // this layout; `(tabs)` lives in the root layout, so declaring it here made
@@ -41,19 +42,19 @@ export default function ModalLayout() {
         headerBackButtonDisplayMode: 'minimal',
       }}
     >
-      <Stack.Screen name="profile" options={{ title: 'My Profile' }} />
-      <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
-      <Stack.Screen name="invite-visitor" options={{ title: 'Invite a Visitor' }} />
-      <Stack.Screen name="plate-scanner" options={{ title: 'Scan Number Plate' }} />
-      <Stack.Screen name="suspicious-report" options={{ title: 'Report Vehicle' }} />
-      <Stack.Screen name="lost-plate" options={{ title: 'Report Lost / Stolen Plate' }} />
-      <Stack.Screen name="new-complaint" options={{ title: 'Traffic Complaint' }} />
-      <Stack.Screen name="add-vehicle" options={{ title: 'Add Vehicle' }} />
-      <Stack.Screen name="vehicle-detections" options={{ title: 'Detection History' }} />
+      <Stack.Screen name="profile" options={{ title: t('My Profile') }} />
+      <Stack.Screen name="notifications" options={{ title: t('Notifications') }} />
+      <Stack.Screen name="invite-visitor" options={{ title: t('Invite a Visitor') }} />
+      <Stack.Screen name="plate-scanner" options={{ title: t('Scan Number Plate') }} />
+      <Stack.Screen name="suspicious-report" options={{ title: t('Report Vehicle') }} />
+      <Stack.Screen name="lost-plate" options={{ title: t('Report Lost / Stolen Plate') }} />
+      <Stack.Screen name="new-complaint" options={{ title: t('Traffic Complaint') }} />
+      <Stack.Screen name="add-vehicle" options={{ title: t('Add Vehicle') }} />
+      <Stack.Screen name="vehicle-detections" options={{ title: t('Detection History') }} />
       <Stack.Screen
         name="report-confirmation"
         options={{
-          title: 'Submitted',
+          title: t('Submitted'),
           // Success is terminal — the citizen must dismiss, not go "back".
           headerBackVisible: false,
           gestureEnabled: false,

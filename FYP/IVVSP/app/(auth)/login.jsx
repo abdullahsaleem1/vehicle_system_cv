@@ -1,7 +1,8 @@
 import { useState, useRef } from 'react';
 import { View, Pressable, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Text, TextInput } from 'react-native-paper';
+import { TextInput } from 'react-native-paper';
+import { Text } from '../../i18n/Text';
 
 import AuthShell from '../../components/auth/AuthShell';
 import FormField from '../../components/common/FormField';
@@ -11,6 +12,7 @@ import { endpoints, unwrap } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
 import { validateEmail } from '../../utils/validation';
 import { palette, spacing } from '../../constants/colors';
+import { t } from '../../i18n';
 
 /**
  * Sign-in (FR-01).
@@ -121,7 +123,7 @@ export default function LoginScreen() {
           <TextInput.Icon
             icon={showPassword ? 'eye-off-outline' : 'eye-outline'}
             onPress={() => setShowPassword((v) => !v)}
-            accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+            accessibilityLabel={showPassword ? t('Hide password') : t('Show password')}
             forceTextInputFocus={false}
           />
         }

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Icon, Text, TextInput } from 'react-native-paper';
+import { Icon, TextInput } from 'react-native-paper';
+import { Text } from '../../i18n/Text';
 
 import Screen from '../../components/common/Screen';
 import FormField from '../../components/common/FormField';
@@ -13,6 +14,7 @@ import { getLastPlate, saveLastPlate } from '../../services/secureStore';
 import { normalizePlate, validatePlate } from '../../utils/plate';
 import { formatDateTime } from '../../utils/format';
 import { palette, radius, spacing } from '../../constants/colors';
+import { t } from '../../i18n';
 
 /**
  * Vehicle status check (FR-10) — the dedicated tab.
@@ -144,7 +146,7 @@ export default function CheckVehicleScreen() {
 
       {suggested && plate === '' ? (
         <View style={styles.suggestion}>
-          <Text style={styles.suggestionText}>Last checked: {suggested}</Text>
+          <Text style={styles.suggestionText}>{t('Last checked: {plate}', { plate: suggested })}</Text>
           <PrimaryButton
             label="Use it"
             mode="text"

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { Icon, Text } from 'react-native-paper';
+import { Icon } from 'react-native-paper';
+import { Text } from '../../i18n/Text';
 
 import PrimaryButton from './PrimaryButton';
 import { InlineError } from './States';
@@ -9,6 +10,7 @@ import { UPLOAD_LIMITS } from '../../constants/config';
 import { palette, radius, spacing } from '../../constants/colors';
 import { formatFileSize } from '../../utils/format';
 import { partitionAssets } from '../../utils/upload';
+import { t } from '../../i18n';
 
 /**
  * Single-document picker (FR-13).
@@ -93,7 +95,7 @@ export default function DocumentPicker({
         <Text style={styles.label}>
           {label} <Text style={styles.required}>*</Text>
         </Text>
-        <View style={styles.attached} accessibilityRole="text" accessibilityLabel={`Document attached: ${value.fileName ?? 'photo'}`}>
+        <View style={styles.attached} accessibilityRole="text" accessibilityLabel={`${t('Document attached')}: ${value.fileName ?? ''}`}>
           <View style={styles.attachedIcon}>
             <Icon source="file-image-outline" size={20} color={palette.green600} />
           </View>

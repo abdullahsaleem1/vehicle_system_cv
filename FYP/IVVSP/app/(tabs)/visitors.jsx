@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Icon, Text } from 'react-native-paper';
+import { Icon } from 'react-native-paper';
+import { Text } from '../../i18n/Text';
 
 import Screen from '../../components/common/Screen';
 import FormField from '../../components/common/FormField';
@@ -12,6 +13,7 @@ import { useCancelPass, useJoinSociety, useMemberships, useMyPasses, useSocietie
 import { palette, radius, spacing } from '../../constants/colors';
 import { formatDateTime } from '../../utils/format';
 import { confirmAction } from '../../utils/confirm';
+import { t } from '../../i18n';
 
 /**
  * Visitors: a resident tells the gates who is coming.
@@ -124,7 +126,7 @@ function JoinForm({ taken, onDone }) {
 
 function Pass({ pass, started, over }) {
   const cancel = useCancelPass();
-  const state = pass.status === 'cancelled' ? 'Cancelled' : over ? 'Finished' : started ? 'Can enter now' : 'Coming up';
+  const state = pass.status === 'cancelled' ? t('Cancelled') : over ? t('Finished') : started ? t('Can enter now') : t('Coming up');
   return (
     <View style={[styles.pass, over && styles.over]}>
       <View style={styles.passHead}>
@@ -132,12 +134,12 @@ function Pass({ pass, started, over }) {
         <Text style={[styles.state, started && !over && styles.live]}>{state}</Text>
       </View>
       <Text style={styles.homeTitle}>{pass.visitorName}</Text>
-      <Text style={styles.meta}>{formatDateTime(pass.validFrom)} to {formatDateTime(pass.validUntil)}</Text>
-      <Text style={styles.meta}>{pass.gateNames.length ? pass.gateNames.join(', ') : 'Any gate'} · {pass.reference}</Text>
+      <Text style={styles.meta}>{t('{from} to {until}', { from: formatDateTime(pass.validFrom), until: formatDateTime(pass.validUntil) })}</Text>
+      <Text style={styles.meta}>{pass.gateNames.length ? pass.gateNames.join(', ') : t('Any gate')} · {pass.reference}</Text>
       {cancel.isError ? <InlineError message={cancel.error?.message} /> : null}
       {!over ? (
         <PrimaryButton label="Cancel pass" mode="text" tone="danger" compact loading={cancel.isPending} style={styles.cancel} testID={`cancel-${pass.reference}`}
-          onPress={() => confirmAction({ title: 'Cancel this pass?', message: `${pass.visitorName} (${pass.plate}) will no longer be expected at the gate.`,
+          onPress={() => confirmAction({ title: 'Cancel this pass?', message: t('{name} ({plate}) will no longer be expected at the gate.', { name: pass.visitorName, plate: pass.plate }),
             action: 'Cancel pass', onConfirm: () => cancel.mutate(pass.id) })} />
       ) : null}
     </View>

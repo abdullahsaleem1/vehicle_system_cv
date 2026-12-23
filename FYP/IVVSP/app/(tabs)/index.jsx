@@ -1,7 +1,8 @@
 import { forwardRef, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Icon, Text, TextInput } from 'react-native-paper';
+import { Icon, TextInput } from 'react-native-paper';
+import { Text } from '../../i18n/Text';
 
 import Screen from '../../components/common/Screen';
 import PrimaryButton from '../../components/common/PrimaryButton';
@@ -13,6 +14,7 @@ import { getLastPlate, saveLastPlate } from '../../services/secureStore';
 import { useAuthStore } from '../../store/authStore';
 import { normalizePlate, validatePlate } from '../../utils/plate';
 import { palette, radius, spacing, TILE_SURFACE } from '../../constants/colors';
+import { t } from '../../i18n';
 
 /**
  * Home dashboard (FR-01, FR-10 - FR-15).
@@ -96,7 +98,7 @@ export default function HomeScreen() {
         <Pressable
           onPress={() => router.push('/(modal)/notifications')}
           accessibilityRole="button"
-          accessibilityLabel={unread ? `Notifications, ${unread} unread` : 'Notifications'}
+          accessibilityLabel={unread ? t('Notifications, {count} unread', { count: unread }) : t('Notifications')}
           hitSlop={8}
           style={styles.bell}
           testID="home-notifications"
@@ -324,7 +326,7 @@ function HeroAction({ icon, title, description, surface, tile, color, onPress, t
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${title}. ${description}`}
+      accessibilityLabel={`${t(title)}. ${t(description)}`}
       style={({ pressed }) => [
         styles.hero,
         { backgroundColor: surface },
@@ -372,8 +374,8 @@ const QuickPlateInput = forwardRef(function QuickPlateInput(
       outlineStyle={styles.plateOutline}
       style={styles.plateInput}
       contentStyle={styles.plateInputContent}
-      accessibilityLabel="Number plate to check"
-      accessibilityHint="Enter a Pakistani plate such as LHR-1234, then activate search"
+      accessibilityLabel={t('Number plate to check')}
+      accessibilityHint={t('Enter a Pakistani plate such as LHR-1234, then activate search')}
       testID="home-plate-input"
     />
   );
@@ -400,7 +402,7 @@ function ActionTile({ icon, label, tone, onPress, testID }) {
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={t(label)}
       style={({ pressed }) => [
         styles.tile,
         { backgroundColor: colors.surface },

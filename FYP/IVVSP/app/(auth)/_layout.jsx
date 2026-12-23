@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 import { palette } from '../../constants/colors';
+import { t } from '../../i18n';
 
 /**
  * Auth stack (FR-01).
@@ -19,9 +20,9 @@ export default function AuthLayout() {
         animation: 'slide_from_right',
       }}
     >
-      <Stack.Screen name="login" options={{ title: 'Sign In' }} />
-      <Stack.Screen name="register" options={{ title: 'Create Account' }} />
-      <Stack.Screen name="verify-otp" options={{ title: 'Verify Your Number' }} />
+      <Stack.Screen name="login" options={{ title: t('Sign In') }} />
+      <Stack.Screen name="register" options={{ title: t('Create Account') }} />
+      <Stack.Screen name="verify-otp" options={{ title: t('Verify Your Number') }} />
     </Stack>
   );
 }

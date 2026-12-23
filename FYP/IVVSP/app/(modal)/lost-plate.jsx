@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Switch, Text } from 'react-native-paper';
+import { Switch } from 'react-native-paper';
+import { Text } from '../../i18n/Text';
 
 import Screen from '../../components/common/Screen';
 import { FinePrint, FormIntro, SectionHeading } from '../../components/common/FormParts';
@@ -24,6 +25,7 @@ import { normalizePlate, validatePlate } from '../../utils/plate';
 import { validateDescription } from '../../utils/validation';
 import { appendAssets, appendIfPresent, locationFields } from '../../utils/upload';
 import { saveLastPlate } from '../../services/secureStore';
+import { t } from '../../i18n';
 
 /** What happened to the plate. Determines whether a police case is opened. */
 const INCIDENTS = [
@@ -244,7 +246,7 @@ export default function LostPlateScreen() {
           value={values.contactUrgent}
           onValueChange={setField('contactUrgent')}
           color={palette.blue800}
-          accessibilityLabel="Allow IVVSP to call me urgently if this plate is spotted"
+          accessibilityLabel={t('Allow IVVSP to call me urgently if this plate is spotted')}
           testID="lost-contact"
         />
       </View>

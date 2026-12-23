@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Icon, Text } from 'react-native-paper';
+import { Icon } from 'react-native-paper';
+import { Text } from '../../i18n/Text';
 
 import Screen from '../../components/common/Screen';
 import StatusBadge from '../../components/common/StatusBadge';
@@ -10,6 +11,7 @@ import { EmptyState, ErrorState, LoadingState } from '../../components/common/St
 import { useAdvisories, useIncidentSummary, useMyReports, useZoneOptions } from '../../hooks/queries';
 import { CITIES, SEVERITY_META, palette, radius, spacing } from '../../constants/colors';
 import { formatRelative, humanizeEnum } from '../../utils/format';
+import { forwardIcon, t } from '../../i18n';
 
 /**
  * Area safety advisories (FR-11).
@@ -104,7 +106,7 @@ export default function AdvisoriesScreen() {
       <Pressable
         onPress={() => router.push({ pathname: '/(tabs)/report', params: { view: 'tracking' } })}
         accessibilityRole="button"
-        accessibilityLabel={`Track my reports. ${reportCount} filed.`}
+        accessibilityLabel={`${t('Track my reports')}. ${t('{count} filed', { count: reportCount })}`}
         style={({ pressed }) => [styles.trackLink, pressed && styles.trackLinkPressed]}
         testID="advisories-track-reports"
       >
@@ -113,11 +115,11 @@ export default function AdvisoriesScreen() {
           <Text style={styles.trackLinkTitle}>Track my reports</Text>
           <Text style={styles.trackLinkBody}>
             {reports.isSuccess
-              ? `${reportCount} report${reportCount === 1 ? '' : 's'} filed`
+              ? reportCount === 1 ? t('1 report filed') : t('{count} reports filed', { count: reportCount })
               : 'See the status of everything you have reported'}
           </Text>
         </View>
-        <Icon source="chevron-right" size={22} color={palette.slate300} />
+        <Icon source={forwardIcon('chevron')} size={22} color={palette.slate300} />
       </Pressable>
     </Screen>
   );
@@ -144,8 +146,8 @@ function IncidentSummary({ summary }) {
         </Text>
       </View>
       <Text style={styles.summaryBody}>
-        <Text style={styles.summaryNumber}>{total}</Text> incident{total === 1 ? '' : 's'} recorded.
-        {summary.topCategory ? ` Most frequent: ${humanizeEnum(summary.topCategory)}.` : ''}
+        <Text style={styles.summaryNumber}>{total}</Text> {total === 1 ? 'incident recorded.' : 'incidents recorded.'}
+        {summary.topCategory ? ` ${t('Most frequent: {category}.', { category: humanizeEnum(summary.topCategory) })}` : ''}
       </Text>
       {level ? <StatusBadge variant="severity" status={level} size="small" /> : null}
     </View>
@@ -155,14 +157,14 @@ function IncidentSummary({ summary }) {
 function AdvisoryCard({ advisory }) {
   return (
     <View
-      style={[styles.card, styles.advisoryCard, { borderLeftColor: SEVERITY_META[advisory.severity]?.color ?? palette.slate300 }]}
+      style={[styles.card, styles.advisoryCard, { borderStartColor: SEVERITY_META[advisory.severity]?.color ?? palette.slate300 }]}
       accessibilityRole="text"
-      accessibilityLabel={`${advisory.title}. Severity ${humanizeEnum(advisory.severity)}. ${advisory.body ?? ''}`}>
+      accessibilityLabel={`${advisory.title}. ${t('Severity {level}.', { level: humanizeEnum(advisory.severity) })} ${advisory.body ?? ''}`}>
       <View style={styles.cardHead}>
         <View style={styles.cardHeadText}>
           <Text style={styles.cardTitle}>{advisory.title}</Text>
           <Text style={styles.cardMeta}>
-            {humanizeEnum(advisory.category)} · {formatRelative(advisory.publishedAt)}
+            {[humanizeEnum(advisory.category), formatRelative(advisory.publishedAt)].filter((part) => part && part !== '—').join(' · ')}
           </Text>
         </View>
         <StatusBadge variant="severity" status={advisory.severity} size="small" />
@@ -223,7 +225,7 @@ const styles = StyleSheet.create({
   },
   cardTagText: { fontSize: 11, color: palette.slate500, fontWeight: '600' },
 
-  advisoryCard: { borderLeftWidth: 4 },
+  advisoryCard: { borderStartWidth: 4 },
   sectionTitle: {
     fontSize: 16,
     fontWeight: '800',

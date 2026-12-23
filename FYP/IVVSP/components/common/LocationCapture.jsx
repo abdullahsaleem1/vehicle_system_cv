@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import * as Location from 'expo-location';
-import { Icon, Text } from 'react-native-paper';
+import { Icon } from 'react-native-paper';
+import { Text } from '../../i18n/Text';
 
 import PrimaryButton from './PrimaryButton';
 import { InlineError } from './States';
 import { palette, radius, spacing } from '../../constants/colors';
 import { formatCoordinates } from '../../utils/format';
+import { t } from '../../i18n';
 
 /**
  * GPS capture (FR-12, FR-13, FR-15).
@@ -93,9 +95,7 @@ export default function LocationCapture({
         <View
           style={[styles.readout, poorAccuracy && styles.readoutWarn]}
           accessibilityRole="text"
-          accessibilityLabel={`Location captured: ${coordinates ?? 'unknown'}${
-            value.accuracy ? `, accuracy ${Math.round(value.accuracy)} metres` : ''
-          }`}
+          accessibilityLabel={`${t('Location captured')}: ${coordinates ?? t('Coordinates unavailable')}`}
         >
           <View style={styles.readoutRow}>
             <Icon
@@ -108,8 +108,8 @@ export default function LocationCapture({
           {Number.isFinite(value.accuracy) ? (
             <Text style={[styles.accuracy, poorAccuracy && styles.accuracyWarn]}>
               {poorAccuracy
-                ? `Low accuracy (±${Math.round(value.accuracy)} m) — add a landmark below.`
-                : `Accurate to ±${Math.round(value.accuracy)} m`}
+                ? t('Low accuracy (±{metres} m) — add a landmark below.', { metres: Math.round(value.accuracy) })
+                : t('Accurate to ±{metres} m', { metres: Math.round(value.accuracy) })}
             </Text>
           ) : null}
           <Pressable
@@ -117,7 +117,7 @@ export default function LocationCapture({
             hitSlop={8}
             style={styles.clearLink}
             accessibilityRole="button"
-            accessibilityLabel="Remove captured location"
+            accessibilityLabel={t('Remove captured location')}
             testID={`${testID}-clear`}
           >
             <Text style={styles.clearText}>Remove</Text>

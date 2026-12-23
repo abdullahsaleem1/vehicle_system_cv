@@ -1,10 +1,12 @@
 import { StyleSheet, View } from 'react-native';
-import { Icon, Text } from 'react-native-paper';
+import { Icon } from 'react-native-paper';
+import { Text } from '../../i18n/Text';
 
 import { VEHICLE_STATUS_META, palette, radius, spacing } from '../../constants/colors';
 import { formatDateTime } from '../../utils/format';
 import PrimaryButton from './PrimaryButton';
 import { dialNumber } from './EmergencyCallout';
+import { t } from '../../i18n';
 
 /**
  * Vehicle status result (FR-10).
@@ -40,14 +42,14 @@ export default function VehicleStatusCard({ status, plate, details, checkedAt, c
 
   return (
     <View style={styles.wrap} accessibilityRole="summary"
-      accessibilityLabel={`${plate ?? 'Plate'} is ${meta.statusText}. ${meta.description}`}
+      accessibilityLabel={`${plate ?? ''} ${t('Status: {status}', { status: t(meta.statusText) })}. ${t(meta.description)}`}
     >
       {/* --- Status banner ------------------------------------------------ */}
       <View style={[styles.banner, { backgroundColor: meta.surface }]}>
         <Icon source={meta.icon} size={30} color={meta.color} />
         <View style={styles.bannerText}>
           <Text style={[styles.statusLine, { color: meta.text }]} numberOfLines={2}>
-            Status: {meta.statusText}
+            {t('Status: {status}', { status: t(meta.statusText) })}
           </Text>
           <Text style={[styles.description, { color: meta.subText }]}>{meta.description}</Text>
         </View>
@@ -73,7 +75,7 @@ export default function VehicleStatusCard({ status, plate, details, checkedAt, c
       {/* The registry is invented data, so a result must never look like an official one. */}
       <Text style={styles.timestamp}>Demo registry data, not an official record</Text>
       {checkedAt && compact ? (
-        <Text style={styles.timestamp}>Last checked {formatDateTime(checkedAt)}</Text>
+        <Text style={styles.timestamp}>{t('Last checked {when}', { when: formatDateTime(checkedAt) })}</Text>
       ) : null}
     </View>
   );

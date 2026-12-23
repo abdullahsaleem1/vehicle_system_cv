@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Icon, Text } from 'react-native-paper';
+import { Icon } from 'react-native-paper';
+import { Text } from '../../i18n/Text';
 
 import Screen from '../../components/common/Screen';
+import LanguageSwitch from '../../components/common/LanguageSwitch';
 import PrimaryButton from '../../components/common/PrimaryButton';
 import { endpoints } from '../../services/api';
 import { isSecureStorageAvailable } from '../../services/secureStore';
@@ -12,6 +14,7 @@ import { useAuthStore } from '../../store/authStore';
 import { API_BASE_URL, APP_NAME } from '../../constants/config';
 import { maskCnic, formatPhone, formatDate } from '../../utils/format';
 import { palette, radius, spacing } from '../../constants/colors';
+import { t } from '../../i18n';
 
 /**
  * Profile and session (FR-01, NFR-13, NFR-22).
@@ -115,6 +118,9 @@ export default function ProfileScreen() {
         ) : null}
       </View>
 
+      <Text style={styles.sectionTitle}>Language</Text>
+      <LanguageSwitch />
+
       <Text style={styles.sectionTitle}>Security</Text>
       <View style={styles.card}>
         <DetailRow
@@ -187,7 +193,7 @@ function DetailRow({ icon, label, value, tone = 'default' }) {
     <Pressable
       style={styles.detailRow}
       accessibilityRole="text"
-      accessibilityLabel={`${label}: ${value}`}
+      accessibilityLabel={`${t(label)}: ${t(value)}`}
     >
       <Icon
         source={icon}
@@ -286,7 +292,7 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   detailValueWarn: { color: palette.amber600 },
-  divider: { height: 1, backgroundColor: palette.slate100, marginLeft: 42 },
+  divider: { height: 1, backgroundColor: palette.slate100, marginStart: 42 },
 
   about: { marginTop: spacing.xl, paddingHorizontal: spacing.sm },
   appName: { fontSize: 13, fontWeight: '800', color: palette.slate700 },
