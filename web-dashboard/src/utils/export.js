@@ -1,7 +1,7 @@
 // CSV and PDF exports (audit logs, case summaries). jsPDF is loaded on demand so it does not slow the first screen.
 const stamp = () => new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
 
-const save = (blob, name) => {
+export const save = (blob, name) => {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url; a.download = name; a.click();

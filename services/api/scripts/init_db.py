@@ -88,6 +88,9 @@ ALTER TABLE detections ADD COLUMN IF NOT EXISTS model_confidence double precisio
 ALTER TABLE detections ADD COLUMN IF NOT EXISTS body_type varchar(30);
 ALTER TABLE detections ADD COLUMN IF NOT EXISTS body_type_confidence double precision;
 ALTER TABLE detections ADD COLUMN IF NOT EXISTS embedding_version varchar(32);
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS archived_at timestamptz;
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS archive_path varchar(500);
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS archive_sha256 varchar(64);
 CREATE INDEX IF NOT EXISTS ix_zones_society_id ON zones (society_id);
 CREATE INDEX IF NOT EXISTS ix_users_society_id ON users (society_id);
 CREATE INDEX IF NOT EXISTS ix_cameras_gate_id ON cameras (gate_id);

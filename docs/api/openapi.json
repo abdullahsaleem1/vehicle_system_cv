@@ -3963,6 +3963,47 @@
         }
       }
     },
+    "/api/v1/cases/{case_id}/archive": {
+      "get": {
+        "tags": [
+          "Cases"
+        ],
+        "summary": "Download the archive file of a case (ZIP)",
+        "operationId": "download_archive_api_v1_cases__case_id__archive_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "case_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Case Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/citizen/vehicle-status/{plate}": {
       "get": {
         "tags": [
@@ -5728,7 +5769,7 @@
         "tags": [
           "Governance & Analytics"
         ],
-        "summary": "How many detections the next purge would delete",
+        "summary": "What the next purge would delete or archive",
         "operationId": "purge_preview_count_api_v1_settings_privacy_purge_preview_get",
         "responses": {
           "200": {
@@ -6176,7 +6217,7 @@
         "tags": [
           "Edge sync"
         ],
-        "summary": "Edge sync history",
+        "summary": "What edge devices sent after an outage",
         "operationId": "batches_api_v1_edge_batches_get",
         "responses": {
           "200": {
@@ -9512,6 +9553,19 @@
             ],
             "title": "Closed At"
           },
+          "archived_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At",
+            "description": "Set when the case moved to the archive; it can then only be read"
+          },
           "links": {
             "items": {
               "$ref": "#/components/schemas/CaseLinkOut"
@@ -9925,6 +9979,19 @@
               }
             ],
             "title": "Closed At"
+          },
+          "archived_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At",
+            "description": "Set when the case moved to the archive; it can then only be read"
           }
         },
         "type": "object",
@@ -13156,6 +13223,17 @@
           "visits_deleted": {
             "type": "integer",
             "title": "Visits Deleted",
+            "default": 0
+          },
+          "reports_deleted": {
+            "type": "integer",
+            "title": "Reports Deleted",
+            "description": "Finished citizen reports and complaints past their period",
+            "default": 0
+          },
+          "cases_archived": {
+            "type": "integer",
+            "title": "Cases Archived",
             "default": 0
           },
           "watchlist_expired": {

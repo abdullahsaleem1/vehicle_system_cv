@@ -74,3 +74,9 @@ def mask_phone(phone: str | None) -> str | None:
     if not phone:
         return phone
     return phone[:4] + "*" * max(len(phone) - 6, 0) + phone[-2:]
+
+
+def mask_name(name: str) -> str:
+    """``Hira Tariq`` becomes ``H*** T.``, as the console shows it."""
+    first, *rest = name.split() or [""]
+    return " ".join([first[:1] + "***", *(w[0] + "." for w in rest)])

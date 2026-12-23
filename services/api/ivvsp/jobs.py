@@ -13,15 +13,20 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from . import audit, outbox
+from .archive import archive_closed_cases, due
 from .logic import _json, alert_dict, escalate, media_root
 from .models import (
     Alert,
     AlertStatus,
     Camera,
     CameraHealth,
+    Case,
     CaseLink,
+    Complaint,
     Detection,
+    Evidence,
     Notification,
+    Report,
     RevokedToken,
     SystemSetting,
     Visit,
@@ -30,6 +35,7 @@ from .models import (
     WatchlistEntry,
     WatchStatus,
 )
+from .progress import DONE
 from .realtime import hub
 from .schemas import PrivacySettings
 
@@ -42,39 +48,87 @@ def get_privacy(db: Session) -> PrivacySettings:
     return PrivacySettings.model_validate(row.value) if row else PrivacySettings()
 
 
+def _in_live_cases(kind: str):
+    """Ids of the records of one kind that are linked to a case outside the archive."""
+    return (select(CaseLink.target_id).join(Case, Case.id == CaseLink.case_id)
+            .where(CaseLink.target_type == kind, Case.archived_at.is_(None)))
+
+
+def _purgeable_reports(model, policy: PrivacySettings):
+    """WHERE clause for finished citizen reports or complaints past retention that no case depends on."""
+    cutoff = datetime.now(timezone.utc) - timedelta(days=policy.retention_days.get("reports", 365))
+    return (model.status.in_(DONE), model.updated_at < cutoff,
+            model.id.not_in(_in_live_cases("report" if model is Report else "complaint")))
+
+
+def _delete_files(paths) -> int:
+    root, n = media_root(), 0
+    for rel in paths:
+        if rel and (root / rel).is_file():
+            (root / rel).unlink()
+            n += 1
+    return n
+
+
+def _purge_reports(db: Session, policy: PrivacySettings) -> tuple[int, list[str]]:
+    """Delete old finished reports and complaints; returns how many, and their files."""
+    total, files = 0, []
+    for model, column in ((Report, Evidence.report_id), (Complaint, Evidence.complaint_id)):
+        ids = list(db.scalars(select(model.id).where(*_purgeable_reports(model, policy))))
+        if not ids:
+            continue
+        files += db.scalars(delete(Evidence).where(column.in_(ids)).returning(Evidence.file_path))
+        if model is Report:
+            db.execute(update(Alert).where(Alert.report_id.in_(ids)).values(report_id=None))
+            db.execute(update(WatchlistEntry).where(WatchlistEntry.source_report_id.in_(ids)).values(source_report_id=None))
+        else:
+            files += db.scalars(select(Complaint.audio_path).where(Complaint.id.in_(ids)))
+        db.execute(delete(model).where(model.id.in_(ids)))
+        total += len(ids)
+    return total, files
+
+
 def _purgeable_detections(policy: PrivacySettings):
     """WHERE clause for detections past retention that no case depends on."""
     cutoff = datetime.now(timezone.utc) - timedelta(days=policy.retention_days.get("detections_unlinked", 90))
-    linked_det = select(CaseLink.target_id).where(CaseLink.target_type == "detection")
-    case_alert_det = select(Alert.detection_id).where(Alert.case_id.is_not(None), Alert.detection_id.is_not(None))
-    case_alert_rel = select(Alert.related_detection_id).where(Alert.case_id.is_not(None),
+    linked_det = _in_live_cases("detection")
+    live = select(Case.id).where(Case.archived_at.is_(None))
+    case_alert_det = select(Alert.detection_id).where(Alert.case_id.in_(live), Alert.detection_id.is_not(None))
+    case_alert_rel = select(Alert.related_detection_id).where(Alert.case_id.in_(live),
                                                               Alert.related_detection_id.is_not(None))
     return (Detection.detected_at < cutoff, Detection.id.not_in(linked_det), Detection.id.not_in(case_alert_det),
             Detection.id.not_in(case_alert_rel))
 
 
-def purge_preview(db: Session) -> int:
-    """How many detections the next purge would delete (shown before an admin runs it)."""
-    return db.scalar(select(func.count()).select_from(Detection).where(*_purgeable_detections(get_privacy(db)))) or 0
+def purge_preview(db: Session) -> dict:
+    """What the next purge would do (shown before an admin runs it)."""
+    policy = get_privacy(db)
+
+    def count(model, where) -> int:
+        return db.scalar(select(func.count()).select_from(model).where(*where)) or 0
+    return {"detections": count(Detection, _purgeable_detections(policy)),
+            "reports": count(Report, _purgeable_reports(Report, policy)) + count(Complaint, _purgeable_reports(Complaint, policy)),
+            "cases": count(Case, due(_case_days(policy), datetime.now(timezone.utc)))}
+
+
+def _case_days(policy: PrivacySettings) -> int:
+    return policy.retention_days.get("case_linked_after_close", 180)
 
 
 def run_purge(db: Session, actor=None) -> dict:
     policy = get_privacy(db)
     now = datetime.now(timezone.utc)
+    archived = archive_closed_cases(db, _case_days(policy), now)       # first: it frees the sightings of these cases
+    db.flush()
+    n_reports, files = _purge_reports(db, policy)
     victims = db.execute(select(Detection.id, Detection.snapshot_path, Detection.plate_crop_path).where(
         *_purgeable_detections(policy))).all()
     ids = [v.id for v in victims]
-    files_deleted = 0
     if ids:
         db.execute(update(Alert).where(Alert.detection_id.in_(ids)).values(detection_id=None))
         db.execute(update(Alert).where(Alert.related_detection_id.in_(ids)).values(related_detection_id=None))
         db.execute(delete(Detection).where(Detection.id.in_(ids)))
-        root = media_root()
-        for v in victims:
-            for rel in (v.snapshot_path, v.plate_crop_path):
-                if rel and (root / rel).is_file():
-                    (root / rel).unlink()
-                    files_deleted += 1
+    snapshots = [p for v in victims for p in (v.snapshot_path, v.plate_crop_path)]
 
     n_cut = now - timedelta(days=policy.retention_days.get("notifications", 90))
     notif = db.execute(delete(Notification).where(Notification.created_at < n_cut)).rowcount or 0
@@ -90,11 +144,13 @@ def run_purge(db: Session, actor=None) -> dict:
     db.execute(delete(RevokedToken).where(RevokedToken.expires_at < now))
     outbox.purge(db)
 
-    result = {"detections_deleted": len(ids), "snapshots_deleted": files_deleted,
-              "notifications_deleted": notif, "visits_deleted": visits, "watchlist_expired": expired, "ran_at": now}
+    result = {"detections_deleted": len(ids), "snapshots_deleted": sum(1 for p in snapshots if p),
+              "notifications_deleted": notif, "visits_deleted": visits, "reports_deleted": n_reports,
+              "cases_archived": archived, "watchlist_expired": expired, "ran_at": now}
     audit.record(db, "privacy.purge_run", actor=actor, actor_role=None if actor else "system",
                  resource_type="system", details=result)
     db.commit()
+    _delete_files(snapshots + files)         # after the commit, so that no record points to a deleted file
     log.info("Retention purge: %s", result)
     return result
 

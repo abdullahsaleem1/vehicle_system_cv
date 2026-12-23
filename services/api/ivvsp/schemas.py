@@ -689,6 +689,7 @@ class CaseOut(ORM):
     created_at: datetime
     updated_at: datetime
     closed_at: datetime | None
+    archived_at: datetime | None = Field(None, description="Set when the case moved to the archive; it can then only be read")
 
 
 class CaseDetail(CaseOut):
@@ -862,10 +863,10 @@ class AuditOut(ORM):
 class PrivacySettings(BaseModel):
     retention_days: dict[str, int] = Field(
         default_factory=lambda: {"detections_unlinked": 90, "case_linked_after_close": 180,
-                                 "reports": 365, "audit_logs": 1825, "notifications": 90,
+                                 "reports": 365, "notifications": 90,
                                  "gate_log": 90})
     anonymize: dict[str, bool] = Field(
-        default_factory=lambda: {"cnic_in_exports": True, "phone_in_exports": True,
+        default_factory=lambda: {"cnic_in_exports": True, "phone_in_exports": True, "citizen_name": False,
                                  "plates_in_public_stats": True})
 
 
@@ -874,6 +875,8 @@ class PurgeResult(BaseModel):
     snapshots_deleted: int
     notifications_deleted: int
     visits_deleted: int = 0
+    reports_deleted: int = Field(0, description="Finished citizen reports and complaints past their period")
+    cases_archived: int = 0
     watchlist_expired: int
     ran_at: datetime
 

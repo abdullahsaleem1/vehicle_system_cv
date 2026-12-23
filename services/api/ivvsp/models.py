@@ -573,6 +573,10 @@ class Case(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Set when the extra retention after closing is over (ivvsp/archive.py); the case can then only be read
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    archive_path: Mapped[str | None] = mapped_column(String(500))
+    archive_sha256: Mapped[str | None] = mapped_column(String(64))
 
 
 class CaseLink(Base):

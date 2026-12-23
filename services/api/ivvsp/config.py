@@ -94,6 +94,7 @@ class Settings(BaseSettings):
     push_enabled: bool = True
     expo_push_url: str = "https://exp.host/--/api/v2/push"
     expo_access_token: str = ""             # only if "enhanced push security" is on in the Expo account
+    maintenance: bool = True                 # the clean-up, escalation and backup loop
     outbox_interval_s: float = 2            # pause between looking for messages to send; 0 turns sending off
     # Webhooks may point to http:// and private addresses, such as a barrier controller at the same site
     webhook_allow_private: bool = False

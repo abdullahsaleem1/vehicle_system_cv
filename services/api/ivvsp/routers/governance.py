@@ -154,9 +154,9 @@ def write_privacy(body: PrivacySettings, request: Request, user: User = Depends(
     return body
 
 
-@router.get("/settings/privacy/purge/preview", summary="How many detections the next purge would delete")
+@router.get("/settings/privacy/purge/preview", summary="What the next purge would delete or archive")
 def purge_preview_count(user: User = Depends(require("privacy.manage")), db: Session = DB):
-    return {"detections": purge_preview(db)}
+    return purge_preview(db)
 
 
 @router.get("/consents", summary="Citizen consent records (read-only; citizens grant or withdraw them in the app)")
@@ -190,7 +190,8 @@ def export_citizens(request: Request, user: User = Depends(require("privacy.mana
             cnic = crypto.mask_cnic(cnic) or ""
         if policy.anonymize.get("phone_in_exports", True):
             phone = crypto.mask_phone(phone) or ""
-        w.writerow([u.id, u.name, u.email, cnic, phone, u.is_verified, u.created_at.isoformat()])
+        name = crypto.mask_name(u.name) if policy.anonymize.get("citizen_name", False) else u.name
+        w.writerow([u.id, name, u.email, cnic, phone, u.is_verified, u.created_at.isoformat()])
     audit.record(db, "citizens.exported", actor=user, resource_type="users",
                  details={"anonymised": policy.anonymize}, request=request)
     db.commit()

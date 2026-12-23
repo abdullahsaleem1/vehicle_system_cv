@@ -12,6 +12,8 @@ import { fmtDate, maskCnic, maskPhone, maskName, fmtDateTime } from '../../utils
 // zone admins / officers can never be granted these (they are super-admin-only by design)
 const SUPER_ONLY = ['zones', 'privacy', 'users'];
 
+const NOTHING = { detections: 0, reports: 0, cases: 0 };
+
 const Privacy = () => {
   const settings = useDataStore((s) => s.settings);
   const consents = useDataStore((s) => s.consents);
@@ -19,12 +21,13 @@ const Privacy = () => {
   const cases = useDataStore((s) => s.cases);
   const [run, busy] = useAction();
   const [retention, setRetention] = useState(settings.retention);
-  const [eligible, setEligible] = useState(0);
+  const [eligible, setEligible] = useState(NOTHING);
   useEffect(() => {
     let alive = true;
-    settingsService.purgePreview().then((n) => alive && setEligible(n)).catch(() => alive && setEligible(0));
+    settingsService.purgePreview().then((n) => alive && setEligible(n)).catch(() => alive && setEligible(NOTHING));
     return () => { alive = false; };
   }, [detections, cases, settings.retention]);
+  const waiting = eligible.detections + eligible.reports + eligible.cases;
   const dirty = JSON.stringify(retention) !== JSON.stringify(settings.retention);
 
   const permCols = [
@@ -50,7 +53,7 @@ const Privacy = () => {
     USE_MOCK_DATA && { title: '', render: (_, c) => <Button size="small" loading={busy === c.id} onClick={() => run(() => settingsService.setConsentStatus(c.id, c.status === 'Active' ? 'Revoked' : 'Active'), { key: c.id, success: `Consent ${c.status === 'Active' ? 'revoked' : 'restored'}` })}>{c.status === 'Active' ? 'Revoke' : 'Restore'}</Button> },
   ].filter(Boolean); // API mode: consent is granted or withdrawn by the citizen in the mobile app
 
-  const retRows = [['detections', 'Detection events (not linked to a case)', 'days'], ['caseExtraDays', 'Extra retention for case-linked data', 'days'], ['reports', 'Citizen reports', 'days'], ['auditLogs', 'Audit logs', 'days'], ...(USE_MOCK_DATA ? [] : [['gateLog', 'Gate log and visitor passes', 'days']])];
+  const retRows = [['detections', 'Detection events (not linked to a case)', 'days'], ['caseExtraDays', 'Closed cases, before they move to the archive', 'days'], ['reports', 'Finished citizen reports', 'days'], ...(USE_MOCK_DATA ? [] : [['gateLog', 'Gate log and visitor passes', 'days']])];
 
   return (
     <div>
@@ -78,7 +81,7 @@ const Privacy = () => {
             ))}
           </Card>
           <Card style={{ height: 'auto' }}>
-            <CardHead icon={<FieldTimeOutlined />} title="Data Retention" sub="Unlinked detection events are purged after the retention period. Case-linked data is kept longer." />
+            <CardHead icon={<FieldTimeOutlined />} title="Data Retention" sub="Records past their period are deleted once a day. A closed case moves to an archive file with its pictures and evidence, and can still be read. The audit log cannot be changed, so it is never deleted." />
             <div style={{ display: 'grid', gap: 10 }}>
               {retRows.map(([k, label, unit]) => (
                 <div key={k} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
@@ -89,8 +92,8 @@ const Privacy = () => {
             </div>
             <div style={{ display: 'flex', gap: 10, marginTop: 14, flexWrap: 'wrap' }}>
               <Button type="primary" disabled={!dirty} loading={busy === 'ret'} onClick={() => run(() => settingsService.update('retention', retention, 'Updated retention periods'), { success: 'Retention saved', key: 'ret' })}>Save retention</Button>
-              <Popconfirm title={`Delete ${eligible} record${eligible === 1 ? '' : 's'} now?`} description={`Unlinked detections older than ${settings.retention.detections} days.`} disabled={!eligible} onConfirm={() => run(() => settingsService.runPurge(), { success: (n) => `Purged ${n} records`, key: 'purge' })}>
-                <Button danger loading={busy === 'purge'} icon={<DeleteOutlined />} disabled={!eligible}>Purge now ({eligible})</Button>
+              <Popconfirm title="Run the clean-up now?" description={`Detections to delete: ${eligible.detections}. Reports to delete: ${eligible.reports}. Cases to archive: ${eligible.cases}.`} disabled={!waiting} onConfirm={() => run(() => settingsService.runPurge(), { success: (done) => done, key: 'purge' })}>
+                <Button danger loading={busy === 'purge'} icon={<DeleteOutlined />} disabled={!waiting}>Purge now ({waiting})</Button>
               </Popconfirm>
             </div>
             {settings.lastPurge && <div className="card-sub" style={{ marginTop: 10 }}>Last purge: {fmtDateTime(settings.lastPurge.at)} removed {settings.lastPurge.removed} records.</div>}
