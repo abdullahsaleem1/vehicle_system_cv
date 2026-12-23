@@ -274,7 +274,9 @@ minute and sends `wrong_way` and `stopped_vehicle` to `POST /ingest/anomalies`. 
 The worker also sends `accident`, with up to four pictures in `pictures_b64` and the tracks at the place in
 `details.track_ids`. A second accident from the same camera within 90 seconds joins the first. When it is known which
 vehicles drove away, the worker sends `accident_update` with `details.accident` (the first event's `client_event_id`) and
-`details.vehicles`. An accident that nobody answers within 3 minutes goes to senior staff
+`details.vehicles`. `details.place_share` is the place as shares of the picture (x, y). When staff answer `false_alarm`, that
+place and its confidence come back to the worker for 30 days as `false_accidents` in `GET /ingest/cameras`, and the camera is
+stricter there. An accident that nobody answers within 3 minutes goes to senior staff
 (`IVVSP_ACCIDENT_ESCALATION_MINUTES`, 0 turns it off). `IVVSP_ACCIDENTS=false` on the worker turns the detection off.
 
 ### Webhooks (platform owner)
