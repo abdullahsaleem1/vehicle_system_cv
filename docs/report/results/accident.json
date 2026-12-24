@@ -1,0 +1,131 @@
+{
+ "data": "ACCIDENT benchmark, real clips from street cameras (Picek et al., 2026, arXiv 2604.09819), CC BY-NC-SA 4.0",
+ "clips": {
+  "train": 1490,
+  "tune": 191,
+  "test": 346
+ },
+ "threshold": 0.65,
+ "test": {
+  "clips": 346,
+  "found": 186,
+  "false_alarms_before": 21,
+  "seconds_before": 925,
+  "false_alarms_an_hour": 81.7,
+  "median_delay_s": 3.0
+ },
+ "by_type": {
+  "single": {
+   "clips": 136,
+   "found": 74
+  },
+  "t-bone": {
+   "clips": 99,
+   "found": 57
+  },
+  "rear-end": {
+   "clips": 50,
+   "found": 21
+  },
+  "sideswipe": {
+   "clips": 45,
+   "found": 21
+  },
+  "head-on": {
+   "clips": 16,
+   "found": 13
+  }
+ },
+ "by_size_of_the_accident": {
+  "under 5% of the picture's width": {
+   "clips": 109,
+   "found": 53
+  },
+  "10 to 20%": {
+   "clips": 89,
+   "found": 52
+  },
+  "5 to 10%": {
+   "clips": 85,
+   "found": 51
+  },
+  "over 20%": {
+   "clips": 63,
+   "found": 30
+  }
+ },
+ "by_light": {
+  "day": {
+   "clips": 241,
+   "found": 134
+  },
+  "night": {
+   "clips": 105,
+   "found": 52
+  }
+ },
+ "by_picture_quality": {
+  "Poor": {
+   "clips": 116,
+   "found": 68
+  },
+  "Fine": {
+   "clips": 97,
+   "found": 56
+  },
+  "Good": {
+   "clips": 62,
+   "found": 38
+  },
+  "Very_Poor": {
+   "clips": 56,
+   "found": 21
+  },
+  "Excellent": {
+   "clips": 15,
+   "found": 3
+  }
+ },
+ "normal_traffic": [
+  {
+   "video": "Hasserisvej-1/cam1.mkv",
+   "minutes": 5.0,
+   "false_alarms": 2
+  },
+  {
+   "video": "Hasserisvej-2/cam1.mkv",
+   "minutes": 5.0,
+   "false_alarms": 3
+  },
+  {
+   "video": "Hasserisvej-3/cam1.mkv",
+   "minutes": 5.0,
+   "false_alarms": 4
+  },
+  {
+   "video": "Ringvej-1/cam1.mkv",
+   "minutes": 5.0,
+   "false_alarms": 1
+  },
+  {
+   "video": "Ringvej-2/cam1.mkv",
+   "minutes": 5.0,
+   "false_alarms": 1
+  },
+  {
+   "video": "Ringvej-3/cam1.mkv",
+   "minutes": 4.0,
+   "false_alarms": 1
+  },
+  {
+   "video": "Camera2/Set01.mp4",
+   "minutes": 20.1,
+   "false_alarms": 0
+  },
+  {
+   "video": "clip/liberty.mp4",
+   "minutes": 0.8,
+   "false_alarms": 0
+  }
+ ]
+}

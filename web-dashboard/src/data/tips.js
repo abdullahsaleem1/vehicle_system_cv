@@ -7,6 +7,7 @@ const EVERYWHERE = {
   Dashboard: 'Today in numbers: cameras, plates, alerts and cases',
   'Live Monitor': 'Camera pictures and plates as they are read',
   Alerts: 'What the rules found, and who is dealing with it',
+  'Road Safety': 'Accidents, repeat dangerous drivers and dangerous roads',
   Patrol: 'Alerts near you and a quick plate check, made for a phone',
   'Citizen Reports': 'Reports and complaints that residents sent from the app or website',
   Watchlist: 'Plates that raise an alert when a camera sees them',
@@ -120,6 +121,17 @@ const PAGES = {
     'Search plate or alert ID': 'Type a plate or an alert number',
     'Create new case': 'Open a case for this alert if no case fits',
   },
+  'road-safety': {
+    Accidents: 'Every accident the cameras reported, newest first',
+    'Repeat drivers': 'Vehicles that drove dangerously more than once',
+    'Dangerous roads': 'Places with the most accidents and dangerous driving',
+    'Yes, it is an accident': 'Confirms it for everyone and keeps the record',
+    'No, false alarm': 'Closes the alarm. The camera is stricter at this spot for 30 days',
+    'Call 1122': 'Opens the phone or calling app of this device with 1122',
+    'I have called 1122': 'Saves your name and the time, so nobody calls twice',
+    'Send a warning': 'A message to the resident who owns it. It is not a fine',
+    Period: 'How far back to count',
+  },
   patrol: {
     'Use my location': 'Sort the alerts by distance. The location stays in this browser',
     'Update my location': 'Measure the distances again from where you are now',
@@ -130,6 +142,7 @@ const PAGES = {
     'I am on it': 'Take this alert, so that others know someone is on the way',
     Directions: 'Open the camera\'s place in Google Maps',
     'Add evidence': 'Put a photo or video in one of your open cases',
+    'Pictures and 1122': 'See the pictures, call 1122 and say whether it is real',
     Close: 'Dealt with on site. The alert leaves the list',
   },
   reports: {

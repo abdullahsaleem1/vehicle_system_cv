@@ -68,7 +68,7 @@ const Alerts = () => {
 
   return (
     <div>
-      <PageTop title="Alert Management" sub="Alerts are raised automatically from watchlist matches, cloned plates, plates on the wrong vehicle, speed and unusual visits. Unacknowledged alerts escalate after 30 minutes." />
+      <PageTop title="Alert Management" sub="Alerts are raised automatically from accidents, dangerous driving, watchlist matches, cloned plates, plates on the wrong vehicle, speed and unusual visits. Unacknowledged alerts escalate after 30 minutes." />
 
       <StatusStrip active={f.status} onSelect={(st) => setF({ ...f, status: f.status === st ? 'open' : st })}
         items={['New', 'Acknowledged', 'Escalated', 'Closed'].map((st) => ({ key: st, label: st, value: count(st), color: ALERT_STATUS_STYLE[st].solid }))} />
@@ -89,6 +89,7 @@ const Alerts = () => {
         {live && (
           <>
             {live.snapshot && <img src={mediaUrl(live.snapshot)} alt="Picture from the camera" style={{ width: '100%', borderRadius: 8, marginBottom: 14, display: 'block' }} />}
+            {live.type === 'accident' && <Button block danger type="primary" style={{ marginBottom: 14 }} onClick={() => nav(`${base}/road-safety?accident=${live.id}`)}>Open the accident</Button>}
             {live.plate && <div style={{ textAlign: 'center', marginBottom: 18 }}><PlateBadge plate={live.plate} size={0.85} /></div>}
             <Descriptions column={1} size="small" bordered styles={{ label: { width: 130 } }}>
               <Descriptions.Item label="Severity"><SeverityTag severity={live.severity} /></Descriptions.Item>

@@ -30,7 +30,7 @@ Everything in the requirements of Chapter 2 has been built. The following steps 
 ### Better Recognition
 - **Local video.** Collect and label video of Pakistani gates by day, at night and in rain, and retrain the plate detector and the recogniser on it, above all for motorcycles.
 - **More vehicle models.** Extend the 33 known models with pictures from the pilot.
-- **Rarer events.** Collect examples of collisions and hard braking, so that these two rules can be measured and switched on.
+- **Accidents on local roads.** Collect confirmed accidents and false alarms from the cameras of the pilot, by day, at night and in rain, and train the accident network on them. This also removes the limit to non-commercial use, which comes from the present training videos. Examples of hard braking would allow that rule to be measured and switched on.
 
 ### Larger Scale
 - **Several towns.** Let societies share a watchlist and clone checks without sharing their residents' data.

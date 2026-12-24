@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, Input, Upload, Modal, Select, Popconfirm, Row, Col, Segmented } from 'antd';
-import { AimOutlined, CheckOutlined, CameraOutlined, EnvironmentOutlined, SearchOutlined, CloseOutlined } from '@ant-design/icons';
+import { AimOutlined, CheckOutlined, CameraOutlined, EnvironmentOutlined, SearchOutlined, CloseOutlined, WarningOutlined } from '@ant-design/icons';
 import { Card, CardHead, PageTop, Pill, EmptyState } from '../../components/ui/Card';
 import { SeverityTag, AlertStatusTag, VehicleChip } from '../../components/ui/Tags';
 import { PatrolMap } from '../../components/maps/Maps';
@@ -86,6 +86,7 @@ const Patrol = () => {
                 </div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
                   {a.status !== 'Acknowledged' && <Button type="primary" icon={<CheckOutlined />} loading={busy === `ack-${a.id}`} onClick={() => run(() => alertService.acknowledge(a.id), { success: 'You have this alert', key: `ack-${a.id}` })}>I am on it</Button>}
+                  {a.type === 'accident' && <Button danger icon={<WarningOutlined />} onClick={() => go(`road-safety?accident=${a.id}`)}>Pictures and 1122</Button>}
                   {a.place && <Button icon={<EnvironmentOutlined />} target="_blank" rel="noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${a.place.lat},${a.place.lng}`}>Directions</Button>}
                   {openCases.length > 0 && (
                     <Upload accept="image/jpeg,image/png,video/mp4" showUploadList={false}
@@ -94,7 +95,7 @@ const Patrol = () => {
                     </Upload>
                   )}
                   {a.status === 'Acknowledged' && (
-                    <Popconfirm title="Close this alert?" description="Close it when you have dealt with it on site." onConfirm={() => run(() => alertService.dismiss(a.id, 'Dealt with on patrol'), { success: 'Alert closed', key: `done-${a.id}` })}>
+                    <Popconfirm title="Close this alert?" description="Close it when you have dealt with it on site." onConfirm={() => run(() => alertService.close(a.id, 'Dealt with on patrol'), { success: 'Alert closed', key: `done-${a.id}` })}>
                       <Button icon={<CloseOutlined />} loading={busy === `done-${a.id}`}>Close</Button>
                     </Popconfirm>
                   )}

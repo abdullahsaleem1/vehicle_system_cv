@@ -39,6 +39,8 @@ The first version used EasyOCR alone and read only 45.7% of the test photographs
 
 Live video was harder: on the test video this second version read only 17 of 65 vehicles. Three changes brought the final 59 of 65. A third reader was added, trained by its authors on plates of more than 60 countries, which is much better on small and tilted plates. The readers now vote: each adds its confidence to its answer, EasyOCR counts for half and is asked only when the other two differ, and the answer with the highest total wins. And the plate is read at fixed time intervals while the vehicle is in view, with every valid reading of a track as a vote for the final plate, character by character.
 
+Motorcycle plates remained the weakest, because they are small, nearly square and carry the letters above the digits. A fourth reader was therefore trained for them. It is a small network that looks for each of the seven characters with its own attention map, so it doesn't matter on which line a character stands. No labelled set of Pakistani motorcycle plates exists, so it learned from 51,000 plates drawn by a script in 28 fonts and made as small, blurred and tilted as on a street camera. It reads each plate nine times, with slightly different cuts and rotations, and averages the results. It votes only on plates that are nearly square.
+
 A reading is accepted only if it matches the plate pattern used in Pakistan, two or three letters and three or four digits:
 
 $$ plate = [A–Z]{2,3} [0–9]{3,4}
@@ -73,6 +75,18 @@ A gate camera is tied to a gate and a direction. Each plate it reads is a passag
 
 ### Behaviour on Lanes
 Staff draw lanes on a camera's picture and mark the direction of travel and whether stopping is allowed. The behaviour rules use the tracks that the pipeline already has. A vehicle that keeps moving against the direction of its lane raises a wrong-way alert, and one that stands for 20 seconds in a lane where stopping is not allowed raises a stopping alert. Distances are measured in lengths of the vehicle's own box, so the rules work for near and far vehicles. The average speed between two cameras is checked against the limit of the zone and is marked as advisory, because the cameras are not certified speed meters.
+
+### Accident Detection
+The first plan was to find collisions from the tracks: two boxes that meet and then stop. It failed on real crashes, for two reasons. The detector loses about one in four of the crashing vehicles, because a car that spins, rolls over or is hidden by dust no longer looks like a car. And in ordinary traffic boxes overlap all the time.
+
+The final method therefore looks at the whole picture. A small network based on ResNet-18 (He et al., 2016) sees 18 grey pictures from 4.7 seconds of video, taken as six groups of three. Three pictures in a row show how things move; the six groups show what came before and after. The result is a map of the scene that says, for each place, how likely it is that an accident happened there. The network judges a moment 2.8 seconds after it has passed, because the time after a crash tells most: vehicles stand still at odd angles, and others stop. Each group is computed once and used again for the next moments, so the network can run three times a second beside the other models.
+
+When the map is above a limit, the camera program sends an alarm with pictures from before, during and after, and an enlarged view of the place. The tracked vehicles next to the place are named as the vehicles in the accident, and they are followed for 45 seconds. A vehicle that drives away in that time is marked as having left the scene. One that the tracker merely loses at the place is not.
+
+The network was trained on real crashes seen by street cameras, from the ACCIDENT benchmark (Picek et al., 2026), whose licence allows non-commercial use only. Every training step also shows it ordinary traffic. The clips were divided by video, so that no scene appears both in training and in testing.
+
+### Vehicles Without a Readable Plate
+A plate can be missing, covered or too dirty to read. Two rules then use the appearance signature of Section "Matching by Appearance". If a vehicle on the watchlist as stolen was seen before, a later sighting without a plate that looks the same raises an alert of medium severity, which says that it is only a likeness. And if a vehicle without a plate leaves the scene of an accident, later sightings that look like it are offered as leads. Staff compare the pictures and decide.
 
 ### Speech-to-Text for Complaints
 Voice complaints are transcribed on the server by the Whisper "small" model in its faster-whisper implementation, using 8-bit integer arithmetic on the CPU so that the GPU remains free for video. A keyword-based classifier then suggests a category (reckless driving, illegal parking, signal violation, road hazard or other) from the transcript, which the citizen can change before submitting.

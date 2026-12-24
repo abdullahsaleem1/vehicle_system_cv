@@ -8,8 +8,8 @@ of the picture's width and height, so they fit any resolution:
     {"name": "Exit lane", "polygon": [[0.1, 0.4], ...], "direction": [[0.5, 0.9], [0.5, 0.2]], "no_stopping": true}
 
 Hard braking and possible collision are off unless IVVSP_BEHAVIOUR_RULES names them (for example
-"wrong_way,stopped_vehicle,sudden_decel"): tools/eval_behaviour.py found hard braking raising alerts in ordinary traffic,
-and there is no video of a real collision to measure the other one on.
+"wrong_way,stopped_vehicle,sudden_decel"): tools/eval_behaviour.py found hard braking raising alerts in ordinary traffic.
+Accidents are found by a trained network instead (accident.py), which looks at the picture and not only at the tracks.
 """
 from __future__ import annotations
 

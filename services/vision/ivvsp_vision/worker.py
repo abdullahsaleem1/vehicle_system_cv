@@ -22,7 +22,7 @@ import logging
 import secrets
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
@@ -30,7 +30,7 @@ import cv2
 import requests
 
 from .client import ApiClient
-from .pipeline import LiveSource, PipelineConfig, VehiclePipeline, fps_meter, open_source
+from .pipeline import Between, LiveSource, PipelineConfig, VehiclePipeline, fps_meter, open_source
 
 log = logging.getLogger("ivvsp.vision.worker")
 
@@ -132,14 +132,16 @@ def resolve_camera(api: ApiClient, camera_id: str | None, camera_name: str | Non
     raise SystemExit(f"Camera not found. Enabled cameras: {names}")
 
 
-def refresh_lanes(api: ApiClient, camera_id: str, pipe: VehiclePipeline) -> None:
-    """Lanes drawn in the dashboard take effect without a restart."""
+def refresh_settings(api: ApiClient, camera_id: str, pipe: VehiclePipeline) -> None:
+    """Lanes drawn in the dashboard, and accident alarms that staff called false, take effect without a restart."""
     try:
         cam = next((c for c in api.cameras() if c["id"] == camera_id), None)
     except requests.RequestException:
         return
     if cam:
         pipe.behaviour.set_lanes(cam.get("lanes") or [])
+        if pipe.accidents:
+            pipe.accidents.false_places = cam.get("false_accidents") or []
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -187,15 +189,23 @@ def main(argv: list[str] | None = None) -> None:
             native_fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
             if args.realtime or not is_file:
                 cap = LiveSource(cap, 1 / native_fps if is_file else 0)
+            # A recording that is worked through at its own speed keeps its own time (it ends now); otherwise a slow
+            # computer would stretch it, and speeds and accidents would be judged wrongly.
+            own_time = is_file and not args.realtime
+            began = datetime.now(timezone.utc) - timedelta(seconds=cap.get(cv2.CAP_PROP_FRAME_COUNT) / native_fps) if own_time else None
+            skipped = cap.skipped if isinstance(cap, LiveSource) else Between()
             idx = 0
             while True:
                 ok, frame = cap.read()
                 if not ok:
                     break
                 idx += 1
+                at = began + timedelta(seconds=(idx - 1) / native_fps) if own_time else datetime.now(timezone.utc)
                 if idx % args.stride:
+                    if own_time:
+                        skipped.add(frame, at)
                     continue
-                annotated = pipe.process(frame, datetime.now(timezone.utc))
+                annotated = pipe.process(frame, at, skipped.take())
                 processed += 1
                 fps = tick()
                 if preview:
@@ -208,7 +218,7 @@ def main(argv: list[str] | None = None) -> None:
                     api.heartbeat(cam["id"], "online", fps=round(fps, 1), preview_port=args.preview_port or None,
                                   preview_key=preview.key if preview else None)
                     last_hb = time.time()
-                    refresh_lanes(api, cam["id"], pipe)
+                    refresh_settings(api, cam["id"], pipe)
                     log.info("fps=%.1f %s", fps, pipe.stats)
                 if args.max_frames and processed >= args.max_frames:
                     raise KeyboardInterrupt

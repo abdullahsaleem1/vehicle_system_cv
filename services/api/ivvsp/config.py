@@ -89,6 +89,7 @@ class Settings(BaseSettings):
 
     # --- Alerts (FR-04): nobody acknowledged it for this long, so senior staff are told. 0 turns it off ---
     alert_escalation_minutes: int = 30
+    accident_escalation_minutes: int = 3     # injured people cannot wait as long as other alerts
 
     # --- Phone notifications through Expo's push service (outbox.py) ---
     push_enabled: bool = True

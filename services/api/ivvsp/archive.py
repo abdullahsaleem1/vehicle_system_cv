@@ -44,6 +44,7 @@ def _contents(db: Session, case: Case) -> tuple[dict, set[str]]:
     staff = dict(db.execute(select(User.id, User.name).where(User.id.in_(people))).all())
 
     files = {p for d in detections for p in (d.snapshot_path, d.plate_crop_path)} | {e.file_path for e in evidence}
+    files |= {p for a in alerts if a.details for p in a.details.get("pictures", [])}
     files |= {a.details.get("snapshot_path") for a in alerts if a.details} | {c.audio_path for c in complaints}
     data = {"case": _row(case), "timeline": [_row(n) for n in notes], "staff": {str(i): name for i, name in staff.items()},
             "links": [_row(x) for x in links], "alerts": [_row(a) for a in alerts],

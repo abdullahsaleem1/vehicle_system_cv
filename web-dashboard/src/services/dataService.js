@@ -116,6 +116,7 @@ export const alertService = {
   acknowledge: (id) => pick(() => store().ackAlert(id), () => alertAction(id, 'acknowledge')),
   escalate: (id) => pick(() => store().escalateAlert(id), () => alertAction(id, 'escalate')),
   dismiss: (id, reason) => pick(() => store().dismissAlert(id, reason), () => alertAction(id, 'dismiss', { note: reason || null })),
+  close: (id, note) => pick(() => store().dismissAlert(id, note), () => alertAction(id, 'close', { note })),
   linkToCase: (id, caseId) => pick(() => store().linkAlertToCase(id, caseId), async () => {
     const a = await alertAction(id, 'link_case', { case_id: B.idOf(caseId) });
     await refreshCase(caseId);
@@ -319,6 +320,17 @@ export const vehicleService = {
 };
 export const describeService = {
   search: async (text) => B.toDashDescription(await http.get(E.describe, { text })),
+};
+export const safetyService = {
+  accident: async (id) => B.toDashAccident(await http.get(path(E.accident, { id: B.idOf(id) }))),
+  respond: async (id, d) => {
+    const a = await http.post(path(E.accidentResponse, { id: B.idOf(id) }), d);
+    upsert('alerts', B.toDashAlert(a));
+    return a;
+  },
+  drivers: (days) => http.get(E.repeatDrivers, { days }),
+  warn: (plate, message) => http.post(path(E.driverWarning, { plate: B.apiPlate(plate) }), { message: message || null }),
+  roads: (days) => http.get(E.dangerousRoads, { days }),
 };
 export const contactService = {
   list: () => http.get(E.contacts),

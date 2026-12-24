@@ -9,7 +9,7 @@ import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, select, true, update
 from sqlalchemy.orm import Session
 
 from . import audit, outbox
@@ -18,6 +18,7 @@ from .logic import _json, alert_dict, escalate, media_root
 from .models import (
     Alert,
     AlertStatus,
+    AlertType,
     Camera,
     CameraHealth,
     Case,
@@ -162,10 +163,11 @@ def close_overdue_visits(db: Session) -> None:
         log.info("gate log: %s overstays, %s exits not seen", late, gone)
 
 
-def escalate_unacknowledged(db: Session, minutes: int, now: datetime | None = None) -> int:
+def escalate_unacknowledged(db: Session, minutes: int, now: datetime | None = None, only: AlertType | None = None) -> int:
     """Alerts nobody acknowledged in time go to senior staff (FR-04)."""
     cutoff = (now or datetime.now(timezone.utc)) - timedelta(minutes=minutes)
-    late = db.scalars(select(Alert).where(Alert.status == AlertStatus.NEW, Alert.created_at < cutoff)
+    kind = Alert.alert_type == only if only else true()
+    late = db.scalars(select(Alert).where(Alert.status == AlertStatus.NEW, Alert.created_at < cutoff, kind)
                       .order_by(Alert.created_at).limit(500).with_for_update(skip_locked=True, of=Alert)).all()
     if late:
         escalate(db, late, note=f"nobody acknowledged it within {minutes} minutes")

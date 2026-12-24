@@ -4,7 +4,7 @@
 ## Project Summary
 IVVSP began from a practical problem: cameras in Pakistani cities record enormous amounts of traffic, but the systems behind them depend almost entirely on reading a plate, stop working when the network fails, and leave citizens with no part in the process. The project set out to build a platform that identifies vehicles even when their plates cannot be read, that turns detections into alerts and investigations, and that lets citizens contribute safely. In its final phase it was also made ready for gated towns.
 
-The finished system has six parts that work together. The vision service detects and tracks vehicles in live video, reads plates by a vote of three readers, and records each vehicle's type, colour, make and appearance signature. An edge agent does the same at cameras with unreliable links, storing detections locally until they can be sent. The FastAPI back end applies the detection rules, joins gate passages into visits, manages alerts, cases, watchlists, visitor passes and citizen reports, and protects data with role-based access, two-factor sign-in, encryption and a tamper-evident audit log. The React dashboard gives seven staff roles, from super admin to gate guard, the pages they need. The citizen app and website let citizens check plates, report vehicles and incidents by text, photo or voice, make visitor passes and monitor their own vehicles, in English or Urdu. A public site presents the platform, and everything installs on one server.
+The finished system has six parts that work together. The vision service detects and tracks vehicles in live video, reads plates by a vote of several readers, records each vehicle's type, colour, make and appearance signature, and watches the road for accidents and dangerous driving. An edge agent does the same at cameras with unreliable links, storing detections locally until they can be sent. The FastAPI back end applies the detection rules, joins gate passages into visits, manages alerts, cases, watchlists, visitor passes and citizen reports, and protects data with role-based access, two-factor sign-in, encryption and a tamper-evident audit log. The React dashboard gives seven staff roles, from super admin to gate guard, the pages they need. The citizen app and website let citizens check plates, report vehicles and incidents by text, photo or voice, make visitor passes and monitor their own vehicles, in English or Urdu. A public site presents the platform, and everything installs on one server.
 
 ## Achievement of the Objectives
 Table {tab+1} compares each objective with the evidence gathered in Chapter 5.
@@ -36,12 +36,13 @@ The project makes five contributions that go beyond assembling existing componen
 The work also has limitations that should be stated plainly:
 
 - The vehicle registry holds invented demonstration data. The interface is designed so that a real registry can replace it.
-- Plate reading was evaluated on 46 photographs of Pakistani plates and on labelled video from Brazil, because no labelled video of a Pakistani gate exists. Plates at night, in heavy rain and in dense, slow traffic were not measured, and plates of motorcycles are read poorly.
+- Plate reading was evaluated on 46 photographs of Pakistani plates and on labelled video from Brazil, because no labelled video of a Pakistani gate exists. Plates at night, in heavy rain and in dense, slow traffic were not measured, and motorcycle plates are read well only when at least 10 pictures a second are processed (12 of 15, against 5 of 15 at 5 pictures a second).
 - Colour and make were trained and tested on two collections of pictures. The make and model are known for 33 models only.
 - The system was tested on two machines with recorded video, not at a real gate. Availability over weeks and the work of real guards and residents could not be measured.
 - The citizen app was tested in browsers at phone and desktop sizes. Push messages and the camera scanner still have to be tried on real phones, and the Urdu texts have to be read by more native speakers.
+- The accident alarm found 54% of 346 unseen crashes and raises false alarms, above all in rain and snow. It was not measured on crashes in Pakistan, and its training videos may be used only for non-commercial purposes.
 - Speech recognition was evaluated on synthesised English speech only.
-- The lane rules were tested on ordinary traffic and on lanes drawn in reverse, not on recorded real incidents. The rules for hard braking and collisions are switched off.
+- The lane rules were tested on ordinary traffic and on lanes drawn in reverse, not on recorded real incidents. The rule for hard braking is switched off.
 - Stress testing showed that database connections limit throughput when 500 users send requests without any pause. A connection pooler would be the remedy for a much larger installation.
 
 ## Conclusion
