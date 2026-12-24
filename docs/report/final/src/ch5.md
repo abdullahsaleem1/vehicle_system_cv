@@ -242,7 +242,11 @@ Table: Plates of passing vehicles read exactly by the live pipeline {w=46,18,18,
 
 ![Plates read in live video](../../diagrams/results/plates_live.png){w=140}
 
-A vehicle counts as right only if exactly its plate was sent within five seconds of its passing. The pipeline also sent 24 plates that match no labelled vehicle: some are vehicles that the data set does not label and some are misreadings, and the labels do not allow the two to be separated. Cars reached 58 of 61. Motorcycles remain weak: one of four, and in single frames about one in four, because their plates are small and have two lines. On the two Lahore junction recordings most vehicles are too far from the camera for their plates to be legible, which is the situation that vehicle details and matching are designed to cover. A camera must therefore be placed to see plates closely.
+A vehicle counts as right only if exactly its plate was sent within five seconds of its passing. The pipeline also sent 24 plates that match no labelled vehicle: some are vehicles that the data set does not label and some are misreadings, and the labels do not allow the two to be separated. Cars reached 58 of 61. Motorcycles were weak in this version, one of four, because their plates are small and have two lines. On the two Lahore junction recordings most vehicles are too far from the camera for their plates to be legible, which is the situation that vehicle details and matching are designed to cover. A camera must therefore be placed to see plates closely.
+
+The fourth reader, for two-line plates, was tested on 45 single pictures of motorcycles from the same videos, which it had not seen in training. With it the vote read 25 of the 45 correctly instead of 18. Of the answers with a confidence of at least 0.6, 21 were right and 2 were wrong, compared with 16 and 3 before. The low-confidence answers were wrong more often than before (7 instead of 2), which does little harm, because a reading below the zone's limit raises no alert. The cuts and rotations were chosen on the same pictures, so the gain elsewhere may be a little smaller. The results for cars did not change.
+
+The number of pictures a second matters even more for motorcycles, because their small plates are close enough to read for less than half a second. In stretches of both videos with 15 motorcycles, 5 plates were read when the camera program looked at 5 pictures a second, and 12 when it looked at 10. A processor without a graphics card manages about 6, so cameras on roads with many motorcycles need a computer with one.
 
 ### Vehicle Details and Matching
 Table {tab+1} shows the results for colour, body type, make and model, and for finding the same vehicle at the other camera by its look alone. The Karachi pictures used for testing were not used for training, but they come from the same collection.
@@ -258,7 +262,27 @@ Table: Accuracy of vehicle details and matching {w=34,22,44}
 The colour labels come from registration papers and some are visibly wrong, so the true figure is probably a little higher. Body type is weaker on the second set, which shows vehicles from behind. The threshold for similar vehicles (0.5) keeps 90.7% of the pairs that show the same vehicle and 0.5% of the pairs that show different ones.
 
 ### Behaviour Rules
-The rules were tested on 150 seconds of ordinary traffic from each of the two cameras. With the lane drawn in the true direction, wrong-way driving and stopping raised no false alarm among 109 vehicles. Nobody drives the wrong way in this video, so the lane was then drawn in the opposite direction, which makes every vehicle a wrong-way driver: 76 of 109 (69.7%) were caught. Hard braking raised three false alarms and is therefore switched off, as is the rule for collisions, for which no test video was found.
+The rules were tested on 150 seconds of ordinary traffic from each of the two cameras. With the lane drawn in the true direction, wrong-way driving and stopping raised no false alarm among 109 vehicles. Nobody drives the wrong way in this video, so the lane was then drawn in the opposite direction, which makes every vehicle a wrong-way driver: 76 of 109 (69.7%) were caught. Hard braking raised three false alarms and is therefore switched off. The first rule for collisions, which compared the boxes of two vehicles, was replaced by the network described below.
+
+### Accident Detection
+The network was measured once, after all choices had been made, on the 346 clips of the ACCIDENT benchmark (Picek et al., 2026) that were kept apart. They show real crashes seen by street cameras, by day and at night. A crash counts as found if the alarm names its place and a moment within four seconds of the labelled one. Table {tab+1} gives the results.
+
+Table: Crashes found in 346 unseen clips from street cameras {w=60,20,20}
+| Clips | Found | Share |
+| All | 186 of 346 | 53.8% |
+| By day | 134 of 241 | 55.6% |
+| At night | 52 of 105 | 49.5% |
+| Head-on | 13 of 16 | 81.3% |
+| From the side (T-bone) | 57 of 99 | 57.6% |
+| One vehicle alone | 74 of 136 | 54.4% |
+| Sideswipe | 21 of 45 | 46.7% |
+| Rear-end | 21 of 50 | 42.0% |
+
+The alarm came 3.0 seconds after the crash (median). In the 925 seconds of video before the crashes there were 21 false alarms. This part is short and always just before a crash, so ordinary traffic was measured separately, on cameras that the network had never seen. In 21 minutes from a road camera in Brazil and at Liberty Chowk in Lahore, by day and in dry weather, there was no false alarm. In 29 minutes from two junctions in Denmark, recorded in rain and snow, there were 12, which is too many for a control room.
+
+When staff press No, false alarm, the camera becomes stricter near that spot. This rule was tried by replaying the recordings from Denmark in order. The replay takes its pictures at slightly different moments and gives 9 false alarms without the rule, 7 of them from one spot far from the camera; with the rule 6 remain. The rule helps but does not solve the problem. Cameras should therefore look at the road from close by, and rain and snow need more training material.
+
+These figures mean that the alarm is an aid and not a replacement for people: it misses almost half of the crashes, so residents' reports and SOS calls stay just as important, and a member of staff confirms each alarm before anyone is sent. No crash video from Pakistan with labels was available, so the accuracy on roads in Lahore is not known. The network needs 0.27 seconds of work for each second of video on a four-core processor. It looks at six pictures a second. A slow computer that runs all models manages fewer, so the camera program passes the skipped pictures on to it in a small size. On 48 tuning clips this gave the same result at four pictures a second as at full speed (22 and 21 found); without it, 19 were found.
 
 ### Voice Complaint Transcription
 On the laptop, thirty English complaints were transcribed by faster-whisper (small model, CPU, 8-bit). The word accuracy was 92.7% (word error rate 7.3%), the category suggested from the transcript matched the intended category in 26 of 30 clips (86.7%), and each clip took 4.45 seconds on average. This meets SR-20 (at least 85% word accuracy). The clips were synthesised English speech; a set of thirty Urdu sentences and the tool to score them are ready in the repository, but recordings by speakers are still needed, so the accuracy for Urdu is not known.

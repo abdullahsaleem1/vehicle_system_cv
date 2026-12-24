@@ -3,9 +3,11 @@
 
 ^ Ali, M. (2022). *Vehicle images dataset for make and model recognition* (Version 1) [Data set]. Mendeley Data. https://doi.org/10.17632/hj3vvx5946.1 (CC BY 4.0)
 ^ Ankandrew. (n.d.). *fast-plate-ocr* [Computer software]. GitHub. https://github.com/ankandrew/fast-plate-ocr
+^ Bahnsen, C. H., & Moeslund, T. B. (2018). Rain removal in traffic surveillance: Does it matter? *IEEE Transactions on Intelligent Transportation Systems*, 1–18. https://doi.org/10.1109/TITS.2018.2872502
 ^ Cherti, M., Beaumont, R., Wightman, R., Wortsman, M., Ilharco, G., Gordon, C., Schuhmann, C., Schmidt, L., & Jitsev, J. (2023). Reproducible scaling laws for contrastive language-image learning. In *Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition* (pp. 2818–2829). IEEE.
 ^ de Oliveira, I. O., Laroca, R., Menotti, D., Fonseca, K. V. O., & Minetto, R. (2021). Vehicle-Rear: A new dataset to explore feature fusion for vehicle identification using convolutional neural networks. *IEEE Access, 9*, 101065–101077. https://doi.org/10.1109/ACCESS.2021.3097964
 ^ Dworkin, M. (2007). *Recommendation for block cipher modes of operation: Galois/Counter Mode (GCM) and GMAC* (NIST Special Publication 800-38D). National Institute of Standards and Technology. https://doi.org/10.6028/NIST.SP.800-38D
+^ He, K., Zhang, X., Ren, S., & Sun, J. (2016). Deep residual learning for image recognition. In *Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition* (pp. 770–778). IEEE. https://doi.org/10.1109/CVPR.2016.90
 ^ JaidedAI. (2020). *EasyOCR: Ready-to-use OCR with 80+ supported languages* [Computer software]. GitHub. https://github.com/JaidedAI/EasyOCR
 ^ Jocher, G., & Qiu, J. (2024). *Ultralytics YOLO11* (Version 11.0.0) [Computer software]. GitHub. https://github.com/ultralytics/ultralytics
 ^ Jones, M., Bradley, J., & Sakimura, N. (2015). *JSON Web Token (JWT)* (RFC 7519). Internet Engineering Task Force. https://doi.org/10.17487/RFC7519
@@ -17,6 +19,7 @@
 ^ National Police Chiefs' Council. (2023). *Automatic number plate recognition (ANPR)*. https://www.npcc.police.uk
 ^ Pakistan Bureau of Statistics. (2023). *Pakistan statistical year book: Transport and communications*. Government of Pakistan. https://www.pbs.gov.pk
 ^ Paszke, A., Gross, S., Massa, F., Lerer, A., Bradbury, J., Chanan, G., Killeen, T., Lin, Z., Gimelshein, N., Antiga, L., Desmaison, A., Köpf, A., Yang, E., DeVito, Z., Raison, M., Tejani, A., Chilamkurthy, S., Steiner, B., Fang, L., … Chintala, S. (2019). PyTorch: An imperative style, high-performance deep learning library. In *Advances in Neural Information Processing Systems 32* (pp. 8024–8035). Curran Associates.
+^ Picek, L., Čermák, M., Hanzl, M., & Čermák, V. (2026). ACCIDENT: A benchmark dataset for vehicle accident detection from traffic surveillance videos. In *Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops* (pp. 685–694). IEEE.
 ^ Pressman, R. S., & Maxim, B. R. (2020). *Software engineering: A practitioner's approach* (9th ed.). McGraw-Hill Education.
 ^ Provos, N., & Mazières, D. (1999). A future-adaptable password scheme. In *Proceedings of the 1999 USENIX Annual Technical Conference, FREENIX Track* (pp. 81–91). USENIX Association.
 ^ Punjab Safe Cities Authority. (2024). *Punjab Safe Cities Authority*. Government of the Punjab. https://psca.gop.pk

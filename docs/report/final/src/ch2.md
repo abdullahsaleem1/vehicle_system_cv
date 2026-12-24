@@ -59,6 +59,7 @@ The main functions of the system are summarised below.
 - **Vehicle attributes:** record the type (car, motorcycle, bus, truck), colour, body type and, when sure, the make and model of every detected vehicle, and find vehicles from a description in words.
 - **Re-identification:** store an appearance signature for each vehicle and find similar sightings across cameras.
 - **Alert rules:** raise alerts for watchlist hits, cloned plates, plates on the wrong vehicle, speed, unusual gate visits, wrong-way driving and stopping, and suspicious-vehicle reports, and escalate alerts that nobody answers.
+- **Accidents and dangerous driving:** alarm the staff of the zone when a camera sees a possible accident, guide the response, find vehicles that left the scene, and list repeat drivers and dangerous roads.
 - **Gates and visits:** log entries and exits at every gate of a society, join them into visits, and show who is inside.
 - **Residents and passes:** approve residents, who can make passes for their visitors.
 - **Administrative dashboard:** live monitoring, alerts, citizen reports, watchlist, tracking, cases, zones, users, roles, audit and privacy.

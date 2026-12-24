@@ -94,6 +94,22 @@ export const IncidentMap = ({ point, radius, cameras, zones = [], onPick, height
   );
 };
 
+// Dangerous places: the circle grows with the number of incidents, and is red where there was an accident
+export const RoadsMap = ({ roads, height = 380 }) => {
+  const most = Math.max(1, ...roads.map((r) => r.total));
+  return (
+    <Base height={height}>
+      <Fit points={roads.map((r) => [r.lat, r.lng])} />
+      {roads.map((r) => (
+        <CircleMarker key={r.camera_id} center={[r.lat, r.lng]} radius={8 + 16 * Math.sqrt(r.total / most)}
+          pathOptions={{ color: '#fff', weight: 1.5, fillColor: r.accidents ? COLORS.dotDanger : COLORS.dotWarning, fillOpacity: 0.75 }}>
+          <Tooltip>{r.camera_name}: {r.accidents} accidents, {r.total - r.accidents} other</Tooltip>
+        </CircleMarker>
+      ))}
+    </Base>
+  );
+};
+
 // The officer (blue) and the open alerts around them, coloured by severity
 const SEVERITY_COLOR = { high: COLORS.dotDanger, medium: COLORS.dotWarning, low: COLORS.primary };
 export const PatrolMap = ({ me, alerts, height = 280 }) => {

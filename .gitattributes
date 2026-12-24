@@ -17,3 +17,5 @@
 
 # Small (5 MB) and needed by every camera worker, so it is a normal file: no LFS download step.
 services/vision/models/global_plate_ocr.onnx -filter -diff -merge -text
+services/vision/models/twoline_ocr.pt -filter -diff -merge -text
+services/vision/models/accident.pt -filter -diff -merge -text

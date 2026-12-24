@@ -16,9 +16,11 @@ serves the live worker (POST to the API) and the edge agent (SQLite cache).
 from __future__ import annotations
 
 import logging
+import os
 import threading
 import time
 import uuid
+from collections import deque
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -27,6 +29,8 @@ from typing import Callable
 import cv2
 import numpy as np
 
+from .accident import WEIGHTS as ACCIDENT_WEIGHTS
+from .accident import RATE, Accident, AccidentWatcher, small_grey
 from .anpr import PLATE_RE, PlateReader
 from .behaviour import BehaviourWatcher
 from .client import jpeg_b64
@@ -183,11 +187,12 @@ class VehiclePipeline:
 
     def __init__(self, camera_id: str, sink: Callable[[dict], None], cfg: PipelineConfig | None = None,
                  device: str | int | None = None, on_incident: Callable[[dict], None] | None = None,
-                 lanes: list[dict] | None = None) -> None:
+                 lanes: list[dict] | None = None, accidents: bool | None = None) -> None:
         import torch
         from ultralytics import YOLO
 
         self.camera_id = camera_id
+        self.run = uuid.uuid4().hex[:8]                    # tells this run's accidents from those of earlier runs
         self.sink = sink
         self.on_incident = on_incident
         self.behaviour = BehaviourWatcher(lanes)
@@ -200,6 +205,9 @@ class VehiclePipeline:
         self.model.add_callback("on_predict_postprocess_end", self._keep_detected)
         self.plates = PlateReader(device=self.device)
         self.reader = VehicleReader(device=self.device)
+        if accidents is None:
+            accidents = os.environ.get("IVVSP_ACCIDENTS", "true").lower() != "false" and ACCIDENT_WEIGHTS.exists()
+        self.accidents = AccidentWatcher(device=self.device) if accidents and on_incident else None
         self.tracks: dict[int, TrackInfo] = {}
         self.recent_plates: dict[str, tuple[datetime, float]] = {}   # plate -> (last reported, confidence)
         self.frame_idx = 0
@@ -270,14 +278,42 @@ class VehiclePipeline:
         known = [self.tracks[i] for i in found["track_ids"] if i in self.tracks]
         self.stats["incidents"] += 1
         log.info("%s: tracks %s, %s", found["event_type"], found["track_ids"], found["reason"])
+        self._send({
+            "camera_id": self.camera_id, "event_type": found["event_type"], "occurred_at": when.isoformat(),
+            "severity": found["severity"], "track_id": found["track_ids"][0], "confidence": found["confidence"],
+            "plate": next((t.plate for t in known if t.plate and self._plate_confident(t)), None),
+            "client_event_id": f"{self.camera_id[:8]}-b-{uuid.uuid4().hex[:18]}",
+            "details": {"track_ids": found["track_ids"], "lane": found["lane"], "reason": found["reason"]},
+            "snapshot_b64": jpeg_b64(picture)})
+
+    def _accident(self, a: Accident) -> None:
+        self.stats["incidents"] += 1
+        log.warning("possible accident (%.2f), tracks %s", a.confidence, list(a.boxes))
+        x, y, reach = a.place
+        marked = a.pictures[1 if len(a.pictures) > 1 else 0].copy()
+        for x1, y1, x2, y2 in a.boxes.values() or [(x - reach, y - reach, x + reach, y + reach)]:
+            cv2.rectangle(marked, (int(x1), int(y1)), (int(x2), int(y2)), (40, 40, 240), 4)
+        pictures = [a.pictures[0], marked, *a.pictures[2:]] if len(a.pictures) > 1 else [marked]
+        near = close_up(a.pictures, x, y, 2.5 * reach)
+        self._send({
+            "camera_id": self.camera_id, "event_type": "accident", "occurred_at": a.at.isoformat(), "severity": "high",
+            "track_id": next(iter(a.boxes), None), "confidence": round(a.confidence, 3), "client_event_id": self._accident_id(a),
+            "details": {"track_ids": list(a.boxes), "place": [round(v) for v in a.place],
+                        "place_share": [round(x / marked.shape[1], 3), round(y / marked.shape[0], 3)]},
+            "snapshot_b64": jpeg_b64(under(marked, near)), "pictures_b64": [jpeg_b64(p) for p in [*pictures, near]]})
+
+    def _accident_end(self, a: Accident) -> None:
+        self._send({
+            "camera_id": self.camera_id, "event_type": "accident_update", "occurred_at": a.at.isoformat(),
+            "client_event_id": self._accident_id(a) + "-end",
+            "details": {"accident": self._accident_id(a), "vehicles": [{"track_id": i, **v} for i, v in a.vehicles.items()]}})
+
+    def _accident_id(self, a: Accident) -> str:
+        return f"{self.camera_id[:8]}-{self.run}-{a.reference}"
+
+    def _send(self, incident: dict) -> None:
         try:
-            self.on_incident({
-                "camera_id": self.camera_id, "event_type": found["event_type"], "occurred_at": when.isoformat(),
-                "severity": found["severity"], "track_id": found["track_ids"][0], "confidence": found["confidence"],
-                "plate": next((t.plate for t in known if t.plate and self._plate_confident(t)), None),
-                "client_event_id": f"{self.camera_id[:8]}-b-{uuid.uuid4().hex[:18]}",
-                "details": {"track_ids": found["track_ids"], "lane": found["lane"], "reason": found["reason"]},
-                "snapshot_b64": jpeg_b64(picture)})
+            self.on_incident(incident)
         except Exception as exc:
             log.warning("incident not sent: %s", exc)
 
@@ -290,8 +326,8 @@ class VehiclePipeline:
         return max((b[:4].tolist() for b in same), key=lambda b: overlap(b, box), default=box)
 
     # ------------------------------------------------------------------ main step
-    def process(self, frame: np.ndarray, when: datetime | None = None) -> np.ndarray:
-        """Process one BGR frame; returns an annotated copy for preview."""
+    def process(self, frame: np.ndarray, when: datetime | None = None, between: list | None = None) -> np.ndarray:
+        """Process one BGR frame; returns an annotated copy for preview. ``between``: see AccidentWatcher.update."""
         when = when or datetime.now(timezone.utc)
         self.frame_idx += 1
         self.stats["frames"] += 1
@@ -359,6 +395,12 @@ class VehiclePipeline:
         if self.on_incident:
             for incident in self.behaviour.update(seen, (W, H), when):
                 self._incident(incident, frame, when)
+        if self.accidents:
+            new, ended = self.accidents.update(seen, frame, when, between or ())
+            for a in new:
+                self._accident(a)
+            for a in ended:
+                self._accident_end(a)
 
         # finalise tracks that left the view
         for tid in [k for k, t in self.tracks.items() if self._gone(t, when)]:
@@ -376,6 +418,8 @@ class VehiclePipeline:
         """Start fresh track ids (used when a demo video loops)."""
         self.flush()
         self.behaviour.reset()
+        if self.accidents:
+            self.accidents.reset()
         predictor = getattr(self.model, "predictor", None)
         for tracker in getattr(predictor, "trackers", None) or []:
             tracker.reset()
@@ -386,6 +430,42 @@ def open_source(src: str) -> cv2.VideoCapture:
     if not cap.isOpened():
         raise RuntimeError(f"Cannot open video source: {src}")
     return cap
+
+
+def close_up(pictures: list[np.ndarray], x: float, y: float, half: float, size: int = 420) -> np.ndarray:
+    """The same place in each picture, enlarged, side by side. A crash far from the camera is only a dot in the whole
+    picture, and staff could not tell whether it is real."""
+    h, w = pictures[0].shape[:2]
+    side = int(min(max(2 * half, w / 8), h, w))
+    left, top = int(np.clip(x - side / 2, 0, w - side)), int(np.clip(y - side / 2, 0, h - side))
+    parts = [cv2.resize(p[top:top + side, left:left + side], (size, size), interpolation=cv2.INTER_CUBIC if side < size else cv2.INTER_AREA)
+             for p in pictures]
+    return cv2.hconcat([cv2.copyMakeBorder(p, 0, 0, 0, 6 if k < len(parts) - 1 else 0, cv2.BORDER_CONSTANT, value=(255, 255, 255))
+                        for k, p in enumerate(parts)])
+
+
+def under(picture: np.ndarray, strip: np.ndarray) -> np.ndarray:
+    """The whole picture with the close-ups under it."""
+    w = strip.shape[1]
+    whole = cv2.resize(picture, (w, round(picture.shape[0] * w / picture.shape[1])), interpolation=cv2.INTER_AREA)
+    return cv2.vconcat([whole, strip])
+
+
+class Between:
+    """Small grey pictures of the frames that the models skip, for the accident detector: up to 12 a second, twice what it
+    looks at, so that one is always close to the moment it wants."""
+
+    def __init__(self) -> None:
+        self.kept: deque[tuple[datetime, np.ndarray]] = deque(maxlen=RATE * 10)
+        self.last: datetime | None = None
+
+    def add(self, frame: np.ndarray, when: datetime) -> None:
+        if self.last is None or not 0 <= (when - self.last).total_seconds() < 0.45 / RATE:
+            self.last = when
+            self.kept.append((when, small_grey(frame)))
+
+    def take(self) -> list[tuple[datetime, np.ndarray]]:
+        return [self.kept.popleft() for _ in range(len(self.kept))]
 
 
 class LiveSource:
@@ -399,6 +479,7 @@ class LiveSource:
         self.cap, self.period, self.timeout = cap, period, timeout
         self.frame: np.ndarray | None = None
         self.ended = False
+        self.skipped = Between()
         self.news = threading.Condition()
         self.thread = threading.Thread(target=self._run, daemon=True)
         self.thread.start()
@@ -413,6 +494,8 @@ class LiveSource:
                 else:
                     self.ended = True
                 self.news.notify()
+            if ok:
+                self.skipped.add(frame, datetime.now(timezone.utc))
             due += self.period
             time.sleep(max(0.0, due - time.perf_counter()) if self.period else 0)
 

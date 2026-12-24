@@ -6,11 +6,11 @@ from datetime import datetime, timedelta, timezone
 
 import numpy as np
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import audit, describe
+from .. import audit, describe, safety
 from ..common import display_plate, normalize_plate, paginate, validate_plate
 from ..corrections import correct_plate
 from ..db import DB
@@ -77,6 +77,8 @@ def ingest_detection(db: Session, body: DetectionIngest, *, source: str = "live"
     hit = run_detection_rules(db, det, cam, zone)
     if plate_ok:
         circling_rule(db, det, cam, zone, plate_ok)
+    safety.join_vehicle(db, det, cam, zone)
+    safety.look_rules(db, det, cam, zone, plate_ok)
     if source == "live":
         cam.last_seen_at = datetime.now(timezone.utc)
         if cam.health_status != CameraHealth.ONLINE:
@@ -113,18 +115,31 @@ def ingest_anomaly(body: AnomalyIngest, device: IngestDevice = Depends(require_i
     if cam is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Camera not found")
     if body.client_event_id:
-        known = db.scalar(select(Alert.id).where(Alert.alert_type == AlertType.ANOMALY, Alert.zone_id == cam.zone_id,
-                                                 Alert.details["client_event_id"].astext == body.client_event_id))
+        known = db.scalar(select(Alert.id).where(Alert.alert_type.in_(safety.INCIDENTS), Alert.zone_id == cam.zone_id,
+                                                 or_(Alert.details["client_event_id"].astext == body.client_event_id,
+                                                     Alert.details["reports"].contains([body.client_event_id]))))
         if known:
             return {"alert_id": str(known)}
-    snap = save_b64_jpeg("anomalies", body.snapshot_b64)
-    title = ANOMALY_TITLES.get(body.event_type, body.event_type.replace("_", " ").capitalize())
-    alert = raise_alert(db, alert_type=AlertType.ANOMALY, severity=body.severity, title=f"{title} at {cam.name}",
-                        zone_id=cam.zone_id, plate=normalize_plate(body.plate),
-                        details={"client_event_id": body.client_event_id, "event_type": body.event_type, "camera": cam.name,
-                                                      "track_id": body.track_id, "confidence": body.confidence,
-                                                      "occurred_at": body.occurred_at.isoformat(),
-                                                      "snapshot_path": snap, **body.details})
+    zone = db.get(Zone, cam.zone_id)
+    when = body.occurred_at if body.occurred_at.tzinfo else body.occurred_at.replace(tzinfo=timezone.utc)
+    if body.event_type == "accident_update":
+        alert = safety.update_accident(db, cam, str(body.details.get("accident")), body.details.get("vehicles") or [])
+        db.commit()
+        return {"alert_id": str(alert.id) if alert else None}
+    tracks = [int(t) for t in body.details.get("track_ids") or ([] if body.track_id is None else [body.track_id])]
+    details = {**body.details, "client_event_id": body.client_event_id, "event_type": body.event_type, "camera": cam.name,
+               "camera_id": str(cam.id), "track_id": body.track_id, "track_ids": tracks, "confidence": body.confidence,
+               "occurred_at": when.isoformat(), "snapshot_path": save_b64_jpeg("anomalies", body.snapshot_b64)}
+    if body.event_type == "accident":
+        details["pictures"] = [save_b64_jpeg("anomalies", p) for p in body.pictures_b64]
+        details["reports"] = [body.client_event_id]
+        alert = safety.report_accident(db, cam, zone, when, details)
+    else:
+        title = ANOMALY_TITLES.get(body.event_type, body.event_type.replace("_", " ").capitalize())
+        vehicles = safety.known_vehicles(db, cam, zone, tracks, when)
+        plate = normalize_plate(body.plate) or (vehicles[0]["plate"] if len(vehicles) == 1 else None)
+        alert = raise_alert(db, alert_type=AlertType.ANOMALY, severity=body.severity, title=f"{title} at {cam.name}",
+                            zone_id=cam.zone_id, plate=plate, details={**details, "vehicles": vehicles})
     db.commit()
     return {"alert_id": str(alert.id)}
 

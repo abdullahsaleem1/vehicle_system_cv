@@ -1959,7 +1959,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/CameraOut"
+                    "$ref": "#/components/schemas/WatchedCamera"
                   },
                   "title": "Response Worker Cameras Api V1 Ingest Cameras Get"
                 }
@@ -7959,6 +7959,271 @@
         }
       }
     },
+    "/api/v1/safety/accidents/{alert_id}": {
+      "get": {
+        "tags": [
+          "Road safety"
+        ],
+        "summary": "An accident, the vehicles in it, and where they went",
+        "operationId": "get_accident_api_v1_safety_accidents__alert_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "alert_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Alert Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/safety/accidents/{alert_id}/response": {
+      "post": {
+        "tags": [
+          "Road safety"
+        ],
+        "summary": "Record what was done: real or false, 1122 called, injured",
+        "operationId": "respond_api_v1_safety_accidents__alert_id__response_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "alert_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Alert Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccidentResponse"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/safety/drivers": {
+      "get": {
+        "tags": [
+          "Road safety"
+        ],
+        "summary": "Vehicles with repeated dangerous driving",
+        "operationId": "list_drivers_api_v1_safety_drivers_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 365,
+              "minimum": 1,
+              "default": 90,
+              "title": "Days"
+            }
+          },
+          {
+            "name": "at_least",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 2,
+              "title": "At Least"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/safety/drivers/{plate}/warning": {
+      "post": {
+        "tags": [
+          "Road safety"
+        ],
+        "summary": "Send a safety warning to the resident who owns the vehicle",
+        "operationId": "warn_driver_api_v1_safety_drivers__plate__warning_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plate",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Plate"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DriverWarning"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/safety/roads": {
+      "get": {
+        "tags": [
+          "Road safety"
+        ],
+        "summary": "Places with the most accidents and dangerous driving",
+        "operationId": "dangerous_roads_api_v1_safety_roads_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 365,
+              "minimum": 1,
+              "default": 30,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/media/{path}": {
       "get": {
         "tags": [
@@ -8402,6 +8667,57 @@
   },
   "components": {
     "schemas": {
+      "AccidentResponse": {
+        "properties": {
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "confirmed",
+                  "false_alarm"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "called_1122": {
+            "type": "boolean",
+            "title": "Called 1122",
+            "default": false
+          },
+          "injured": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Injured"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "title": "AccidentResponse"
+      },
       "AdminCreate": {
         "properties": {
           "name": {
@@ -8912,6 +9228,7 @@
           "watchlist_hit",
           "clone",
           "anomaly",
+          "accident",
           "speed",
           "suspicious_report",
           "unusual_visit",
@@ -9002,6 +9319,15 @@
               }
             ],
             "title": "Snapshot B64"
+          },
+          "pictures_b64": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Pictures B64",
+            "description": "An accident, before to after, then close-ups"
           }
         },
         "type": "object",
@@ -9011,7 +9337,7 @@
           "occurred_at"
         ],
         "title": "AnomalyIngest",
-        "description": "Behavior event from Model 2 (stopped vehicle, wrong way, sudden braking, collision proxy)."
+        "description": "Event from Model 2: ``accident``, ``wrong_way``, ``stopped_vehicle``, ``sudden_decel`` or ``collision_proxy``.\n\n``accident_update`` tells which vehicles of an earlier accident drove away: ``details.accident`` is the\n``client_event_id`` of that accident, ``details.vehicles`` lists track_id, left_scene and left_after_s."
       },
       "BBox": {
         "properties": {
@@ -11951,6 +12277,24 @@
           "revoked_at"
         ],
         "title": "DeviceKeyOut"
+      },
+      "DriverWarning": {
+        "properties": {
+          "message": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "title": "DriverWarning"
       },
       "EdgeEvent": {
         "properties": {
@@ -15530,6 +15874,159 @@
           "pending_verification"
         ],
         "title": "WatchStatus"
+      },
+      "WatchedCamera": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "zone_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Zone Id"
+          },
+          "gate_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gate Id"
+          },
+          "gate_direction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GateDirection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ip_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ip Address"
+          },
+          "stream_url": {
+            "type": "string",
+            "title": "Stream Url"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lng": {
+            "type": "number",
+            "title": "Lng"
+          },
+          "is_edge": {
+            "type": "boolean",
+            "title": "Is Edge"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "health_status": {
+            "$ref": "#/components/schemas/CameraHealth"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "fps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fps"
+          },
+          "preview_port": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Port"
+          },
+          "lanes": {
+            "items": {
+              "$ref": "#/components/schemas/CameraLane"
+            },
+            "type": "array",
+            "title": "Lanes",
+            "default": []
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "false_accidents": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "False Accidents",
+            "description": "Where staff said 'no accident' lately: x and y as shares of the picture, and the confidence of that alarm",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "zone_id",
+          "gate_id",
+          "gate_direction",
+          "ip_address",
+          "stream_url",
+          "lat",
+          "lng",
+          "is_edge",
+          "enabled",
+          "health_status",
+          "last_seen_at",
+          "fps",
+          "created_at"
+        ],
+        "title": "WatchedCamera",
+        "description": "What the camera program needs to know about its camera."
       },
       "WatchlistIn": {
         "properties": {

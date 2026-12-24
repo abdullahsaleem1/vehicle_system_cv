@@ -64,6 +64,7 @@ class AlertType(str, enum.Enum):
     WATCHLIST_HIT = "watchlist_hit"
     CLONE = "clone"
     ANOMALY = "anomaly"
+    ACCIDENT = "accident"
     SPEED = "speed"
     SUSPICIOUS_REPORT = "suspicious_report"
     UNUSUAL_VISIT = "unusual_visit"

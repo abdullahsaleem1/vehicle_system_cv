@@ -37,7 +37,7 @@ PROBLEM_ALERTS = {
     AlertType.PLATE_MISMATCH: (35, ""),
     AlertType.CLONE: (35, "The same plate was seen in two distant places"),
 }
-DRIVING_ALERTS = {AlertType.ANOMALY, AlertType.SPEED, AlertType.UNUSUAL_VISIT}
+DRIVING_ALERTS = {AlertType.ACCIDENT, AlertType.ANOMALY, AlertType.SPEED, AlertType.UNUSUAL_VISIT}
 
 
 @dataclass

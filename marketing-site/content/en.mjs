@@ -32,7 +32,7 @@ export default {
     ['No government records', 'It is not linked to NADRA or excise. The vehicle registry you see is demo data.'],
     ['No automatic verdicts', 'A person confirms a stolen-plate report before the plate goes on the watchlist.']] },
   numbers: { h: 'How often it reads the plate right', p: 'We measured it on labelled public footage from two fixed cameras beside a road. A plate counts only if every character is right.',
-    bars: [['One picture per car, camera 1', 78, '78% of 370 vehicles'], ['One picture per car, camera 2', 82, '82% of 274 vehicles'], ['Live video, whole passage', 86, '56 of 65 vehicles']],
+    bars: [['One picture per car, camera 1', 78, '78% of 370 vehicles'], ['One picture per car, camera 2', 82, '82% of 274 vehicles'], ['Live video, whole passage', 91, '59 of 65 vehicles']],
     note: 'The footage is from Brazil, because no labelled video of a Pakistani gate was available. Motorcycle plates are much harder: 12 of 45 were right in single pictures. Rain and fog were not tested.' },
   faq: { h: 'Questions', list: [
     ['Can I use it today?', 'You can try the resident portal with an account for the demo town. IVVSP is a final year project, and no society uses it yet.'],

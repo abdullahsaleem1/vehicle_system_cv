@@ -113,7 +113,8 @@ def staff_may_open(db: Session, user: User, rel_path: str) -> bool:
             if db.scalar(at_gate.limit(1)) is not None:
                 return True
     for alert_id, zone_id in db.execute(select(Alert.id, Alert.zone_id).where(
-            Alert.details.has_key("snapshot_path"), Alert.details["snapshot_path"].astext == rel_path)).all():
+            or_(and_(Alert.details.has_key("snapshot_path"), Alert.details["snapshot_path"].astext == rel_path),
+                and_(Alert.alert_type == AlertType.ACCIDENT, Alert.details["pictures"].contains([rel_path]))))).all():
         if (zone_id in scope and sees_alerts) or linked("alert", alert_id):
             return True
     for ev in db.scalars(select(Evidence).where(Evidence.file_path == rel_path)).all():
@@ -224,7 +225,7 @@ def alert_dict(a: Alert) -> dict:
         "watchlist_id": a.watchlist_id, "zone_id": a.zone_id, "assigned_to": a.assigned_to,
         "case_id": a.case_id, "admin_action": a.admin_action, "created_at": a.created_at,
         "updated_at": a.updated_at, "resolved_at": a.resolved_at, "snapshot_url": media_url(snap),
-        "camera_id": a.detection.camera_id if a.detection is not None else None,
+        "camera_id": a.detection.camera_id if a.detection is not None else a.details.get("camera_id"),
         "vehicle_type": a.detection.vehicle_type if a.detection is not None else None,
         "vehicle_color": a.detection.color if a.detection is not None else None,
         "vehicle_make": a.detection.make if a.detection is not None else None,
