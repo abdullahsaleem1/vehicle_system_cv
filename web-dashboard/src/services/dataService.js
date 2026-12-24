@@ -304,6 +304,7 @@ export const settingsService = {
 };
 
 // ------------------------------------------------------------------ audit & notifications (FR-08)
+export const governanceService = { readiness: (params) => http.get(E.readiness, params) }; // API mode only: the security report
 export const auditService = {
   // the API writes its own audit entries for every change; a dashboard-side export has no server record
   logExport: (what, count) => pick(() => store().logExport(what, count), () => Promise.resolve(null)),

@@ -56,6 +56,9 @@ def sync(body: EdgeSyncIn, device: IngestDevice = Depends(require_ingest_token),
     batch = EdgeSyncBatch(camera_id=cam.id, received=len(body.events), inserted=inserted, duplicates=dupes,
                           errors=errors, offline_from=body.offline_from, offline_to=body.offline_to)
     db.add(batch)
+    if cam.health_status != CameraHealth.ONLINE:
+        audit.record(db, "camera.health_changed", resource_type="camera", resource_id=cam.id, actor_role="edge_device",
+                     details={"status": "online", "detail": "sent its detections"})
     cam.health_status = CameraHealth.ONLINE
     db.flush()
     # An edge device also sends its everyday detections here, one by one. Only a catch-up after an outage is news.

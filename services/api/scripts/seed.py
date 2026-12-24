@@ -31,6 +31,7 @@ from ivvsp.db import SessionLocal  # noqa: E402
 from ivvsp.logic import LOCAL_TZ, NAMED_MODELS, run_detection_rules  # noqa: E402
 from ivvsp.models import (  # noqa: E402
     Advisory,
+    AuditLog,
     Camera,
     CitizenUpdate,
     CitizenVehicle,
@@ -448,6 +449,18 @@ def main() -> int:
         for det in planted[-2:]:                            # last night's car: its plate belongs to another make
             det.camera, det.zone = db.get(Camera, det.camera_id), db.get(Zone, det.zone_id)
             run_detection_rules(db, det, det.camera, det.zone)
+
+        # ---- a month of camera history for the readiness report: one long power cut, and one camera with a bad cable ----
+        town_cams = db.scalars(select(Camera).where(Camera.zone_id.in_([z.id for z in sectors]))).all()
+        for c in town_cams:
+            c.created_at, c.last_seen_at, c.health_status = now - timedelta(days=45), now, CameraHealth.ONLINE
+        history = [(45, c, "online") for c in town_cams]
+        history += [(12.4, gate_cams[(gates[2].id, GateDirection.ENTRY)], "offline"), (11.6, gate_cams[(gates[2].id, GateDirection.ENTRY)], "online")]
+        history += [(d, street_cams[1], s) for ago in (21, 14, 6) for d, s in ((ago, "offline"), (ago - 0.7, "online"))]
+        for ago, c, health in sorted(history, key=lambda h: -h[0]):
+            db.add(AuditLog(action="camera.health_changed", resource_type="camera", resource_id=str(c.id), actor_role="system",
+                            details={"status": health, "detail": "demo history"}, created_at=now - timedelta(days=ago)))
+            db.flush()
 
         # ---- the demo citizen's own reports, at three different stages ----
         for ref, days, category, text, place, steps in [

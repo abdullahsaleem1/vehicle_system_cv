@@ -13,6 +13,7 @@ const EVERYWHERE = {
   'Citizen Reports': 'Reports and complaints that residents sent from the app or website',
   Watchlist: 'Plates that raise an alert when a camera sees them',
   'Vehicle Tracking': 'Find a vehicle by plate or description, and see its path',
+  'Security Report': 'Whether cameras, gates, records and answers are in order, ready for an audit',
   'Gate Log': 'Every entry and exit, and who is inside now',
   'Visitor Passes': 'Expected visitors, with their plate, times and gates',
   Residents: 'Requests from people who say they live in the society',
@@ -327,6 +328,9 @@ const PAGES = {
     Events: 'Only ticked events are sent',
     Save: 'The signing secret is shown once after this',
     'I have copied it': 'The secret cannot be shown again',
+  },
+  readiness: {
+    'Download PDF': 'Save the report to print or send to the auditor',
   },
   'audit-logs': {
     'Search resource or details': 'Type a plate, a case number or a word',

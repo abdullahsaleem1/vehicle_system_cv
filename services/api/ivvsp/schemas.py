@@ -1411,3 +1411,70 @@ class CameraEvidence(BaseModel):
     vehicles: list[IncidentVehicle]
     vehicles_found: int
     events: list[AlertOut] = Field(description="Dangerous-driving alerts from these cameras at that time")
+
+
+class ReadinessCheck(BaseModel):
+    key: str
+    title: str
+    status: Literal["ok", "attention", "problem", "none"] = Field(description="none: nothing to judge in this period")
+    finding: str
+    action: str | None
+
+
+class ReadinessCamera(BaseModel):
+    id: uuid.UUID
+    name: str
+    zone_id: uuid.UUID
+    gate: str | None
+    status: CameraHealth
+    working: bool
+    uptime: float = Field(description="Percent of the period with a recording")
+    hours_down: float
+    times_down: int
+    last_seen_at: datetime | None
+    last_vehicle_at: datetime | None
+    silent: bool = Field(description="Connected, but no vehicle for 24 hours")
+
+
+class ReadinessGate(BaseModel):
+    id: uuid.UUID
+    name: str
+    entry_camera: bool
+    exit_camera: bool
+    guards: int
+    entries: int
+    exits: int
+    days_without_record: list[date]
+
+
+class ReadinessPeople(BaseModel):
+    visits: int
+    visitors_with_pass: int
+    without_pass: int
+    exit_not_seen: int
+    passes_made: int
+
+
+class AnswerTimes(BaseModel):
+    total: int
+    answered: int
+    in_time: int
+    median_minutes: float | None
+    limit_minutes: int
+
+
+class ReadinessReport(BaseModel):
+    society: SocietyOut | None
+    since: datetime
+    until: datetime
+    days: int
+    zones: list[str]
+    checks: list[ReadinessCheck]
+    cameras: list[ReadinessCamera]
+    gates: list[ReadinessGate]
+    people: ReadinessPeople | None = Field(description="None: this place has no gates")
+    residents: int
+    applications_waiting: int
+    staff: dict[str, int] = Field(description="Active staff accounts by role")
+    response: dict[Literal["alerts", "sos"], AnswerTimes]
+    complaints: AnswerFigures

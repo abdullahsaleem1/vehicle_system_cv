@@ -8388,6 +8388,73 @@
         }
       }
     },
+    "/api/v1/readiness": {
+      "get": {
+        "tags": [
+          "Governance & Analytics"
+        ],
+        "summary": "Security readiness of a society, for an audit",
+        "operationId": "security_readiness_api_v1_readiness_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "society_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Society Id"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 365,
+              "minimum": 1,
+              "default": 30,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessReport"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/incidents": {
       "get": {
         "tags": [
@@ -17802,6 +17869,46 @@
         ],
         "title": "AnswerFigures"
       },
+      "AnswerTimes": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "answered": {
+            "type": "integer",
+            "title": "Answered"
+          },
+          "in_time": {
+            "type": "integer",
+            "title": "In Time"
+          },
+          "median_minutes": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Minutes"
+          },
+          "limit_minutes": {
+            "type": "integer",
+            "title": "Limit Minutes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "answered",
+          "in_time",
+          "median_minutes",
+          "limit_minutes"
+        ],
+        "title": "AnswerTimes"
+      },
       "CameraEvidence": {
         "properties": {
           "occurred_at": {
@@ -18437,6 +18544,350 @@
           "distance_m"
         ],
         "title": "NearestCamera"
+      },
+      "ReadinessCamera": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "zone_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Zone Id"
+          },
+          "gate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gate"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CameraHealth"
+          },
+          "working": {
+            "type": "boolean",
+            "title": "Working"
+          },
+          "uptime": {
+            "type": "number",
+            "title": "Uptime",
+            "description": "Percent of the period with a recording"
+          },
+          "hours_down": {
+            "type": "number",
+            "title": "Hours Down"
+          },
+          "times_down": {
+            "type": "integer",
+            "title": "Times Down"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "last_vehicle_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Vehicle At"
+          },
+          "silent": {
+            "type": "boolean",
+            "title": "Silent",
+            "description": "Connected, but no vehicle for 24 hours"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "zone_id",
+          "gate",
+          "status",
+          "working",
+          "uptime",
+          "hours_down",
+          "times_down",
+          "last_seen_at",
+          "last_vehicle_at",
+          "silent"
+        ],
+        "title": "ReadinessCamera"
+      },
+      "ReadinessCheck": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "attention",
+              "problem",
+              "none"
+            ],
+            "title": "Status",
+            "description": "none: nothing to judge in this period"
+          },
+          "finding": {
+            "type": "string",
+            "title": "Finding"
+          },
+          "action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "title",
+          "status",
+          "finding",
+          "action"
+        ],
+        "title": "ReadinessCheck"
+      },
+      "ReadinessGate": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "entry_camera": {
+            "type": "boolean",
+            "title": "Entry Camera"
+          },
+          "exit_camera": {
+            "type": "boolean",
+            "title": "Exit Camera"
+          },
+          "guards": {
+            "type": "integer",
+            "title": "Guards"
+          },
+          "entries": {
+            "type": "integer",
+            "title": "Entries"
+          },
+          "exits": {
+            "type": "integer",
+            "title": "Exits"
+          },
+          "days_without_record": {
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "type": "array",
+            "title": "Days Without Record"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "entry_camera",
+          "exit_camera",
+          "guards",
+          "entries",
+          "exits",
+          "days_without_record"
+        ],
+        "title": "ReadinessGate"
+      },
+      "ReadinessPeople": {
+        "properties": {
+          "visits": {
+            "type": "integer",
+            "title": "Visits"
+          },
+          "visitors_with_pass": {
+            "type": "integer",
+            "title": "Visitors With Pass"
+          },
+          "without_pass": {
+            "type": "integer",
+            "title": "Without Pass"
+          },
+          "exit_not_seen": {
+            "type": "integer",
+            "title": "Exit Not Seen"
+          },
+          "passes_made": {
+            "type": "integer",
+            "title": "Passes Made"
+          }
+        },
+        "type": "object",
+        "required": [
+          "visits",
+          "visitors_with_pass",
+          "without_pass",
+          "exit_not_seen",
+          "passes_made"
+        ],
+        "title": "ReadinessPeople"
+      },
+      "ReadinessReport": {
+        "properties": {
+          "society": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SocietyOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Since"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Until"
+          },
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          },
+          "zones": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Zones"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/ReadinessCheck"
+            },
+            "type": "array",
+            "title": "Checks"
+          },
+          "cameras": {
+            "items": {
+              "$ref": "#/components/schemas/ReadinessCamera"
+            },
+            "type": "array",
+            "title": "Cameras"
+          },
+          "gates": {
+            "items": {
+              "$ref": "#/components/schemas/ReadinessGate"
+            },
+            "type": "array",
+            "title": "Gates"
+          },
+          "people": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadinessPeople"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None: this place has no gates"
+          },
+          "residents": {
+            "type": "integer",
+            "title": "Residents"
+          },
+          "applications_waiting": {
+            "type": "integer",
+            "title": "Applications Waiting"
+          },
+          "staff": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Staff",
+            "description": "Active staff accounts by role"
+          },
+          "response": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/AnswerTimes"
+            },
+            "propertyNames": {
+              "enum": [
+                "alerts",
+                "sos"
+              ]
+            },
+            "type": "object",
+            "title": "Response"
+          },
+          "complaints": {
+            "$ref": "#/components/schemas/AnswerFigures"
+          }
+        },
+        "type": "object",
+        "required": [
+          "society",
+          "since",
+          "until",
+          "days",
+          "zones",
+          "checks",
+          "cameras",
+          "gates",
+          "people",
+          "residents",
+          "applications_waiting",
+          "staff",
+          "response",
+          "complaints"
+        ],
+        "title": "ReadinessReport"
       },
       "ReopenIn": {
         "properties": {
