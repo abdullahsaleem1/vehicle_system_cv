@@ -5,6 +5,7 @@ import { Text } from '../../i18n/Text';
 
 import Screen from '../../components/common/Screen';
 import PrimaryButton from '../../components/common/PrimaryButton';
+import ProtectionPanel from '../../components/vehicles/ProtectionPanel';
 import { EmptyState, ErrorState, LoadingState } from '../../components/common/States';
 import { useMyVehicles } from '../../hooks/queries';
 import { formatRelative } from '../../utils/format';
@@ -62,7 +63,7 @@ export default function VehiclesScreen() {
         <EmptyState
           icon="garage-variant"
           title="No vehicles registered"
-          message="Add a vehicle to receive an alert whenever its plate is spotted by an IVVSP camera."
+          message="Add a vehicle to receive an alert whenever its plate is spotted by an IVVSP camera, and to lock it against theft."
           actionLabel="Add a vehicle"
           onAction={() => router.push('/(modal)/add-vehicle')}
           style={styles.state}
@@ -137,6 +138,8 @@ function VehicleCard({ vehicle, onDetections, onCheck }) {
           />
         </View>
       </View>
+
+      <ProtectionPanel vehicle={vehicle} />
 
       <View style={styles.cardActions}>
         <PrimaryButton

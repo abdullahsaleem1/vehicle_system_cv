@@ -9,7 +9,7 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import audit, outbox, voice
+from .. import audit, outbox, protection, voice
 from ..common import display_plate, make_reference, validate_plate, zone_for_point
 from ..db import DB
 from ..deps import require_citizen
@@ -51,6 +51,7 @@ from ..schemas import (
     ComplaintOut,
     Message,
     ReportOut,
+    StolenIn,
     TranscriptionOut,
     VehicleSighting,
     VehicleStatusOut,
@@ -322,12 +323,16 @@ def my_complaints(user: User = Depends(require_citizen), db: Session = DB):
 
 
 # ------------------------------------------------------------------ FR-14 my vehicles
+def vehicle_out(db: Session, v: CitizenVehicle) -> CitizenVehicleOut:
+    return CitizenVehicleOut.model_validate({**{k: getattr(v, k) for k in CitizenVehicleOut.model_fields if hasattr(v, k)},
+                                             "plate_display": display_plate(v.plate), **protection.state(db, v)})
+
+
 @router.get("/vehicles", response_model=list[CitizenVehicleOut], summary="My registered vehicles")
 def my_vehicles(user: User = Depends(require_citizen), db: Session = DB):
     rows = db.scalars(select(CitizenVehicle).where(CitizenVehicle.owner_id == user.id)
                       .order_by(CitizenVehicle.created_at)).all()
-    return [CitizenVehicleOut.model_validate(v).model_copy(update={"plate_display": display_plate(v.plate)})
-            for v in rows]
+    return [vehicle_out(db, v) for v in rows]
 
 
 @router.post("/vehicles", response_model=CitizenVehicleOut, status_code=201,
@@ -365,19 +370,59 @@ async def add_vehicle(
     audit.record(db, "citizen.vehicle_registered", actor=user, resource_type="citizen_vehicle", resource_id=v.id,
                  details={"plate": p, "auto_verified": verified}, request=request)
     db.commit()
-    return CitizenVehicleOut.model_validate(v).model_copy(update={"plate_display": display_plate(p)})
+    return vehicle_out(db, v)
 
 
-@router.patch("/vehicles/{vehicle_id}", response_model=CitizenVehicleOut)
-def update_vehicle(vehicle_id: uuid.UUID, body: CitizenVehicleUpdate, user: User = Depends(require_citizen),
-                   db: Session = DB):
-    v = db.get(CitizenVehicle, vehicle_id)
+def _own_vehicle(db: Session, vehicle_id: uuid.UUID, user: User) -> CitizenVehicle:
+    v = db.scalar(select(CitizenVehicle).where(CitizenVehicle.id == vehicle_id).with_for_update())
     if v is None or v.owner_id != user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Vehicle not found")
-    for k, val in body.model_dump(exclude_unset=True).items():
+    return v
+
+
+def _verified(v: CitizenVehicle) -> None:
+    if v.verification != VehicleVerification.VERIFIED:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This is available once ownership is verified")
+
+
+@router.patch("/vehicles/{vehicle_id}", response_model=CitizenVehicleOut,
+              summary="Change messages, lock or unlock the parked vehicle, or set the nightly lock")
+def update_vehicle(vehicle_id: uuid.UUID, body: CitizenVehicleUpdate, user: User = Depends(require_citizen),
+                   db: Session = DB):
+    v = _own_vehicle(db, vehicle_id, user)
+    changes = body.model_dump(exclude_unset=True)
+    locked = changes.pop("locked", None)
+    if locked or changes.get("night_lock_from"):
+        _verified(v)
+    for k, val in changes.items():
         setattr(v, k, val)
+    if locked is not None:
+        protection.set_lock(db, v, locked, user)
     db.commit()
-    return CitizenVehicleOut.model_validate(v).model_copy(update={"plate_display": display_plate(v.plate)})
+    return vehicle_out(db, v)
+
+
+@router.post("/vehicles/{vehicle_id}/stolen", response_model=CitizenVehicleOut,
+             summary="My verified vehicle was stolen: every camera looks for it from now on")
+def vehicle_stolen(vehicle_id: uuid.UUID, body: StolenIn, user: User = Depends(require_citizen), db: Session = DB):
+    v = _own_vehicle(db, vehicle_id, user)
+    _verified(v)
+    if protection.theft_entry(db, v) is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "You have already reported this vehicle stolen")
+    protection.report_stolen(db, v, user, body.note)
+    db.commit()
+    return vehicle_out(db, v)
+
+
+@router.post("/vehicles/{vehicle_id}/found", response_model=CitizenVehicleOut, summary="I have my stolen vehicle back")
+def vehicle_found(vehicle_id: uuid.UUID, user: User = Depends(require_citizen), db: Session = DB):
+    v = _own_vehicle(db, vehicle_id, user)
+    entry = protection.theft_entry(db, v)
+    if entry is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This vehicle is not reported stolen")
+    protection.report_found(db, v, entry, user)
+    db.commit()
+    return vehicle_out(db, v)
 
 
 @router.delete("/vehicles/{vehicle_id}", response_model=Message)

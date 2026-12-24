@@ -13,7 +13,7 @@ import { formatRelative } from '../../utils/format';
 import { t } from '../../i18n';
 
 const ICONS = {
-  vehicle_sighting: 'car-search', vehicle_verification: 'card-account-details-outline', visitor_arrived: 'account-arrow-right',
+  vehicle_sighting: 'car-search', parked_vehicle_moved: 'car-emergency', vehicle_verification: 'card-account-details-outline', visitor_arrived: 'account-arrow-right',
   membership: 'home-account', report_status: 'file-document-check-outline', complaint_status: 'file-document-check-outline',
 };
 

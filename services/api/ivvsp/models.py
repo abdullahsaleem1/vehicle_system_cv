@@ -68,6 +68,7 @@ class AlertType(str, enum.Enum):
     SPEED = "speed"
     SUSPICIOUS_REPORT = "suspicious_report"
     UNUSUAL_VISIT = "unusual_visit"
+    PARKED_VEHICLE_MOVED = "parked_vehicle_moved"      # its owner had locked it in the app
     PLATE_MISMATCH = "plate_mismatch"      # the vehicle does not look like the one the plate belongs to
 
 
@@ -406,6 +407,11 @@ class CitizenVehicle(Base):
     verification: Mapped[VehicleVerification] = mapped_column(
         _enum(VehicleVerification, "vehicle_verification"), default=VehicleVerification.PENDING)
     monitoring_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    # The parked lock (protection.py): by hand, and every night between two local times ("23:00")
+    locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    unlocked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    night_lock_from: Mapped[str | None] = mapped_column(String(5))
+    night_lock_to: Mapped[str | None] = mapped_column(String(5))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 

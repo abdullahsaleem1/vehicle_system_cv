@@ -13,6 +13,7 @@ import { codeOf } from '../../services/backend';
 import { ALERT_TYPES, ROLE_BASE, ALERT_STATUS_STYLE } from '../../data/constants';
 import { fmtDateTime, timeAgo } from '../../utils/format';
 
+const OWNER_ANSWER = { waiting: 'No answer yet. They were asked in the app.', mine: 'It is me', stolen: 'It is stolen' };
 const DISMISS = ['False positive', 'Duplicate alert', 'Verified, no action needed', 'Other'];
 
 const Alerts = () => {
@@ -68,7 +69,7 @@ const Alerts = () => {
 
   return (
     <div>
-      <PageTop title="Alert Management" sub="Alerts are raised automatically from accidents, dangerous driving, watchlist matches, cloned plates, plates on the wrong vehicle, speed and unusual visits. Unacknowledged alerts escalate after 30 minutes." />
+      <PageTop title="Alert Management" sub="Alerts are raised automatically from accidents, dangerous driving, watchlist matches, cloned plates, plates on the wrong vehicle, locked vehicles that move, speed and unusual visits. Unacknowledged alerts escalate after 30 minutes." />
 
       <StatusStrip active={f.status} onSelect={(st) => setF({ ...f, status: f.status === st ? 'open' : st })}
         items={['New', 'Acknowledged', 'Escalated', 'Closed'].map((st) => ({ key: st, label: st, value: count(st), color: ALERT_STATUS_STYLE[st].solid }))} />
@@ -98,6 +99,8 @@ const Alerts = () => {
               {live.vehicleType && <Descriptions.Item label="Vehicle"><VehicleChip color={live.color} type={live.vehicleType} name={live.vehicleName} /></Descriptions.Item>}
               <Descriptions.Item label="Location">{[zoneName(live.zoneId), live.cameraName || live.cameraId].filter(Boolean).join(' · ')}</Descriptions.Item>
               {live.details?.registered && <Descriptions.Item label="Plate's record">{live.details.registered.color} {live.details.registered.make} {live.details.registered.model} ({live.details.registered.type})<div className="card-sub">Demo registry data</div></Descriptions.Item>}
+              {OWNER_ANSWER[live.details?.owner_answer] && <Descriptions.Item label="Owner says">{OWNER_ANSWER[live.details.owner_answer]}</Descriptions.Item>}
+              {live.details?.last_seen && <Descriptions.Item label="Before that">{live.details.last_seen}</Descriptions.Item>}
               <Descriptions.Item label="Raised">{fmtDateTime(live.ts)}</Descriptions.Item>
               <Descriptions.Item label="Linked case">{live.caseId ? <a onClick={() => nav(`${base}/cases/${live.caseId}`)}>{caseName(live.caseId)}</a> : 'None'}</Descriptions.Item>
               {live.closedReason && <Descriptions.Item label="Closed because">{live.closedReason}</Descriptions.Item>}

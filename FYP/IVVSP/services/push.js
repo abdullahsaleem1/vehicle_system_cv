@@ -20,7 +20,7 @@ const load = () => require('expo-notifications');
 /** The screen a notification is about, or null. Used by the inbox and by a tap on a phone notification. */
 export function notificationRoute({ kind, refType, ref_type: snake } = {}) {
   const ref = refType ?? snake;
-  if (kind === 'vehicle_sighting' || kind === 'vehicle_verification') return '/(tabs)/vehicles';
+  if (kind === 'vehicle_sighting' || kind === 'vehicle_verification' || kind === 'parked_vehicle_moved') return '/(tabs)/vehicles';
   if (kind === 'membership' || kind === 'visitor_arrived') return '/(tabs)/visitors';
   if (ref === 'report' || ref === 'complaint') return { pathname: '/(tabs)/report', params: { view: 'tracking' } };
   return null;
