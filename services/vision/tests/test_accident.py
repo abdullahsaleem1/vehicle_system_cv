@@ -56,6 +56,26 @@ def test_one_accident_is_reported_once_and_in_time(fps):
     assert net.calls <= 12 * 3 + 2                                   # the network looks 3 times a second at any frame rate
 
 
+def test_a_slow_computer_still_shows_the_network_every_moment():
+    """Two frames a second for the other models; the skipped ones reach the network as small grey pictures."""
+    class Counting(WhiteIsAnAccident):
+        def look(self, x):
+            seen.append(round(float(x[0, 1].mean()) * 255))
+            return super().look(x)
+
+    seen = []
+    watcher, small = AccidentWatcher(net=Counting()), []
+    for k in range(60):                                              # 12 a second, each a little brighter than the one before
+        frame, t = np.full((360, 640, 3), k, np.uint8), START + timedelta(seconds=k / 12)
+        if k % 6:
+            small.append((t, small_grey(frame)))
+        else:
+            watcher.update([], frame, t, small)
+            small = []
+    steps = np.diff(seen)
+    assert len(seen) >= 12 and steps.min() >= 2 and steps.max() <= 6    # every look shows another moment, 4 frames apart on average
+
+
 def test_nothing_happens_in_ordinary_traffic():
     assert play(AccidentWatcher(net=WhiteIsAnAccident()), 10, 10, None, lambda t: {1: CAR}) == ([], [])
 

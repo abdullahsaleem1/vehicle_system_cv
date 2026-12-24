@@ -204,7 +204,7 @@ def main(argv: list[str] | None = None) -> None:
                 ok, frame = cap.read()
                 if not ok:
                     break
-                annotated = pipe.process(frame, datetime.now(timezone.utc))
+                annotated = pipe.process(frame, datetime.now(timezone.utc), cap.skipped.take() if isinstance(cap, LiveSource) else None)
                 processed += 1
                 fps = tick()
                 if preview:

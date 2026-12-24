@@ -460,7 +460,7 @@ class SlowCamera:
     def read(self):
         time.sleep(0.04)
         self.n += 1
-        return (True, self.n) if time.perf_counter() < self.end else (False, None)
+        return (True, np.full((36, 64, 3), self.n, np.uint8)) if time.perf_counter() < self.end else (False, None)
 
     def release(self):
         self.n = -1
@@ -470,15 +470,17 @@ def test_live_video_never_falls_behind():
     from ivvsp_vision.pipeline import LiveSource
 
     cam = SlowCamera(1.0)
-    live, seen = LiveSource(cam), []
+    live, seen, small = LiveSource(cam), [], []
     while True:
         ok, frame = live.read()
         if not ok:
             break
-        seen.append(cam.n - frame)
+        seen.append(cam.n - int(frame[0, 0, 0]))
+        small += live.skipped.take()
         time.sleep(0.2)                              # five a second is all this computer manages
     live.release()
     assert 4 <= len(seen) <= 8 and max(seen) <= 1 and cam.n == -1
+    assert 8 <= len(small) <= 14 and all(b[0] - a[0] > timedelta(seconds=0.07) for a, b in zip(small, small[1:]))
 
 
 def test_silent_camera_counts_as_ended():

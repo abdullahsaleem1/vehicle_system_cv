@@ -30,7 +30,7 @@ import cv2
 import requests
 
 from .client import ApiClient
-from .pipeline import LiveSource, PipelineConfig, VehiclePipeline, fps_meter, open_source
+from .pipeline import Between, LiveSource, PipelineConfig, VehiclePipeline, fps_meter, open_source
 
 log = logging.getLogger("ivvsp.vision.worker")
 
@@ -193,15 +193,19 @@ def main(argv: list[str] | None = None) -> None:
             # computer would stretch it, and speeds and accidents would be judged wrongly.
             own_time = is_file and not args.realtime
             began = datetime.now(timezone.utc) - timedelta(seconds=cap.get(cv2.CAP_PROP_FRAME_COUNT) / native_fps) if own_time else None
+            skipped = cap.skipped if isinstance(cap, LiveSource) else Between()
             idx = 0
             while True:
                 ok, frame = cap.read()
                 if not ok:
                     break
                 idx += 1
+                at = began + timedelta(seconds=(idx - 1) / native_fps) if own_time else datetime.now(timezone.utc)
                 if idx % args.stride:
+                    if own_time:
+                        skipped.add(frame, at)
                     continue
-                annotated = pipe.process(frame, began + timedelta(seconds=(idx - 1) / native_fps) if own_time else datetime.now(timezone.utc))
+                annotated = pipe.process(frame, at, skipped.take())
                 processed += 1
                 fps = tick()
                 if preview:

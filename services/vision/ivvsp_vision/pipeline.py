@@ -20,6 +20,7 @@ import os
 import threading
 import time
 import uuid
+from collections import deque
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -29,7 +30,7 @@ import cv2
 import numpy as np
 
 from .accident import WEIGHTS as ACCIDENT_WEIGHTS
-from .accident import Accident, AccidentWatcher
+from .accident import RATE, Accident, AccidentWatcher, small_grey
 from .anpr import PLATE_RE, PlateReader
 from .behaviour import BehaviourWatcher
 from .client import jpeg_b64
@@ -325,8 +326,8 @@ class VehiclePipeline:
         return max((b[:4].tolist() for b in same), key=lambda b: overlap(b, box), default=box)
 
     # ------------------------------------------------------------------ main step
-    def process(self, frame: np.ndarray, when: datetime | None = None) -> np.ndarray:
-        """Process one BGR frame; returns an annotated copy for preview."""
+    def process(self, frame: np.ndarray, when: datetime | None = None, between: list | None = None) -> np.ndarray:
+        """Process one BGR frame; returns an annotated copy for preview. ``between``: see AccidentWatcher.update."""
         when = when or datetime.now(timezone.utc)
         self.frame_idx += 1
         self.stats["frames"] += 1
@@ -395,7 +396,7 @@ class VehiclePipeline:
             for incident in self.behaviour.update(seen, (W, H), when):
                 self._incident(incident, frame, when)
         if self.accidents:
-            new, ended = self.accidents.update(seen, frame, when)
+            new, ended = self.accidents.update(seen, frame, when, between or ())
             for a in new:
                 self._accident(a)
             for a in ended:
@@ -450,6 +451,23 @@ def under(picture: np.ndarray, strip: np.ndarray) -> np.ndarray:
     return cv2.vconcat([whole, strip])
 
 
+class Between:
+    """Small grey pictures of the frames that the models skip, for the accident detector: up to 12 a second, twice what it
+    looks at, so that one is always close to the moment it wants."""
+
+    def __init__(self) -> None:
+        self.kept: deque[tuple[datetime, np.ndarray]] = deque(maxlen=RATE * 10)
+        self.last: datetime | None = None
+
+    def add(self, frame: np.ndarray, when: datetime) -> None:
+        if self.last is None or not 0 <= (when - self.last).total_seconds() < 0.45 / RATE:
+            self.last = when
+            self.kept.append((when, small_grey(frame)))
+
+    def take(self) -> list[tuple[datetime, np.ndarray]]:
+        return [self.kept.popleft() for _ in range(len(self.kept))]
+
+
 class LiveSource:
     """Always the newest frame. A computer that manages 5 frames a second must skip the others of a 25-a-second camera:
     reading them one after the other falls further behind every second, until the stream breaks.
@@ -461,6 +479,7 @@ class LiveSource:
         self.cap, self.period, self.timeout = cap, period, timeout
         self.frame: np.ndarray | None = None
         self.ended = False
+        self.skipped = Between()
         self.news = threading.Condition()
         self.thread = threading.Thread(target=self._run, daemon=True)
         self.thread.start()
@@ -475,6 +494,8 @@ class LiveSource:
                 else:
                     self.ended = True
                 self.news.notify()
+            if ok:
+                self.skipped.add(frame, datetime.now(timezone.utc))
             due += self.period
             time.sleep(max(0.0, due - time.perf_counter()) if self.period else 0)
 

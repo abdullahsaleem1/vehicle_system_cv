@@ -17,6 +17,7 @@ import json
 import logging
 import math
 from collections import deque
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -37,7 +38,7 @@ WATCH_S = 45.0                 # how long its vehicles are followed afterwards
 GONE_S = 3.0                   # a vehicle out of sight this long is no longer in view
 LEFT_SIZES = 2.0               # it drove away when it was last seen this many of its own lengths from the place
 NEVER_ABOVE = 0.96             # the strictest limit at a place with false alarms
-PICTURES_AT = (-1.2, 0.0, 2.0)     # seconds from the accident
+PICTURES_AT = (-1.2, 0.0, 2.6)     # seconds from the accident; the last one as late as the delay allows
 
 
 def build_net(name: str = "resnet18", width: int = 96):
@@ -126,6 +127,7 @@ class AccidentWatcher:
         self.before: deque[tuple[datetime, np.ndarray]] = deque()       # colour pictures of the last seconds, for the report
         self.tracks: deque[tuple[datetime, dict[int, tuple]]] = deque()
         self.maps: deque[np.ndarray] = deque(maxlen=3)
+        self.between: deque[tuple[datetime, np.ndarray]] = deque()      # small pictures of frames the other models skipped
         self.recent: list[tuple[datetime, float, float]] = []
         self.open: list[Accident] = []
 
@@ -148,8 +150,12 @@ class AccidentWatcher:
             return self.torch.sigmoid(self.net.judge(self.torch.cat(parts, 1))[0]).float().cpu().numpy()
 
     # ------------------------------------------------------------------ main step
-    def update(self, seen: list[tuple], frame: np.ndarray, when: datetime) -> tuple[list[Accident], list[Accident]]:
-        """``seen``: (track id, box, ...) of this frame's vehicles."""
+    def update(self, seen: list[tuple], frame: np.ndarray, when: datetime,
+               between: Sequence[tuple[datetime, np.ndarray]] = ()) -> tuple[list[Accident], list[Accident]]:
+        """``seen``: (track id, box, ...) of this frame's vehicles. ``between``: (time, small grey picture) of the frames
+        since the last call that the other models had no time for. Without them a slow computer shows the network fewer than
+        the 6 pictures a second that it was trained on, and it mistakes jumps for accidents."""
+        self.between.extend(between)
         self.tracks.append((when, {s[0]: s[1] for s in seen}))
         while self.tracks and when - self.tracks[0][0] > timedelta(seconds=DELAY / RATE + 1.2):
             self.tracks.popleft()
@@ -174,12 +180,16 @@ class AccidentWatcher:
         while self.next_at <= when:                       # a slow camera: the same picture stands for the ones it missed
             self.next_at += step
             self.n += 1
-            self.greys.append(grey)
+            slot = self.next_at - step
+            self.greys.append(min([*((t, g) for t, g in self.between if g.shape == grey.shape), (when, grey)],
+                                  key=lambda p: abs((p[0] - slot).total_seconds()))[1])
             if len(self.greys) >= 3 and (self.n - 1) % STEP == 0:
                 self._look()
                 scores = self._judge()
                 if scores is not None:
                     best = self._check(scores, when, frame.shape) or best
+        while self.between and self.between[0][0] < self.next_at - step:
+            self.between.popleft()
         return best
 
     def reset_view(self) -> None:

@@ -18,6 +18,9 @@ aalborguniversity/aau-rainsnow, CC BY 4.0): Egensevej, Hjorringvej and Ostre for
 The clips are split into 72% training, 8% tuning and 20% test. Clips from one video, and clips whose pictures are nearly
 the same, always go to the same part. ``test`` measures only the test part, through the same AccidentWatcher that runs
 at the cameras, and writes docs/report/results/accident.json.
+
+The limit in models/accident.json is 0.65: on the tuning part it found 56% of the accidents, with one false alarm in 14
+minutes at Hadsundvej and Hobrovej. A higher limit found far fewer accidents and did not remove that one until 0.85.
 """
 from __future__ import annotations
 

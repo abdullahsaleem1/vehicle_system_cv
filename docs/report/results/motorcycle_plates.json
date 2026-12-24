@@ -17,5 +17,42 @@
   "sure_and_right": 21,
   "sure_and_wrong": 2
  },
- "other_plates": "599 pictures of cars and 46 photographs: the reader is not asked for wide plates, and the few square ones among them read the same"
+ "other_plates": "599 pictures of cars and 46 photographs: the reader is not asked for wide plates, and the few square ones among them read the same",
+ "live_video": {
+  "what": "motorcycles passing in stretches of both Vehicle-Rear videos; right only if exactly the plate was sent within 5 seconds",
+  "stretches_s": {
+   "camera1": [
+    [
+     256,
+     34
+    ],
+    [
+     440,
+     14
+    ]
+   ],
+   "camera2": [
+    [
+     321,
+     26
+    ],
+    [
+     411,
+     10
+    ],
+    [
+     500,
+     10
+    ]
+   ]
+  },
+  "motorcycles": 15,
+  "right_at_5_pictures_a_second": 5,
+  "right_at_10_pictures_a_second": 12,
+  "longer_test_at_5_a_second": {
+   "motorcycles": 21,
+   "without_two_line_reader": 4,
+   "with_two_line_reader": 5
+  }
+ }
 }
