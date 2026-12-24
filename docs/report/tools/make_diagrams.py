@@ -411,11 +411,12 @@ def erd():
         "advisories": (4, 3), "notifications": (5, 3), "contact_requests": (6, 3),
         "registry_vehicles": (0, 4), "webhooks": (1, 4), "outbound_messages": (2, 4), "edge_sync_batches": (3, 4),
         "audit_logs": (4, 4), "system_settings": (5, 4), "revoked_tokens": (6, 4),
+        "incidents": (0, 5), "sos_calls": (1, 5),
     }
     assert set(layout) == {t.name for t in tables}
     colw, rowh = 4.1, 3.3
     W = colw * 7 + 0.4
-    H = rowh * 5 + 1.5
+    H = rowh * 6 + 1.5
     fig, ax = canvas(W, H, f"Entity relationship diagram ({len(tables)} tables, generated from models.py)")
     pos = {}
     for t in tables:

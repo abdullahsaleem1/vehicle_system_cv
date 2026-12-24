@@ -267,8 +267,8 @@ def collaboration(fr):
 
 # =================================================================================== aggregated
 def aggregated():
-    staff_side = [fr for fr in FRS if fr["id"] <= "09" or fr["id"] in ("20", "22", "23")]
-    w, h = 15, 16.0
+    staff_side = [fr for fr in FRS if fr["id"] <= "09" or fr["id"] in ("20", "22", "23", "24", "25", "28")]
+    w, h = 15, 19.8
     fig, ax = plt.subplots(figsize=(w * 0.72, h * 0.72))
     ax.set_xlim(0, w), ax.set_ylim(0, h), ax.axis("off")
     bx, bw = 3.0, 9.0
@@ -285,9 +285,9 @@ def aggregated():
         ax.add_patch(Ellipse((x, y), 4.1, 0.85, fc="white", ec=EDGE["api"], lw=1.2, zorder=2))
         ax.text(x, y, wrap(f"UC-{fr['id']} {fr['name']}", 30), ha="center", va="center", fontsize=7.4, color=INK, zorder=3)
         pos[fr["id"]] = (x, y)
-    actors = {"Super Admin": (1.2, 13.6), "Zone Admin": (1.2, 11.0), "Officer": (1.2, 8.4), "Society Admin": (1.2, 5.8),
-              "Guard": (1.2, 3.6), "Operator": (1.2, 1.4),
-              "Citizen": (13.8, 11.5), "AI Engine": (13.8, 6.2), "Edge Device": (13.8, 3.4)}
+    actors = {"Super Admin": (1.2, 16.4), "Zone Admin": (1.2, 13.4), "Officer": (1.2, 10.4), "Society Admin": (1.2, 7.4),
+              "Guard": (1.2, 4.6), "Operator": (1.2, 2.0),
+              "Citizen": (13.8, 13.0), "AI Engine": (13.8, 7.4), "Edge Device": (13.8, 4.6)}
     for a, (x, y) in actors.items():
         stick(ax, x, y, a, system=a in SYSTEM_ACTORS)
     for fr in FRS:

@@ -51,13 +51,13 @@ Every page has the same layout. The menu on the left lists only the modules your
 Table: Dashboard modules of each role by default {w=34,11,11,11,11,11,11}
 | Module | Society admin | Zone admin | Control room | Field officer | Gate guard | Auditor |
 | Dashboard, Live Monitor | Yes | Yes | Yes | Yes | No | No |
-| Alerts, Road Safety, Patrol, Watchlist, Vehicle Tracking | Yes | Yes | Yes | Yes | No | No |
+| Alerts, Incidents, Road Safety, Patrol, Watchlist, Vehicle Tracking | Yes | Yes | Yes | Yes | No | No |
 | Citizen Reports | Yes | Yes | No | Yes | No | Read only |
 | Gate Log | Yes | Yes | Read only | No | Own gates | Read only |
 | Visitor Passes | Yes | Yes | No | No | Own gates | No |
 | Residents | Yes | Yes | No | No | No | No |
 | Cases | Yes | Yes | No | Own cases | No | No |
-| Audit Logs | Yes | Yes | No | No | No | Yes |
+| Audit Logs, Security Report | Yes | Yes | No | No | No | Yes |
 | Zones & Devices, Societies & Gates, User Management | Yes | No | No | No | No | No |
 | Help & Guide | Yes | Yes | Yes | Yes | Yes | Yes |
 
@@ -91,6 +91,7 @@ Alerts are raised automatically in these situations:
 - a visitor uses the wrong gate, stays past the end of the pass, or a car enters at night without one;
 - a citizen reports a suspicious vehicle;
 - a camera sees a possible accident;
+- a citizen calls for help, reports a verified vehicle stolen, or a locked vehicle moves;
 - a vehicle without a readable plate looks like a stolen one on the watchlist. This is only a likeness, so its severity is medium.
 
 The Alert Management page (Figure {fig+1}) counts new, acknowledged, escalated and closed alerts and lists them with severity, plate, reason, zone and age. Acknowledge an alert to show that you are dealing with it. An alert that nobody acknowledges within 30 minutes is escalated to senior administrators by itself.
@@ -122,6 +123,25 @@ An alarm that nobody answers within 3 minutes goes to the senior administrators.
 
 The Road Safety page has three tabs. Accidents lists all accidents and their state. Repeat drivers lists the vehicles that drove dangerously more than once; Send a warning tells the resident who registered the vehicle, and the warning is kept in the audit log. Dangerous roads shows on a map where most accidents and dangerous driving were recorded, so that the society knows where a speed breaker, a sign or a guard would help. An alert that was dismissed is not counted against anyone.
 
+### Calls for Help
+When a citizen presses SOS in the app, a red bar with a sound appears at the top of every page. Click Open (Figure {fig+1}). The panel shows what is wrong, who is calling and where; the place moves on the map if the caller moves.
+
+![A call for help](../../screens/dash_sos.png){w=150}
+
+1. Press I am on it. The caller sees at once that security has the call.
+2. Ring the number, or open Directions.
+3. Vehicles nearby lists the vehicles that the cameras around the caller have just seen.
+4. When it is over, press Close the call and write what happened. Only staff can close a call; "I am safe" from the caller is shown to you first.
+
+If nobody takes the call within 2 minutes, senior administrators are told and the caller is asked to ring 15.
+
+### Finding Vehicles near an Incident
+Use Incidents after a robbery, a theft or a hit and run. Click Record an incident, choose what happened, enter the time and click the place on the map. The page (Figure {fig+1}) then lists the vehicles that the cameras around the place saw.
+
+![The vehicles near a robbery, with the reasons to check one of them first](../../screens/dash_incident.png){w=150}
+
+Read the reasons under each vehicle. In the figure, the first car carries a plate that belongs to another vehicle, and it looks like cars that were near two earlier robberies with other plates. The order is a suggestion of where to look first; it doesn't prove anything. If a witness saw the vehicle, write for example "white Civic" and click Search. Widen the area or the time if the list is short. Follow shows where the vehicle went. Tick the vehicles that matter and click Open a case.
+
 ### Watchlist
 The Watchlist (Figure {fig+1}) holds the plates of interest. Click Add plate, enter the plate, choose a reason, add notes and, if needed, an expiry date and a responsible officer. From then on, any camera that reads the plate raises a high-severity alert. A plate that a citizen reports as lost or stolen joins the list only after staff have checked the proof of ownership.
 
@@ -141,11 +161,15 @@ Click a sighting to see its picture and plate, and vehicles at other cameras tha
 ![A sighting, with vehicles that look the same](../../screens/dash_sighting.png){w=150}
 
 ### Citizen Reports
-Reports from the citizen app and website arrive in Citizen Reports (Figure {fig+1}): suspicious vehicles, lost or stolen plates and traffic complaints. The counters show new, under review, linked, resolved and rejected reports.
+Reports from the citizen app and website arrive in Citizen Reports (Figure {fig+1}): suspicious vehicles, lost or stolen plates and traffic complaints. The counters show new, under review, linked, resolved and rejected reports. Under the state of each open report stands the time that is left to answer it; late ones are red, and the line above the table opens only those.
 
 ![Citizen Reports queue](../../screens/dash_reports.png){w=150}
 
-Open a report to read it, view its photos or voice note, and see recent sightings of its plate. Then choose Start review, Create case, Resolve or Reject. You can add a message for the citizen, who sees every step in the app. For a lost or stolen plate (Figure {fig+1}), check the attached proof first: Verify & resolve puts the plate on the watchlist, and Reject keeps it off.
+Open a report to read it, view its photos or voice note, and see what the cameras saw near its place at that time (Figure {fig+1}). Full search opens the same place and time as an incident. Then choose Start review, Create case, Resolve or Reject. You can add a message for the citizen, who sees every step in the app and can send the report back once if the answer did not solve the problem.
+
+![A complaint, with its deadline and what the cameras saw](../../screens/dash_complaint.png){w=150}
+
+For a lost or stolen plate (Figure {fig+1}), check the attached proof first: Verify & resolve puts the plate on the watchlist, and Reject keeps it off.
 
 ![A stolen plate waiting for the ownership check](../../screens/dash_report_stolen.png){w=150}
 
@@ -200,6 +224,11 @@ A webhook sends events, such as a new alert or a car passing a gate, to another 
 Every significant action, such as a sign-in, a search, an alert decision, a case change or an export, is written to the audit log (Figure {fig+1}). Filter by user, action or date, and export the result as CSV or PDF. Verify integrity checks the chain of entries: if one had been changed or deleted, the check reports where.
 
 ![Audit Logs](../../screens/dash_audit.png){w=150}
+
+### Security Report
+The Security Report (Figure {fig+1}) shows whether the security of the society works. Choose the period; problems come first, each with a line that says what to do. Cameras that were off, cameras that see no traffic, gates without a record, visitors without a pass, waiting residents, staff without two-step login and late answers are all found here. Download PDF makes a copy for the management or for an audit, with empty lines for what the system cannot know, such as the number of trained guards.
+
+![Security Report of a society](../../screens/dash_readiness.png){w=150}
 
 ### Privacy and Compliance
 Privacy & Compliance (Figure {fig+1}) holds the masking of CNIC numbers, phone numbers and citizen names, and the number of days that detections, closed cases, finished reports and the gate log are kept. Old detections, reports, visits and passes are deleted once a day, except what belongs to a case. Closed cases move to the archive. Before you start a purge by hand, the button shows how many records it would remove. The page also lists the citizens' consent records.
@@ -256,10 +285,10 @@ On patrol, open the Patrol page on a phone (Figure {fig+1}). Use my location put
 ![The Patrol page on a phone](../../screens/dash_patrol.png){h=95}
 
 ## Auditor Guide
-An auditor reads the audit log, the gate log and the citizen reports of one society and cannot change anything. Use the filters in Audit Logs to follow one person or one kind of action, for example every search for a vehicle, and Verify integrity to prove that no entry was altered.
+An auditor reads the audit log, the gate log and the citizen reports of one society and cannot change anything. Use the filters in Audit Logs to follow one person or one kind of action, for example every search for a vehicle, and Verify integrity to prove that no entry was altered. The Security Report gives the same figures that the management sees.
 
 ## Citizen App and Website Guide
-Citizens can check a vehicle before buying it, report suspicious vehicles and stolen plates, file traffic complaints, monitor their own vehicles and, as residents of a society, invite visitors. The app has five tabs: Home, Check Vehicle, Advisories, Report and My Vehicles. Visitors opens from the Home screen.
+Citizens can call security for help, check a vehicle before buying it, report suspicious vehicles and stolen plates, file traffic complaints, monitor their own vehicles and, as residents of a society, invite visitors. The app has five tabs: Home, Check Vehicle, Advisories, Report and My Vehicles. Visitors opens from the Home screen.
 
 ### The Website and the Language
 Everything in the app is also available in a browser, with the menu on the left on a wide screen (Figure {fig+1}).
@@ -279,6 +308,13 @@ After registering, and every time you sign in, a 6-digit code is sent to your em
 
 !![Entering the emailed code (left) and the Home screen (right)](img/app/app_verify_code.png|img/app/app_home.png){h=84}
 
+### Calling for Help
+In danger, tap the red SOS button on the Home screen and choose what is happening (Figure {fig+1}, left). The security staff of your town get your location and your phone number. Keep the screen open. It turns green when somebody has taken your call (right). Tap I am safe now when the danger is over.
+
+SOS does not call the police. The buttons for Police 15 and Rescue 1122 are on the same screen. If nobody answers within 2 minutes, or if you are outside the towns that use IVVSP, the app asks you to ring them.
+
+!![Calling for help (left) and the answer of the security staff (right)](img/app/app_sos.png|img/app/app_sos_taken.png){h=84}
+
 ### Checking a Vehicle
 On the Check Vehicle tab, type a plate in the form LHR-1234, or tap Scan plate to read it with the camera (Figure {fig+1}), and tap Check Status.
 
@@ -293,7 +329,7 @@ Unregistered (Figure {fig+1}, left) means the plate is not in the registry, so t
 !![An unregistered plate (left) and traffic advisories (right)](img/app/app_check_unregistered.png|img/app/app_advisories.png){h=84}
 
 ### Making a Report
-The Report tab (Figure {fig+1}, left) offers three kinds of report and tells you what each needs. If anyone is in immediate danger, call the police or rescue first using the buttons at the bottom. Track reports (right) shows each report with its steps: received, under review, assigned, under investigation and resolved. A message from the staff appears with its step.
+The Report tab (Figure {fig+1}, left) offers three kinds of report and tells you what each needs. If anyone is in immediate danger, call the police or rescue first using the buttons at the bottom. Track reports (right) shows each report with its steps: received, under review, assigned, under investigation and resolved. A message from the staff appears with its step. Each report also shows the date by which you were promised an answer, and says so if it is late.
 
 !![Choosing a report (left) and tracking your reports (right)](img/app/app_report_hub.png|img/app/app_report_tracking.png){h=84}
 
@@ -305,14 +341,22 @@ If your number plate or your vehicle has been stolen, use Lost or stolen number 
 
 !![Reporting a lost or stolen plate: the plate (left) and the proof of ownership (right)](img/app/app_lost_plate_form.png|img/app/app_lost_plate_form_end.png){h=84}
 
-For reckless driving, illegal parking, a signal violation or a road hazard, use Traffic complaint (Figure {fig+1}). Describe what happened in writing, or tap Record voice note and speak; the app transcribes it and suggests the type. Add the place, the vehicle if known, and any photos, then tap Submit complaint.
+For reckless driving, illegal parking, a signal violation or a road hazard, use Traffic complaint (Figure {fig+1}). Describe what happened in writing, or tap Record voice note and speak; the app transcribes it and suggests the type. Choose when it happened, because staff look at what the cameras saw at that time. Add the place, the vehicle if known, and any photos, then tap Submit complaint.
 
-!![Filing a traffic complaint: the description and voice note (left) and the vehicle and photos (right)](img/app/app_complaint_form.png|img/app/app_complaint_form_end.png){h=84}
+!![Filing a traffic complaint: the voice note, the time and the place (left) and the vehicle and photos (right)](img/app/app_complaint_form.png|img/app/app_complaint_form_end.png){h=84}
+
+If a report was answered but the problem is still there, tap It is not solved under it and say what is wrong. The report opens again with a new deadline (Figure {fig+1}). This works once, within 14 days of the answer.
+
+![A complaint that the citizen has sent back](img/app/app_report_reopened.png){h=95}
 
 ### Monitoring Your Vehicles
 On My Vehicles (Figure {fig+1}, left), tap Add to register a vehicle you own. Enter the plate, the make, model, year and colour, and add a clear photo of the vehicle showing its plate (right). Once your ownership is verified, you are notified when an IVVSP camera reads the plate, and the vehicle card shows its detections and alerts. Detection history lists each sighting with time and place.
 
 !![My Vehicles (left) and adding a vehicle (right)](img/app/app_vehicles.png|img/app/app_add_vehicle_form_end.png){h=84}
+
+Turn on Parked lock when you leave the vehicle, or Lock it every night and choose the hours. If a camera sees the vehicle move, you get a message that asks whether it is you driving (Figure {fig+1}, left). Yes, it is me opens the lock. No, it is stolen puts the plate on the watchlist at once and tells the security staff and the guards at the gates; from then on you get a message whenever a camera sees it (right). Tell the police as well, and do not follow the vehicle yourself. When it is found, tap I have it back.
+
+!![The question to the owner (left) and a vehicle reported stolen (right)](img/app/app_is_it_you.png|img/app/app_vehicle_stolen.png){h=84}
 
 ### Inviting Visitors
 If you live in a society that uses IVVSP, open Visitors (Figure {fig+1}, left) and add your home with its house number. After the society approves you, tap Invite (right): enter the visitor's name and plate, choose the day, the time and how long the pass lasts, and tick gates only if the visitor may not use every gate. The gate camera recognises the plate, so your visitor does not have to wait for a call. Cancel pass ends a pass early.

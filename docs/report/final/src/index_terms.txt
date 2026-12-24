@@ -56,3 +56,7 @@ WebSocket=WebSocket
 Whisper=Whisper
 YOLO=YOLO
 Zone admin=Roles:zone admin
+SOS=Call for help (SOS)
+Incidents=Incident search
+Parked lock=Parked lock
+Security Report=Security report
