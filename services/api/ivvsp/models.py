@@ -556,6 +556,34 @@ class WatchlistEntry(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
+# --------------------------------------------------------------------------- incidents
+class IncidentKind(str, enum.Enum):
+    ROBBERY = "robbery"
+    THEFT = "theft"
+    HIT_AND_RUN = "hit_and_run"
+    ACCIDENT = "accident"
+    HARASSMENT = "harassment"
+    OTHER = "other"
+
+
+class Incident(Base):
+    """Something that happened at a place and a time. Staff look for the vehicles that were there (incidents.py)."""
+    __tablename__ = "incidents"
+    __table_args__ = (Index("ix_incidents_zone_at", "zone_id", "occurred_at"),)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    reference: Mapped[str] = mapped_column(String(32), unique=True)
+    kind: Mapped[IncidentKind] = mapped_column(_enum(IncidentKind, "incident_kind"))
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    lat: Mapped[float] = mapped_column(Float)
+    lng: Mapped[float] = mapped_column(Float)
+    address: Mapped[str | None] = mapped_column(String(300))
+    description: Mapped[str] = mapped_column(Text)
+    zone_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("zones.id"))
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    case_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("cases.id", ondelete="SET NULL"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 # --------------------------------------------------------------------------- cases & evidence
 class Case(Base):
     __tablename__ = "cases"

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { MapContainer, TileLayer, Polygon, Polyline, CircleMarker, Tooltip, useMap, useMapEvents } from 'react-leaflet';
+import { MapContainer, TileLayer, Polygon, Polyline, Circle, CircleMarker, Tooltip, useMap, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { COLORS } from '../../theme';
 
@@ -72,6 +72,24 @@ export const PathMap = ({ points, height = 300 }) => {
           <Tooltip>{i + 1}. {p.label}</Tooltip>
         </CircleMarker>
       ))}
+    </Base>
+  );
+};
+
+// Where an incident happened, with the cameras around it. `onPick` makes the place clickable.
+export const IncidentMap = ({ point, radius, cameras, zones = [], onPick, height = 280 }) => {
+  const ring = radius ? radius / 111000 : 0;       // degrees, enough to frame the circle
+  const frame = point && radius ? [[point[0] - ring, point[1] - ring], [point[0] + ring, point[1] + ring]] : cameras.length ? cameras.map((c) => [c.lat, c.lng]) : zones.flatMap((z) => z.boundary);
+  return (
+    <Base height={height}>
+      <Fit points={frame} pad={14} />
+      {onPick && <Clicker onAdd={onPick} />}
+      {zones.map((z) => <Polygon key={z.id} positions={z.boundary} interactive={false} pathOptions={{ color: z.color, weight: 1.5, fillOpacity: 0.05 }} />)}
+      {point && radius && <Circle center={point} radius={radius} interactive={false} pathOptions={{ color: COLORS.primary, weight: 1.5, fillOpacity: 0.07 }} />}
+      {cameras.map((c) => (
+        <CircleMarker key={c.id} center={[c.lat, c.lng]} radius={6} bubblingMouseEvents pathOptions={{ color: '#fff', weight: 1.5, fillColor: STATUS_COLOR[c.status] || COLORS.muted, fillOpacity: 1 }}><Tooltip>{c.name}</Tooltip></CircleMarker>
+      ))}
+      {point && <CircleMarker center={point} radius={9} interactive={false} pathOptions={{ color: '#fff', weight: 3, fillColor: COLORS.dotDanger, fillOpacity: 1 }} />}
     </Base>
   );
 };

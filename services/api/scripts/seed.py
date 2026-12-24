@@ -12,6 +12,7 @@ confused with real detections.
 from __future__ import annotations
 
 import argparse
+import math
 import random
 import secrets
 import string
@@ -26,7 +27,7 @@ from sqlalchemy import func, select  # noqa: E402
 from ivvsp import crypto  # noqa: E402
 from ivvsp.gates import gate_rules, record_passage  # noqa: E402
 from ivvsp.db import SessionLocal  # noqa: E402
-from ivvsp.logic import NAMED_MODELS, run_detection_rules  # noqa: E402
+from ivvsp.logic import LOCAL_TZ, NAMED_MODELS, run_detection_rules  # noqa: E402
 from ivvsp.models import (  # noqa: E402
     Advisory,
     Camera,
@@ -39,6 +40,8 @@ from ivvsp.models import (  # noqa: E402
     Detection,
     Gate,
     GateDirection,
+    Incident,
+    IncidentKind,
     MembershipStatus,
     RegistrationStatus,
     RegistryVehicle,
@@ -86,6 +89,14 @@ CAMERAS = [  # name, zone index, lat, lng, edge?
     ("Thokar Niaz Baig Cam 2", 3, 31.4700, 74.2420, True),
     ("DHA Phase 5 Cam 1", 4, 31.4700, 74.4080, False),
     ("Airport Road Cam 2", 4, 31.5200, 74.3950, False),
+]
+
+STREET_CAMERAS = [  # inside the town, away from the gates: name, sector index, lat, lng
+    ("Main Boulevard Roundabout", 0, 31.3655, 74.1800),
+    ("Street 4 Corner", 0, 31.3690, 74.1765),
+    ("Park Road", 0, 31.3725, 74.1840),
+    ("School Road Sector B", 1, 31.3785, 74.1760),
+    ("Commercial Sector B", 1, 31.3840, 74.1815),
 ]
 
 FIRST = ["Muhammad", "Ahmed", "Ali", "Hassan", "Usman", "Bilal", "Hamza", "Zain", "Fatima", "Ayesha", "Zainab",
@@ -285,6 +296,15 @@ def main() -> int:
                           lat=lat, lng=lng, health_status=CameraHealth.OFFLINE))
         db.flush()
 
+        street_cams = []
+        for n, (name, si, lat, lng) in enumerate(STREET_CAMERAS):
+            ip = f"10.20.9.{n + 11}"
+            c = Camera(name=name, zone_id=sectors[si].id, ip_address=ip, stream_url=f"rtsp://{ip}:554/stream1", lat=lat, lng=lng,
+                       health_status=CameraHealth.OFFLINE)
+            db.add(c)
+            street_cams.append(c)
+        db.flush()
+
         def add_town_staff(name, email, role, phone, where, zone_list=(), gate_list=()):
             first = zone_list[0] if zone_list else next((z for g in gate_list for z in sectors if z.id == g.zone_id), None)
             u = add_user(name, email, role, first, phone)
@@ -343,6 +363,51 @@ def main() -> int:
                 passages.append((come, plate, GateDirection.ENTRY, rng.choice(gates)))
                 if go < now - timedelta(minutes=10):
                     passages.append((go, plate, GateDirection.EXIT, rng.choice(gates)))
+        # ---- one car behind three robberies, with another car's plate each time (Incidents page) ----
+        local = now.astimezone(LOCAL_TZ).replace(hour=4, minute=30, second=0, microsecond=0)
+        last_night = local if now - local > timedelta(hours=1) else local - timedelta(days=1)
+        robber = [rng.gauss(0, 1) for _ in range(512)]
+        false_plates = [c for c in cars[104:] if c.model.lower() in NAMED_MODELS and c.make != "Honda" and c.color != "White"][:3]
+        civic = {"vehicle_type": "car", "color": "white", "color_confidence": 0.9, "body_type": "sedan", "body_type_confidence": 0.93,
+                 "make": "Honda", "model": "Civic", "model_confidence": 0.96}
+        robberies = [(last_night - timedelta(days=9, minutes=50), 4, 31.3838, 74.1809, "House 31, Street 11, Sector B",
+                      "Three armed men took cash and jewellery. The family saw a white car outside."),
+                     (last_night - timedelta(days=4, minutes=15), 1, 31.3693, 74.1770, "House 9, Street 4, Sector A",
+                      "Armed men tied up the family and left in a white Civic."),
+                     (last_night, 2, 31.3722, 74.1836, "House 22, Park Road, Sector A",
+                      "Four men entered through the back door. A guard saw a white car leave fast.")]
+        planted = []
+        for (when, cam_no, lat, lng, address, text), car in zip(robberies, false_plates):
+            db.add(Incident(reference=f"INC-DEMO-{len(planted) // 2 + 1}", kind=IncidentKind.ROBBERY, occurred_at=when, lat=lat, lng=lng,
+                            address=address, description=text, zone_id=street_cams[cam_no].zone_id, created_by=guard.id,
+                            created_at=when + timedelta(minutes=40)))
+            for minutes in (-14, 9):
+                v = [x + rng.gauss(0, 0.15) for x in robber]
+                size = math.sqrt(sum(x * x for x in v))
+                planted.append(Detection(
+                    camera_id=street_cams[cam_no].id, zone_id=street_cams[cam_no].zone_id, plate=car.plate, **civic,
+                    plate_confidence=0.95, vehicle_confidence=0.94, vehicle_type_confidence=0.95, source="seed",
+                    detected_at=when + timedelta(minutes=minutes), embedding=[x / size for x in v], embedding_version="seed-1"))
+            look[car.plate] = civic
+            if when == last_night:
+                passages += [(when - timedelta(minutes=18), car.plate, GateDirection.ENTRY, gates[3]),
+                             (when + timedelta(minutes=13), car.plate, GateDirection.EXIT, gates[3])]
+        db.add_all(planted)
+        # Ordinary days on the streets inside: residents mostly, on their usual road
+        for plate in resident_plates:
+            home = rng.choice(street_cams)
+            for day in range(14):
+                for _ in range(rng.randint(0, 2)):
+                    c = home if rng.random() < 0.8 else rng.choice(street_cams)
+                    db.add(Detection(camera_id=c.id, zone_id=c.zone_id, plate=plate, **look[plate], plate_confidence=0.93,
+                                     vehicle_confidence=0.92, vehicle_type_confidence=0.9, source="seed",
+                                     detected_at=now - timedelta(days=day, minutes=rng.randint(20, 1300))))
+        for (when, cam_no, *_), near in zip(robberies, (resident_plates[:3], resident_plates[3:7], resident_plates[7:11] + visitor_plates[:1])):
+            for plate in near:
+                c = street_cams[cam_no]
+                db.add(Detection(camera_id=c.id, zone_id=c.zone_id, plate=plate, **look[plate], plate_confidence=0.94, vehicle_confidence=0.92,
+                                 vehicle_type_confidence=0.9, source="seed", detected_at=when + timedelta(minutes=rng.randint(-25, 25))))
+
         for ts, plate, way, g in sorted(passages, key=lambda x: x[0]):
             cam = gate_cams[(g.id, way)]
             det = Detection(camera_id=cam.id, zone_id=cam.zone_id, plate=plate, **look[plate],
@@ -377,6 +442,11 @@ def main() -> int:
             det.camera, det.zone = cam, zone
             gate_rules(db, det, cam, zone, plate)
             run_detection_rules(db, det, cam, zone)
+
+        db.flush()
+        for det in planted[-2:]:                            # last night's car: its plate belongs to another make
+            det.camera, det.zone = db.get(Camera, det.camera_id), db.get(Zone, det.zone_id)
+            run_detection_rules(db, det, det.camera, det.zone)
 
         # ---- the demo citizen's own reports, at three different stages ----
         for ref, days, category, text, place, steps in [

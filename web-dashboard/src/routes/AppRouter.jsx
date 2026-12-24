@@ -23,6 +23,8 @@ const CaseDetail = lazy(() => import('../pages/cases/CaseDetail'));
 const Reports = lazy(() => import('../pages/reports/Reports'));
 const Watchlist = lazy(() => import('../pages/watchlist/Watchlist'));
 const VehicleTracking = lazy(() => (USE_MOCK_DATA ? import('../pages/tracking/VehicleTracking') : import('../pages/tracking/TrackVehicle')));
+const Incidents = lazy(() => import('../pages/incidents/Incidents'));
+const IncidentDetail = lazy(() => import('../pages/incidents/IncidentDetail'));
 const Zones = lazy(() => import('../pages/zones/Zones'));
 const AuditLogs = lazy(() => import('../pages/audit/AuditLogs'));
 const Privacy = lazy(() => import('../pages/privacy/Privacy'));
@@ -41,6 +43,7 @@ const Help = lazy(() => import('../pages/help/Help'));
 const PAGES = [
   ['live-monitor', 'live-monitor', LiveMonitor], ['alerts', 'alerts', Alerts], ['cases', 'cases', Cases], ['cases/:caseId', 'cases', CaseDetail],
   ['reports', 'reports', Reports], ['watchlist', 'watchlist', Watchlist], ['vehicle-tracking', 'vehicle-tracking', VehicleTracking],
+  ['incidents', 'incidents', Incidents], ['incidents/:incidentId', 'incidents', IncidentDetail],
   ['zones', 'zones', Zones], ['audit-logs', 'audit-logs', AuditLogs], ['privacy', 'privacy', Privacy], ['users', 'users', Users], ['help', 'help', Help],
   ['gate-log', 'gate-log', GateLog], ['passes', 'passes', Passes], ['residents', 'residents', Residents], ['gates', 'gates', Gates], ['roles', 'roles', Roles],
   ['road-safety', 'road-safety', RoadSafety], ['patrol', 'patrol', Patrol], ['webhooks', 'webhooks', Webhooks], ['contacts', 'contacts', Contacts],

@@ -16,6 +16,7 @@ from .models import (
     ComplaintCategory,
     ContactKind,
     GateDirection,
+    IncidentKind,
     MembershipStatus,
     NotifyPref,
     PassStatus,
@@ -613,6 +614,101 @@ class WatchlistOut(ORM):
     source_report_id: uuid.UUID | None
     created_at: datetime
     updated_at: datetime
+
+
+# ------------------------------------------------------------------ incidents
+class IncidentIn(BaseModel):
+    kind: IncidentKind
+    occurred_at: datetime
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+    address: str | None = Field(None, max_length=300)
+    description: str = Field(min_length=5, max_length=2000)
+
+
+class IncidentUpdate(BaseModel):
+    kind: IncidentKind | None = None
+    occurred_at: datetime | None = None
+    lat: float | None = Field(None, ge=-90, le=90)
+    lng: float | None = Field(None, ge=-180, le=180)
+    address: str | None = Field(None, max_length=300)
+    description: str | None = Field(None, min_length=5, max_length=2000)
+
+
+class IncidentOut(ORM):
+    id: uuid.UUID
+    reference: str
+    kind: IncidentKind
+    occurred_at: datetime
+    lat: float
+    lng: float
+    address: str | None
+    description: str
+    zone_id: uuid.UUID | None
+    case_id: uuid.UUID | None
+    case_number: str | None = None
+    created_by_name: str | None = None
+    created_at: datetime
+
+
+class IncidentCaseIn(BaseModel):
+    detection_ids: list[uuid.UUID] = Field(default_factory=list, max_length=20)
+    priority: Priority = Priority.HIGH
+    assigned_to: uuid.UUID | None = None
+
+
+class IncidentCamera(BaseModel):
+    id: uuid.UUID
+    name: str
+    lat: float
+    lng: float
+    distance_m: int
+    health: CameraHealth
+
+
+class NearestCamera(BaseModel):
+    name: str
+    distance_m: int
+
+
+class IncidentReason(BaseModel):
+    code: str
+    text: str
+
+
+class LastSeen(BaseModel):
+    at: datetime
+    camera_name: str
+    zone_name: str
+
+
+class IncidentVehicle(BaseModel):
+    plate: str | None = Field(description="Only when it was read well enough")
+    plate_display: str | None
+    level: str = Field(description="high, medium or low: where to look first, not who did it")
+    reasons: list[IncidentReason]
+    resident: bool
+    often_here: bool = Field(description="Seen near this place on many earlier days")
+    whereabouts: str | None = Field(description="inside or left, from the gate log if the town has one")
+    first_at: datetime
+    last_at: datetime
+    times_seen: int
+    closest_m: int
+    detection: DetectionOut
+    last_seen: LastSeen | None
+
+
+class IncidentVehicles(BaseModel):
+    since: datetime
+    until: datetime
+    radius_m: int
+    cameras: list[IncidentCamera]
+    nearest_camera: NearestCamera | None = Field(description="When no camera is within the radius")
+    sightings: int
+    capped: bool = Field(description="True: too many sightings, the last ones are missing")
+    vehicles_found: int
+    vehicles: list[IncidentVehicle]
+    not_understood: list[str]
 
 
 # ------------------------------------------------------------------ cases

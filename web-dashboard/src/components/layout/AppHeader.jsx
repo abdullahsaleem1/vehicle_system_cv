@@ -74,7 +74,7 @@ const AppHeader = () => {
 
   const base = ROLE_BASE[user.role];
   const page = matchMenu(getMenu(user), location.pathname);
-  const sub = location.pathname.split('/')[3];
+  const sub = location.pathname.split('/')[3]?.replace(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, 'Details');
   const crumbs = [
     { title: <a onClick={() => navigate(homePath(user))}>{ROLE_LABEL[user.role]}</a> },
     { title: page ? <a onClick={() => navigate(page.key)}>{page.label}</a> : 'Dashboard' },

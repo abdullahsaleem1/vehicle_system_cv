@@ -279,6 +279,17 @@ place and its confidence come back to the worker for 30 days as `false_accidents
 stricter there. An accident that nobody answers within 3 minutes goes to senior staff
 (`IVVSP_ACCIDENT_ESCALATION_MINUTES`, 0 turns it off). `IVVSP_ACCIDENTS=false` on the worker turns the detection off.
 
+### Which vehicles were near an incident
+
+`POST /incidents` `{kind, occurred_at, lat, lng, address?, description}` records a robbery, theft, hit and run, accident,
+harassment or other incident (`vehicles.search`). `GET /incidents/{id}/vehicles?radius_m=500&minutes_before=30&minutes_after=30&looks=white Civic`
+lists the vehicles that the cameras around it saw, and needs no gate. Each has a `level` (`high`, `medium`, `low`) and
+`reasons` in words: a watchlist entry, a plate of another vehicle, an alert at that time, no visitor pass, leaving soon
+after, the witness's description, or the same vehicle near another incident within 30 days. `repeat_other_plate` means
+that it looked like the same car under another plate. The level says where to look first; it is not evidence. Every
+search is in the audit log. `POST /incidents/{id}/case` `{detection_ids}` opens a case with the chosen vehicles, or adds
+them to the incident's open case (`cases.manage`).
+
 ### Webhooks (platform owner)
 
 `POST /webhooks` `{name, url, events, society_id?}` returns the signing `secret` once. `GET /webhooks/events` lists the
