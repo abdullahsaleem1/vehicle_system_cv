@@ -369,7 +369,7 @@ def id_sync(d: Doc, _arg):
 
 DD_TABLES = ["users", "societies", "zones", "gates", "cameras", "device_keys", "detections", "visits", "gate_events",
              "visitor_passes", "society_memberships", "alerts", "watchlist", "cases", "case_links", "case_notes",
-             "evidence", "reports", "complaints", "citizen_vehicles", "registry_vehicles", "audit_logs",
+             "evidence", "reports", "complaints", "incidents", "sos_calls", "citizen_vehicles", "registry_vehicles", "audit_logs",
              "edge_sync_batches", "notifications", "system_settings"]
 
 

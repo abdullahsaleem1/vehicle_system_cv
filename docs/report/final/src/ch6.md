@@ -88,6 +88,27 @@ The network was trained on real crashes seen by street cameras, from the ACCIDEN
 ### Vehicles Without a Readable Plate
 A plate can be missing, covered or too dirty to read. Two rules then use the appearance signature of Section "Matching by Appearance". If a vehicle on the watchlist as stolen was seen before, a later sighting without a plate that looks the same raises an alert of medium severity, which says that it is only a likeness. And if a vehicle without a plate leaves the scene of an accident, later sightings that look like it are offered as leads. Staff compare the pictures and decide.
 
+### Searching Around an Incident
+An incident is a place and a time. The server takes the enabled cameras within a radius around the place (500 metres, unless staff choose another) and collects their detections from 30 minutes before to 30 minutes after. Detections with the same plate, or without a plate but with the same look, become one vehicle. Then it collects reasons for each vehicle, for example:
+
+- its plate is on the watchlist, belongs to a different vehicle or was seen in two distant places;
+- it was near another incident of the last 30 days, with the same plate or, judged by its look, with another one;
+- it left through a gate soon afterwards, or had neither a resident nor a pass behind it;
+- it drove dangerously, or it fits what a witness saw.
+
+Each reason has points, and the points only decide the order of the list. Staff see the reasons in words and no score, because a number would look like a proof. A vehicle that is in the area on 8 or more of the last 30 days most likely belongs to somebody who lives or works there, so being near two incidents counts little for it. Two pictures count as the same vehicle above a similarity of 0.6. This is stricter than the search for one vehicle, because one incident search makes thousands of comparisons.
+
+### Parked Lock
+The owner locks a vehicle by hand, or sets hours for every night. When a camera reads the plate of a locked vehicle, the owner is asked whether they are driving, and staff see an alert. Three cases would be false alarms and are left out: a camera that looks at the parked vehicle all night, recognised because its box in the picture hasn't moved; a nightly lock that begins while the owner is still on the way home; and a sighting in the first minute after locking. If the vehicle is at an exit, staff and the guard of the gate are told before the owner answers. Only an owner whose papers were checked can use the lock. That is why a theft report from this page reaches the watchlist at once, while a report about any other plate waits for staff.
+
+### Calls, Deadlines and Camera Evidence
+A call for help is stored as an alert of its own type, so it uses the queue, the escalation and the audit log that already exist. The phone sends its position again while the call is open.
+
+Each report and complaint gets a deadline that depends on its type, from 12 hours for a stolen plate to 72 hours for a complaint without a category. When the deadline passes, senior staff and the citizen are told. The citizen says when the event happened and how exact that time is. From this the server looks up the cameras within 300 metres and shows staff the vehicles and the dangerous driving that they saw. An answer that did not help can be sent back once within 14 days.
+
+### Security Report
+The report is worked out from records that exist already, so nobody fills it in. The hours a camera worked come from the changes of its state in the audit log. If a gate computer recorded without a network and sent its records later, these hours count as working. A camera that is connected but saw no vehicle for 24 hours is named as well, because it may be covered or turned away. The answer times come from the first action of staff on each alert. What the system cannot know, such as the number of trained guards, stays as an empty line on the PDF.
+
 ### Speech-to-Text for Complaints
 Voice complaints are transcribed on the server by the Whisper "small" model in its faster-whisper implementation, using 8-bit integer arithmetic on the CPU so that the GPU remains free for video. A keyword-based classifier then suggests a category (reckless driving, illegal parking, signal violation, road hazard or other) from the transcript, which the citizen can change before submitting.
 

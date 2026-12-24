@@ -23,8 +23,9 @@ Building a system of this size over two semesters taught the team more than any 
 Everything in the requirements of Chapter 2 has been built. The following steps go beyond them; most need a real site, a partner or data that a student project does not have.
 
 ### Towards a First Installation
-- **Pilot at one society.** Install the platform at two or three gates for a month, measure plate reading and availability there, and let guards and residents say what should change.
+- **Pilot at one society.** Install the platform at two or three gates and some street cameras for a month, measure plate reading and availability there, and let guards and residents say what should change. Count how often the first vehicle of an incident search was the right one.
 - **A real vehicle registry.** Replace the demonstration records with an official source, under an agreement with its owner.
+- **A link to emergency services.** Pass confirmed accidents and calls for help on to 1122 and 15, under an agreement with them.
 - **Barrier control.** Open the barrier for residents and expected visitors. The webhook for each gate passage already exists; the controller and its safety rules depend on the site.
 
 ### Better Recognition

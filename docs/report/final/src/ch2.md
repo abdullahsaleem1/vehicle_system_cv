@@ -1,13 +1,13 @@
 # Software Requirements Specification
-> This chapter specifies what IVVSP must do and how well it must do it. It defines the purpose and scope of the system and its vocabulary, describes the product, its users and its operating environment, and then lists the 23 functional requirements and the system requirements (hardware, software and non-functional) against which the system was designed and tested.
+> This chapter specifies what IVVSP must do and how well it must do it. It defines the purpose and scope of the system and its vocabulary, describes the product, its users and its operating environment, and then lists the 28 functional requirements and the system requirements (hardware, software and non-functional) against which the system was designed and tested.
 
-The specification follows the usual structure of a software requirements specification. Section 2.1 introduces it, Section 2.2 describes the product as a whole and Section 2.3 lists the specific requirements. Every functional requirement carries an identifier (FR-01 to FR-23) that is reused by the use cases in Chapter 3, the design diagrams in Chapter 4 and the test cases in Chapter 5.
+The specification follows the usual structure of a software requirements specification. Section 2.1 introduces it, Section 2.2 describes the product as a whole and Section 2.3 lists the specific requirements. Every functional requirement carries an identifier (FR-01 to FR-28) that is reused by the use cases in Chapter 3, the design diagrams in Chapter 4 and the test cases in Chapter 5.
 
 ## Introduction
 This section explains why the specification exists, what part of the world the system covers and what the technical terms used in the rest of the report mean.
 
 ### Purpose
-This specification records, in one place, every requirement that IVVSP must satisfy. The development team used it to design and build the system, the supervisor used it to review progress, and the testing in Chapter 5 checks the system against it. It contains 23 functional requirements and 31 system requirements, each traceable to the objectives in Chapter 1. FR-01 to FR-19 and the system requirements come from the Phase 1 specification; FR-20 to FR-23 were added when the platform was extended to gated towns.
+This specification records, in one place, every requirement that IVVSP must satisfy. The development team used it to design and build the system, the supervisor used it to review progress, and the testing in Chapter 5 checks the system against it. It contains 28 functional requirements and 31 system requirements, each traceable to the objectives in Chapter 1. FR-01 to FR-19 and the system requirements come from the Phase 1 specification; FR-20 to FR-23 were added when the platform was extended to gated towns, and FR-24 to FR-28 when it was extended from the gates to the whole town.
 
 ### Scope
 IVVSP consists of five software components: a vision service that detects, tracks, reads and describes vehicles in camera video; a FastAPI back end with a PostgreSQL database that stores the data, applies the rules and enforces security; a React web dashboard for the seven staff roles; an Expo app for citizens that also runs as a website; and a public website. An edge agent extends the vision service to sites with unreliable networks.
@@ -29,10 +29,12 @@ Table: Definitions, acronyms and abbreviations {w=22,78}
 | ERD | Entity Relationship Diagram: a model of the database tables and their relationships. |
 | FastAPI | The Python web framework used for the IVVSP back end. |
 | FR / NFR / SR | Functional requirement / non-functional requirement / system requirement. |
+| Incident | A robbery, theft, accident or other event with a place and a time, around which staff search for vehicles. |
 | JWT | JSON Web Token: a signed token that carries a user's identity and role. |
 | OpenCLIP | An open image model that turns a picture into numbers describing its content; used here to read vehicle details. |
 | OCR | Optical Character Recognition: turning an image of text into characters. |
 | OTP / TOTP | One-time password; time-based one-time password from an authenticator app (RFC 6238). |
+| Parked lock | A switch in the citizen app. While it is on, the owner is asked whenever a camera sees the vehicle move. |
 | PII | Personally Identifiable Information, such as a CNIC or phone number. |
 | PostgreSQL | The relational database used to store all IVVSP data. |
 | RBAC | Role-Based Access Control: what a user may do depends on the role assigned to them. |
@@ -40,6 +42,7 @@ Table: Definitions, acronyms and abbreviations {w=22,78}
 | REST | Representational State Transfer: a style of web API built on standard HTTP methods. |
 | RTSP | Real Time Streaming Protocol, used by IP cameras to deliver video. |
 | Society | A gated housing town with its own zones, gates, staff and residents. |
+| SOS | A call for help that a citizen sends to the security staff from the app. |
 | SRS | Software Requirements Specification (this chapter). |
 | Visit | The time a vehicle spends inside a society, from its entry at any gate to its exit at any gate. |
 | Webhook | A message that the server sends to another system when something happens. |
@@ -60,10 +63,14 @@ The main functions of the system are summarised below.
 - **Re-identification:** store an appearance signature for each vehicle and find similar sightings across cameras.
 - **Alert rules:** raise alerts for watchlist hits, cloned plates, plates on the wrong vehicle, speed, unusual gate visits, wrong-way driving and stopping, and suspicious-vehicle reports, and escalate alerts that nobody answers.
 - **Accidents and dangerous driving:** alarm the staff of the zone when a camera sees a possible accident, guide the response, find vehicles that left the scene, and list repeat drivers and dangerous roads.
+- **Incident search:** list the vehicles that were near a place at a time, put those with a reason for suspicion first, and connect incidents that share a vehicle.
+- **Stolen vehicles:** let owners lock a parked vehicle, ask them when it moves, and look for it everywhere as soon as they report it stolen.
+- **Calls for help:** show the place of a caller to the control room, with an alarm, and show the caller that somebody is coming.
+- **Security report:** show whether cameras, gates, records and answer times are in order, as a page and as a PDF.
 - **Gates and visits:** log entries and exits at every gate of a society, join them into visits, and show who is inside.
 - **Residents and passes:** approve residents, who can make passes for their visitors.
 - **Administrative dashboard:** live monitoring, alerts, citizen reports, watchlist, tracking, cases, zones, users, roles, audit and privacy.
-- **Citizen app and website:** plate check, suspicious and stolen plate reports, voice complaints, vehicle monitoring, visitor passes and advisories, in English and Urdu.
+- **Citizen app and website:** plate check, suspicious and stolen plate reports, voice complaints with a deadline, vehicle monitoring, visitor passes and advisories, in English and Urdu.
 - **Connections:** phone notifications and signed webhooks to other systems.
 - **Edge operation:** local queueing during outages and duplicate-free upload afterwards.
 
@@ -79,7 +86,7 @@ Table: User classes and their characteristics {w=20,50,30}
 | Guard | Runs the gate log and visitor passes at chosen gates. | Basic; works on a phone or tablet. |
 | Officer | Investigates assigned cases, adds notes and evidence, sends cases for review. | Basic; field officer. |
 | Auditor | Reads the audit log, gate log and citizen reports of a society, and changes nothing. | Moderate; office staff. |
-| Citizen | Checks plates, submits reports and complaints, registers vehicles, follows outcomes. | Varies widely; voice input is offered. |
+| Citizen | Checks plates, calls for help, submits reports and complaints, registers and locks vehicles, follows outcomes. | Varies widely; voice input is offered. |
 | AI Engine | The vision service: detects, reads and describes vehicles and sends detections. | System actor. |
 | Edge Device | A site running the vision worker with a local queue. | System actor. |
 
@@ -115,7 +122,7 @@ The design assumes the following:
 This section lists the requirements in detail: first the functional requirements, then the system requirements.
 
 ### Functional Requirements
-Tables {tab+1} to {tab+23} give the 23 functional requirements in a common format: identifier, name, description, input, output and basic workflow. Each requirement has a use case with the same number in Chapter 3 (FR-01 corresponds to UC-01) and an activity, sequence and collaboration diagram with the same number in Chapter 4.
+Tables {tab+1} to {tab+28} give the 28 functional requirements in a common format: identifier, name, description, input, output and basic workflow. Each requirement has a use case with the same number in Chapter 3 (FR-01 corresponds to UC-01) and an activity, sequence and collaboration diagram with the same number in Chapter 4.
 
 @fr_tables
 
@@ -157,4 +164,4 @@ Table: System requirements {w=9,19,44,28}
 | SR-31 | Non-functional (privacy) | Data shall be deleted on schedule (NFR-25). | Unlinked detections 90 days; closed cases archived after 180 days; finished reports 365 days; configurable. |
 
 ## Chapter Summary
-This chapter specified IVVSP. It defined the system's purpose, scope and vocabulary, described its users and environment, and listed 23 functional requirements and 31 system requirements with measurable targets. Chapter 3 analyses each functional requirement as a use case.
+This chapter specified IVVSP. It defined the system's purpose, scope and vocabulary, described its users and environment, and listed 28 functional requirements and 31 system requirements with measurable targets. Chapter 3 analyses each functional requirement as a use case.

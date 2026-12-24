@@ -36,7 +36,7 @@ Table: Test environment {w=30,70}
 | Test data | An invented town with four gates, its staff, residents and 5,000 registry vehicles; recorded Lahore traffic video; the Vehicle-Rear set, video of two fixed roadside cameras in Brazil with labelled plates, makes and colours (de Oliveira et al., 2021); pictures of vehicles in Karachi (Ali, 2022); 46 photographs of Pakistani plates; 30 voice clips; generated tables of 10 million detections, 1 million reports and 500,000 cases |
 
 ## Test Case Specifications
-Table {tab+1} specifies thirty representative test cases, one or more for each group of requirements. Each is implemented as an automated test (named in the last column) and was run against the final code; all passed.
+Table {tab+1} specifies thirty-nine representative test cases, one or more for each group of requirements. Each is implemented as an automated test (named in the last column) and was run against the final code; all passed.
 
 Table: Test case specifications {w=9,9,20,20,19,23}
 | TC | FR | Test case | Input / steps | Expected result | Status (test) |
@@ -70,6 +70,15 @@ Table: Test case specifications {w=9,9,20,20,19,23}
 | TC-28 | FR-02 | Correct a misread plate | Operator corrects the plate of a false alert | Alert closed, gate log moved, rules run again | Pass (test_correction_moves_alerts_and_gate_log) |
 | TC-29 | FR-17 | Search by description | "red Mehran" with a time and a place | Matching vehicles first, near matches marked | Pass (test_search in test_describe.py) |
 | TC-30 | FR-07 | Closed case is archived | The clean-up runs after the retention period | Archive file with case and files; no more changes | Pass (test_case_moves_to_the_archive) |
+| TC-31 | FR-24 | Accident reaches the zone | A camera sends an accident with two vehicles; one drives off | Alarm for the staff of this zone only; pictures; one vehicle marked as gone | Pass (test_accident_reaches_the_zone_with_vehicles_and_pictures) |
+| TC-32 | FR-25 | Same car, other plate | A car is near two incidents with different plates | It comes first, with the earlier incident as the reason | Pass (test_same_car_with_another_plate_near_two_incidents) |
+| TC-33 | FR-25 | Residents are not suspects | A vehicle that is in the street on most days | Marked "often here" and not put first | Pass (test_someone_who_is_always_here_is_not_suspicious) |
+| TC-34 | FR-26 | Locked vehicle moves | A camera reads the plate of a locked vehicle | The owner is asked; the answer closes or raises the alert | Pass (test_locked_vehicle_asks_the_owner_who_answers) |
+| TC-35 | FR-26 | One-tap theft report | A verified owner reports the vehicle stolen, later has it back | On the watchlist at once, and off again | Pass (test_stolen_goes_on_the_watchlist_at_once_and_found_takes_it_off) |
+| TC-36 | FR-27 | Nobody answers a call for help | A call waits for more than 2 minutes | Senior staff are told; the caller is asked to ring 15 | Pass (test_nobody_answers) |
+| TC-37 | FR-15 | Deadline of a complaint passes | A complaint is not answered in time | Senior staff and the citizen are told | Pass (test_late_answer_is_told_to_senior_staff_and_the_citizen) |
+| TC-38 | FR-15 | The answer did not help | The citizen sends a resolved complaint back, twice | Opened again with a new deadline; the second time is refused | Pass (test_not_solved_opens_it_again_once) |
+| TC-39 | FR-28 | Security report | A town with a broken camera, visits and late answers | Each check shows the right result and figures | Pass (test_report in test_readiness.py) |
 
 ## Black Box Testing
 Black-box testing checks behaviour against the specification without looking at the code (Myers et al., 2011). Five techniques were applied. The cases in Sections 5.3.1 to 5.3.4 are implemented in the test file tests/test_design_techniques.py, one automated test per table row, and all 50 of them pass.
@@ -160,12 +169,15 @@ For a single function it also equals the number of decisions plus one. Table {ta
 Table: Cyclomatic complexity of the most complex API functions {w=34,26,16,24}
 | Function | Module | V(G) | Main reason |
 | staff_may_open | logic.py | 29 | Which stored files a person may open: detections, alerts, gates, cases, reports |
+| fits | incidents.py | 25 | How well a vehicle fits the words of a witness |
+| _plate_reasons | incidents.py | 24 | Reasons to check a vehicle: watchlist, mismatch, gate, pass, driving |
+| run_detection_rules | logic.py | 19 | Watchlist, clone, speed, mismatch, moved vehicle, owner notification |
 | _place | routers/users.py | 19 | Society, zones and gates of a staff account |
-| act_on_alert | routers/alerts.py | 18 | Six actions, each with its own rules |
+| act_on_alert | routers/alerts.py | 19 | Six actions, each with its own rules |
+| moved_rule | protection.py | 18 | Locked, parked in view, answered, at an exit gate |
 | vehicle_differences | logic.py | 17 | Type, make and colour against the record |
 | update_user | routers/users.py | 17 | Which fields may change, and by whom |
 | search | describe.py | 17 | Search by description with near matches |
-| run_detection_rules | logic.py | 16 | Watchlist, clone, speed, mismatch, owner notification |
 | create_report | routers/citizen.py | 16 | Report type rules, files, location |
 | change_status | routers/cases.py | 16 | Transition, role, notes, closing side effects |
 
@@ -372,8 +384,12 @@ Table: System test scenarios {w=8,52,26,14}
 | ST-16 | The clean-up archives a closed case; the archive file is downloaded and holds the case and its pictures | Governance, cases | Pass |
 | ST-17 | The platform is installed on an empty machine with Docker; the check script reaches all four addresses over HTTPS | Deployment | Pass |
 | ST-18 | The citizen app and website are walked through in Urdu, right to left, at phone and desktop widths in a browser | App, website | Pass |
+| ST-19 | Staff search around a robbery; the car with a false plate comes first and is added to a new case | Incidents, map, cases | Pass |
+| ST-20 | An owner locks a car; a camera sees it; the owner reports it stolen in the app; the next camera raises an alert | App, rules, watchlist | Pass |
+| ST-21 | A citizen calls for help; the red bar appears in the control room, an admin takes the call and the caller sees it; a possible accident at the same time raises its own alarm | App, WebSocket, dashboard | Pass |
+| ST-22 | A citizen sends an answered complaint back; a complaint shows staff what the cameras near it saw; the security report is downloaded as a PDF | App, reports, readiness | Pass |
 
-System testing also found real defects, all of which were fixed before this report: photo uploads from the web version of the app arrived empty, adding a vehicle failed when make and model were left blank, a pending vehicle's sightings appeared as an error instead of a status, the System Health card showed a meaningless "updated" time before its first reading, a dropdown field nested one button inside another on the web build, three retention settings had no effect, and a help text on the dashboard could block a click.
+In ST-20 and ST-21 the sightings and the accident were sent to the server by a small script, in the same form in which the camera program sends them. System testing also found real defects, all of which were fixed before this report: photo uploads from the web version of the app arrived empty, adding a vehicle failed when make and model were left blank, a pending vehicle's sightings appeared as an error instead of a status, the System Health card showed a meaningless "updated" time before its first reading, a dropdown field nested one button inside another on the web build, three retention settings had no effect, and a help text on the dashboard could block a click.
 
 ## Regression Testing
 Regression testing re-runs existing tests after every change, to make sure that a fix in one place has not broken something elsewhere. All automated suites were run after every change and again for this report. Table {tab+1} shows the final run.
@@ -416,4 +432,4 @@ Table: Verification of the system requirements {w=9,45,30,16}
 | SR-31 | Scheduled deletion | Retention tests, TC-10, TC-30, ST-16 | Met |
 
 ## Chapter Summary
-IVVSP was tested at unit, integration, system and acceptance level. Thirty specified test cases, 50 black-box design cases and eighteen system scenarios passed, and the final regression run of <<TOTAL>> automated tests had no failures. The API reached <<STMT>>% statement and <<BRANCH>>% branch coverage. The final version reads 43 of 46 photographed plates and 59 of 65 plates of passing vehicles, processes 6.2 frames per second without a graphics card, answers 500 users within 41 ms and queries ten million detections within 350 ms. Stress testing located the breaking point in the database connections. Of the 25 non-functional requirements, 21 were met, Urdu speech and the citizen app on phones were met only in part, the five-minute test with new citizens is still open, and availability can only be shown by a real installation.
+IVVSP was tested at unit, integration, system and acceptance level. Thirty-nine specified test cases, 50 black-box design cases and twenty-two system scenarios passed, and the final regression run of <<TOTAL>> automated tests had no failures. The API reached <<STMT>>% statement and <<BRANCH>>% branch coverage. The final version reads 43 of 46 photographed plates and 59 of 65 plates of passing vehicles, processes 6.2 frames per second without a graphics card, answers 500 users within 41 ms and queries ten million detections within 350 ms. Stress testing located the breaking point in the database connections. Of the 25 non-functional requirements, 21 were met, Urdu speech and the citizen app on phones were met only in part, the five-minute test with new citizens is still open, and availability can only be shown by a real installation.

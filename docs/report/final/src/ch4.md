@@ -14,12 +14,12 @@ Figure {fig+1} shows the architecture in three tiers. The presentation tier hold
 Three design decisions are worth explaining. First, the vision workers never write to the database directly: they call the ingest endpoints with the device key of their camera, so a stolen key can be withdrawn without touching the other cameras, and every detection passes through the same validation and rule checks. Second, the real-time hub uses PostgreSQL's notification mechanism to pass events between API worker processes, so a detection received by one worker reaches dashboards connected to any other worker. This is what allowed the API to scale from one to four processes without design changes. Third, messages to phones and other systems are first stored in an outbox table in the same transaction as the event itself, so a message is neither sent for an event that was rolled back nor lost when the network fails.
 
 ## Entity Relationship Diagram
-Figure {fig+1} shows the 35 tables of the database and their foreign keys. Each line connects a table holding a foreign key (N, the many side) to the table it references (1, the one side). The central entity is the detection: alerts point to the detection that caused them, cases link to alerts, reports, complaints and detections through the case_links table, and the watchlist, citizen vehicles and registry are all keyed on the normalised plate. A society owns zones, a zone owns gates and cameras, and a visit belongs to the society, not to a gate, so that a vehicle may leave by another gate than the one it entered.
+Figure {fig+1} shows the 37 tables of the database and their foreign keys. Each line connects a table holding a foreign key (N, the many side) to the table it references (1, the one side). The central entity is the detection: alerts point to the detection that caused them, cases link to alerts, reports, complaints and detections through the case_links table, and the watchlist, citizen vehicles and registry are all keyed on the normalised plate. A society owns zones, a zone owns gates and cameras, and a visit belongs to the society, not to a gate, so that a vehicle may leave by another gate than the one it entered. An incident has a place, a time and, once staff open one, a case. A call for help is stored together with its alert, so it is escalated and recorded like every other alert.
 
-![Entity relationship diagram (35 tables)](../../diagrams/erd.png){land}
+![Entity relationship diagram (37 tables)](../../diagrams/erd.png){land}
 
 ### Data Dictionary
-The tables below describe the 25 main tables column by column. Columns ending in _enc are encrypted with AES-256-GCM; the matching _index columns hold a keyed hash, so a CNIC or phone number can be looked up and kept unique without decrypting it. Timestamps are stored with time zone, and all identifiers except the audit log's sequence number are UUIDs.
+The tables below describe the 27 main tables column by column. Columns ending in _enc are encrypted with AES-256-GCM; the matching _index columns hold a keyed hash, so a CNIC or phone number can be looked up and kept unique without decrypting it. Timestamps are stored with time zone, and all identifiers except the audit log's sequence number are UUIDs.
 
 @data_dictionary
 
@@ -46,7 +46,7 @@ Activity diagrams show the order of actions and decisions in a process. Figure {
 
 ![Activity diagram of the per-frame vision pipeline](../../diagrams/activity_vision_pipeline.png){w=120}
 
-The 23 activity diagrams that follow, AD-01 to AD-23, describe each functional requirement. Rounded boxes are actions, diamonds are decisions, the filled circle is the start and the ringed circle is the end; a crossed circle marks a flow that ends early on the "no" branch.
+The 28 activity diagrams that follow, AD-01 to AD-28, describe each functional requirement. Rounded boxes are actions, diamonds are decisions, the filled circle is the start and the ringed circle is the end; a crossed circle marks a flow that ends early on the "no" branch.
 
 @design ad
 
@@ -59,19 +59,19 @@ Sequence diagrams show which components exchange which messages, in time order. 
 
 ![Sequence: edge camera during a network outage](../../diagrams/seq_edge_sync.png){w=150}
 
-The sequence diagrams SD-01 to SD-23 cover each functional requirement. Each shows the actor, the client, the API module and any other component involved.
+The sequence diagrams SD-01 to SD-28 cover each functional requirement. Each shows the actor, the client, the API module and any other component involved.
 
 @design sd
 
 ## Collaboration Diagrams
-Collaboration (communication) diagrams carry the same information as sequence diagrams but emphasise which objects are linked rather than when the messages happen. Each diagram CD-01 to CD-23 below is derived from the matching sequence diagram: the objects are placed around the page, and every link lists the numbered messages that travel along it with an arrow for their direction.
+Collaboration (communication) diagrams carry the same information as sequence diagrams but emphasise which objects are linked rather than when the messages happen. Each diagram CD-01 to CD-28 below is derived from the matching sequence diagram: the objects are placed around the page, and every link lists the numbered messages that travel along it with an arrow for their direction.
 
 @design cd
 
 ## State Transition Diagrams
 Alerts and cases have explicit life cycles, enforced by the API.
 
-An alert starts as new when a rule fires (Figure {fig+1}). An operator acknowledges it, may escalate it to senior staff and finally closes it, or dismisses it as a false positive. If nobody acknowledges it within 30 minutes, the server escalates it and tells the society's admins and the super admin.
+An alert starts as new when a rule fires (Figure {fig+1}). An operator acknowledges it, may escalate it to senior staff and finally closes it, or dismisses it as a false positive. If nobody acknowledges it within 30 minutes, the server escalates it and tells the society's admins and the super admin. A possible accident is escalated after 3 minutes and a call for help after 2.
 
 ![State transition diagram of an alert](../../diagrams/state_alert.png){w=150}
 
@@ -95,4 +95,4 @@ Table {tab+1} lists, for every functional requirement, the identifiers of its us
 @id_sync
 
 ## Chapter Summary
-This chapter presented the design of IVVSP: a three-tier architecture, a 35-table relational database with its data dictionary, context and level-1 data flows, the domain classes, 23 sets of activity, sequence and collaboration diagrams, the alert and case life cycles, the module structure and the deployment. Chapter 5 tests the system built from this design.
+This chapter presented the design of IVVSP: a three-tier architecture, a 37-table relational database with its data dictionary, context and level-1 data flows, the domain classes, 28 sets of activity, sequence and collaboration diagrams, the alert and case life cycles, the module structure and the deployment. Chapter 5 tests the system built from this design.
