@@ -10,6 +10,8 @@ const STEPS = {
   under_review: ['Under review', 'Staff are looking at it.'],
   assigned: ['Assigned', 'An officer will follow it up.'],
   investigating: ['Under investigation', 'An officer has started work on it.'],
+  late: ['Late', 'It was not answered in time. Senior staff have been told.'],
+  reopened: ['Opened again', 'You told us that it is not solved.'],
   resolved: ['Resolved', 'Staff have finished with it.'],
   dismissed: ['Closed without action', 'Staff could not take this further.'],
 };
@@ -18,15 +20,18 @@ const ORDER = ['received', 'under_review', 'assigned', 'investigating', 'resolve
 /** What has happened to a report, and the steps that are still to come. */
 export default function ReportTimeline({ steps }) {
   if (!steps?.length) return null;
-  const last = steps[steps.length - 1].step;
+  // "Late" stands beside the steps, and a report that was opened again is under review
+  const reached = steps.map((s) => (s.step === 'reopened' ? 'under_review' : s.step)).filter((s) => s !== 'late');
+  const last = reached[reached.length - 1];
   const next = last === 'dismissed' ? [] : ORDER.slice(ORDER.indexOf(last) + 1);
   return (
     <View style={styles.wrap} testID="report-timeline">
       {steps.map((s, i) => {
         const [title, text] = STEPS[s.step] ?? [s.step, ''];
         const closed = s.step === 'dismissed';
+        const late = s.step === 'late';
         return (
-          <Row key={`${s.step}-${s.at}`} icon={closed ? 'close-circle' : 'check-circle'} color={closed ? palette.slate500 : palette.green600}
+          <Row key={`${s.step}-${s.at}`} icon={closed ? 'close-circle' : late ? 'clock-alert' : 'check-circle'} color={closed ? palette.slate500 : late ? palette.amber600 : palette.green600}
             line={i < steps.length - 1 || next.length > 0}>
             <Text style={styles.title}>{title}</Text>
             <Text style={styles.time}>{formatDateTime(s.at)}</Text>

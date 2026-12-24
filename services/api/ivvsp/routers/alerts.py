@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import audit
+from .. import audit, sos
 from ..common import normalize_plate, paginate
 from ..db import DB
 from ..deps import ASSIGNABLE_ROLES, can, ensure_assignee_zone, ensure_zone_access, load_access, require, zone_scope
@@ -125,6 +125,8 @@ def act_on_alert(alert_id: uuid.UUID, body: AlertAction, request: Request, user:
                                                CaseLink.target_id == a.id)) is None:
             db.add(CaseLink(case_id=case.id, target_type="alert", target_id=a.id, linked_by=user.id, note=body.note))
             db.add(CaseNote(case_id=case.id, author_id=user.id, kind="link", body=f"Linked alert: {a.title}"))
+    if a.alert_type == AlertType.SOS:
+        sos.follow_alert(db, a, user, body.note)
     a.admin_action = f"{body.action} by {user.name}" + (f": {body.note}" if body.note else "")
     audit.record(db, f"alert.{body.action}", actor=user, resource_type="alert", resource_id=a.id,
                  details={"from": before.value, "to": a.status.value, "note": body.note,

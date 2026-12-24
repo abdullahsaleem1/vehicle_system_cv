@@ -43,7 +43,8 @@ from ..models import (
     WatchStatus,
     Zone,
 )
-from ..progress import timeline
+from ..followup import begin, can_reopen, sighting_note
+from ..progress import DONE, timeline
 from ..schemas import (
     AdvisoryOut,
     CitizenVehicleOut,
@@ -71,6 +72,7 @@ def report_out(db: Session, r: Report) -> dict:
     data = ReportOut.model_validate(r).model_dump()
     data["media"] = [evidence_out(e) for e in db.scalars(select(Evidence).where(Evidence.report_id == r.id))]
     data["timeline"] = timeline(db, r)
+    data.update(late=r.late_at is not None and r.status not in DONE, can_reopen=can_reopen(r))
     return data
 
 
@@ -79,6 +81,7 @@ def complaint_out(db: Session, c: Complaint) -> dict:
     data["has_audio"] = bool(c.audio_path)
     data["media"] = [evidence_out(e) for e in db.scalars(select(Evidence).where(Evidence.complaint_id == c.id))]
     data["timeline"] = timeline(db, c)
+    data.update(late=c.late_at is not None and c.status not in DONE, can_reopen=can_reopen(c))
     return data
 
 
@@ -149,6 +152,8 @@ async def create_report(
     lng: float | None = Form(None),
     address: str | None = Form(None),
     incident_date: date | None = Form(None),
+    occurred_at: datetime | None = Form(None, description="When the citizen saw it"),
+    time_margin_min: int | None = Form(None, ge=0, le=720, description="How far off that time can be"),
     files: list[UploadFile] = File(default_factory=list),
     user: User = Depends(require_citizen),
     db: Session = DB,
@@ -169,6 +174,7 @@ async def create_report(
     r = Report(reference=make_reference("RPT"), report_type=report_type, citizen_id=user.id, plate=p,
                description=description.strip(), lat=lat, lng=lng, address=address, incident_date=incident_date,
                zone_id=zone_id, cross_reference=_cross_reference(db, p))
+    begin(r, occurred_at, time_margin_min)
     db.add(r)
     db.flush()
     allowed = DOC_TYPES if report_type != ReportType.SUSPICIOUS_VEHICLE else MEDIA_TYPES
@@ -260,6 +266,8 @@ async def create_complaint(
     lat: float | None = Form(None),
     lng: float | None = Form(None),
     address: str | None = Form(None),
+    occurred_at: datetime | None = Form(None, description="When it happened"),
+    time_margin_min: int | None = Form(None, ge=0, le=720, description="How far off that time can be"),
     audio: UploadFile | None = File(None),
     files: list[UploadFile] = File(default_factory=list),
     user: User = Depends(require_citizen),
@@ -277,6 +285,7 @@ async def create_complaint(
     c = Complaint(reference=make_reference("CMP"), citizen_id=user.id, category=category, plate=p,
                   description=(description or "").strip(), lat=lat, lng=lng, address=address,
                   zone_id=zone_for_point(db, lat, lng))
+    begin(c, occurred_at, time_margin_min)
     db.add(c)
     db.flush()
     if has_audio:
@@ -298,7 +307,7 @@ async def create_complaint(
     for f in files:
         await store_upload(db, f, uploaded_by=user, kind="complaints", complaint_id=c.id, allowed=MEDIA_TYPES)
     notify(db, zone_managers(db, c.zone_id), kind="complaint", title=f"New complaint: {category.value.replace('_', ' ')}",
-           body=c.description[:140], ref_type="complaint", ref_id=c.id)
+           body=c.description[:140] + sighting_note(db, c), ref_type="complaint", ref_id=c.id)
     notify(db, {user.id}, kind="complaint_received", title=f"Complaint {c.reference} received",
            body="Your complaint has been routed to the traffic authority.", ref_type="complaint", ref_id=c.id)
     # Without the citizen's name or contact details: the receiver asks us if it needs them

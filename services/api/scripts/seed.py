@@ -25,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sqlalchemy import func, select  # noqa: E402
 
 from ivvsp import crypto  # noqa: E402
+from ivvsp import followup  # noqa: E402
 from ivvsp.gates import gate_rules, record_passage  # noqa: E402
 from ivvsp.db import SessionLocal  # noqa: E402
 from ivvsp.logic import LOCAL_TZ, NAMED_MODELS, run_detection_rules  # noqa: E402
@@ -462,6 +463,10 @@ def main() -> int:
                           updated_at=now - timedelta(days=steps[-1][1] if steps else days),
                           status={"resolved": ReportStatus.RESOLVED}.get(steps[-1][0], ReportStatus.UNDER_REVIEW) if steps
                           else ReportStatus.PENDING)
+            c.due_at = c.created_at + timedelta(hours=followup.DUE_HOURS[category])
+            if ref == "CMP-DEMO-3":                      # with a place and a time, so the cameras can be checked
+                c.lat, c.lng = gate_cams[(gates[0].id, GateDirection.ENTRY)].lat, gate_cams[(gates[0].id, GateDirection.ENTRY)].lng
+                c.occurred_at, c.time_margin_min = now - timedelta(minutes=20), 20
             db.add(c)
             db.flush()
             for step, ago, message in steps:

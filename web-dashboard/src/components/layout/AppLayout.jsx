@@ -5,6 +5,7 @@ import { notification } from '../../utils/toast';
 import AppSidebar from './AppSidebar';
 import AppHeader from './AppHeader';
 import AccidentAlarm from '../common/AccidentAlarm';
+import SosBar from '../common/SosBar';
 import HelpTips from '../common/HelpTips';
 import { getMenu, matchMenu } from './menuConfig';
 import useAuthStore from '../../store/authStore';
@@ -57,6 +58,7 @@ const AppLayout = ({ children }) => {
       <Layout style={{ minWidth: 0 }}>
         <AppHeader />
         <Content className="app-content">
+          {!USE_MOCK_DATA && <SosBar />}
           {sync?.status === 'error' && (
             <Alert type="error" showIcon style={{ marginBottom: 16 }} title="Could not load data from the server"
               description={sync.error} action={<Button size="small" onClick={() => loadAllData()}>Retry</Button>} />

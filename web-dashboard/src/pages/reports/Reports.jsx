@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import { Card, PageTop, Pill, StatusStrip } from '../../components/ui/Card';
 import PlateBadge from '../../components/charts/PlateBadge';
 import { VehicleChip, ReportStatusTag } from '../../components/ui/Tags';
+import CameraEvidence from './CameraEvidence';
 import CaseFormModal from '../../components/common/CaseFormModal';
 import { useScoped, useLookups, useNow, useAction } from '../../hooks/useData';
 import { reportService } from '../../services/dataService';
@@ -13,7 +14,17 @@ import { mediaUrl } from '../../services/backend';
 import { usePrivacy } from '../../hooks/usePrivacy';
 import useDataStore from '../../store/dataStore'; // read-only: report data for cross-referencing
 import { REPORT_KINDS, REPORT_STATUSES, REPORT_STATUS_STYLE, ROLE_BASE } from '../../data/constants';
+import useRemote from '../../hooks/useRemote';
+import { USE_MOCK_DATA } from '../../config';
+import { can } from '../../utils/access';
 import { fmtDateTime, timeAgo } from '../../utils/format';
+
+// How long staff have left, or how late they are
+const left = (due, now) => {
+  const h = Math.round(Math.abs(due - now) / 3600000);
+  const span = h < 1 ? 'less than an hour' : h < 48 ? `${h} h` : `${Math.round(h / 24)} days`;
+  return due < now ? `${span} late` : `${span} left`;
+};
 
 const KIND_TONE = { suspicious: 'warning', lost_stolen: 'danger', complaint: 'primary' };
 
@@ -26,7 +37,10 @@ const Reports = () => {
   const [run, busy] = useAction();
   const { zoneName } = useLookups();
   const priv = usePrivacy();
-  useNow(10000);
+  const now = useNow(10000);
+  const isOpen = (r) => ['New', 'Under Review'].includes(r.status);
+  const isLate = (r) => isOpen(r) && r.dueAt != null && r.dueAt < now;
+  const figures = useRemote(() => (USE_MOCK_DATA ? null : reportService.deadlines()), [reports.length]).data;
   const [f, setF] = useState({ q: '', kind: 'all', status: 'open', zone: 'all' });
   const [sel, setSel] = useState(null);
   const [creating, setCreating] = useState(false);
@@ -36,10 +50,10 @@ const Reports = () => {
   const base = ROLE_BASE[user.role];
 
   const rows = useMemo(() => reports.filter((r) =>
-    (f.status === 'all' || (f.status === 'open' ? ['New', 'Under Review'].includes(r.status) : r.status === f.status))
+    (f.status === 'all' || (f.status === 'late' ? ['New', 'Under Review'].includes(r.status) && r.dueAt != null && r.dueAt < now : f.status === 'open' ? ['New', 'Under Review'].includes(r.status) : r.status === f.status))
     && (f.kind === 'all' || r.kind === f.kind) && (f.zone === 'all' || r.zoneId === f.zone)
     && (!f.q || `${r.id} ${r.plate} ${r.description} ${r.location}`.toLowerCase().includes(f.q.toLowerCase().trim()))
-  ), [reports, f]);
+  ), [reports, f, now]);
   const r = sel ? reports.find((x) => x.id === sel) : null;
 
   // FR-12: automatic cross-reference of a report against surveillance data
@@ -62,7 +76,7 @@ const Reports = () => {
     { title: 'Details', dataIndex: 'description', render: (v, x) => <div style={{ maxWidth: 360 }}><div style={{ color: 'var(--text)', fontSize: 13 }}>{v}</div><div className="card-sub" style={{ fontSize: 11.5 }}>{x.plate && <span className="plate-text" style={{ fontSize: 11.5 }}>{x.plate} · </span>}{x.location}</div></div> },
     { title: 'Zone', dataIndex: 'zoneId', width: 90, render: (v) => zoneName(v) },
     { title: 'Received', dataIndex: 'ts', width: 100, sorter: (a, b) => a.ts - b.ts, defaultSortOrder: 'descend', render: (v) => <span style={{ color: 'var(--muted)', fontSize: 12.5 }}>{timeAgo(v)}</span> },
-    { title: 'Status', dataIndex: 'status', width: 130, render: (v) => <ReportStatusTag status={v} /> },
+    { title: 'Status', dataIndex: 'status', width: 130, render: (v, x) => <div><ReportStatusTag status={v} />{isOpen(x) && x.dueAt != null && <div style={{ fontSize: 11.5, marginTop: 3, color: isLate(x) ? 'var(--danger)' : 'var(--muted)', fontWeight: isLate(x) ? 600 : 400 }}>{left(x.dueAt, now)}</div>}{x.reopened && isOpen(x) && <div className="card-sub" style={{ fontSize: 11 }}>Not solved, says the citizen</div>}</div> },
   ];
 
   return (
@@ -70,10 +84,16 @@ const Reports = () => {
       <PageTop title="Citizen Reports" sub="Suspicious-vehicle reports, lost or stolen plates and traffic complaints sent from the citizen app and website. Reports are cross-referenced with surveillance data automatically." />
       <StatusStrip active={f.status} onSelect={(st) => setF({ ...f, status: f.status === st ? 'open' : st })}
         items={REPORT_STATUSES.map((st) => ({ key: st, label: st, color: REPORT_STATUS_STYLE[st].solid, value: reports.filter((x) => x.status === st).length }))} />
+      {figures && (
+        <p className="card-sub" style={{ margin: '0 0 12px' }}>
+          {figures.late ? <a onClick={() => setF({ ...f, status: 'late' })}>{figures.late} late</a> : 'Nothing is late'}.
+          {figures.answered > 0 && ` In the last ${figures.days} days, ${figures.answered_in_time} of ${figures.answered} were answered in time. A typical answer took ${figures.median_hours} hours.`}
+        </p>
+      )}
       <Card>
         <div className="toolbar">
           <Input allowClear prefix={<SearchOutlined />} placeholder="Search reports" style={{ width: 220 }} value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
-          <Select aria-label="Filter by status" value={f.status} onChange={(v) => setF({ ...f, status: v })} style={{ width: 160 }} options={[{ value: 'open', label: 'Needs attention' }, { value: 'all', label: 'All statuses' }, ...REPORT_STATUSES.map((s) => ({ value: s }))]} />
+          <Select aria-label="Filter by status" value={f.status} onChange={(v) => setF({ ...f, status: v })} style={{ width: 160 }} options={[{ value: 'open', label: 'Needs attention' }, ...(USE_MOCK_DATA ? [] : [{ value: 'late', label: 'Late' }]), { value: 'all', label: 'All statuses' }, ...REPORT_STATUSES.map((s) => ({ value: s }))]} />
           <Select aria-label="Filter by type" value={f.kind} onChange={(v) => setF({ ...f, kind: v })} style={{ width: 180 }} options={[{ value: 'all', label: 'All report types' }, ...Object.entries(REPORT_KINDS).map(([value, label]) => ({ value, label }))]} />
           {zones.length > 1 && <Select aria-label="Filter by zone" value={f.zone} onChange={(v) => setF({ ...f, zone: v })} style={{ width: 130 }} options={[{ value: 'all', label: 'All zones' }, ...zones.map((z) => ({ value: z.id, label: z.name }))]} />}
         </div>
@@ -88,6 +108,7 @@ const Reports = () => {
             <Descriptions column={1} size="small" bordered styles={{ label: { width: 130 } }}>
               <Descriptions.Item label="Status"><ReportStatusTag status={r.status} /></Descriptions.Item>
               <Descriptions.Item label="Received">{fmtDateTime(r.ts)}</Descriptions.Item>
+              {isOpen(r) && r.dueAt != null && <Descriptions.Item label="Answer by">{fmtDateTime(r.dueAt)} ({left(r.dueAt, now)})</Descriptions.Item>}
               <Descriptions.Item label="Zone / place">{zoneName(r.zoneId)} · {r.location}</Descriptions.Item>
               {r.category ? <Descriptions.Item label="Category">{r.category} {r.voice && <Tag icon={<AudioOutlined />} color="blue" style={{ marginLeft: 6 }}>Voice narration</Tag>}</Descriptions.Item> : null}
               {r.reportType ? <Descriptions.Item label="Claim">Plate reported {r.reportType.toLowerCase()}</Descriptions.Item> : null}
@@ -118,6 +139,8 @@ const Reports = () => {
                 {xref.seen[0] && <div className="pill-row" style={{ gridTemplateColumns: '1.3fr 1fr', padding: '10px 14px' }}><span>Last seen {xref.seen[0].cameraId} · {timeAgo(xref.seen[0].ts)}</span><VehicleChip color={xref.seen[0].color} type={xref.seen[0].type} name={xref.seen[0].name} /></div>}
               </div>
             )}
+
+            {!USE_MOCK_DATA && can(user, 'vehicles.search') && <CameraEvidence key={r.uuid} report={r} />}
 
             <Space style={{ marginTop: 22 }} wrap>
               {r.status === 'New' && <Button type="primary" loading={busy === 'review'} onClick={() => run(() => reportService.setStatus(r.id, 'Under Review'), { success: 'Review started', key: 'review' })}>Start review</Button>}

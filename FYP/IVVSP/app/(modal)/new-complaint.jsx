@@ -8,6 +8,7 @@ import Screen from '../../components/common/Screen';
 import { FinePrint, FormIntro, SectionHeading } from '../../components/common/FormParts';
 import FormField from '../../components/common/FormField';
 import SelectField from '../../components/common/SelectField';
+import WhenField, { whenFields } from '../../components/common/WhenField';
 import { FormSubmitButton } from '../../components/common/PrimaryButton';
 import MediaPicker from '../../components/common/MediaPicker';
 import AudioRecorder from '../../components/common/AudioRecorder';
@@ -38,6 +39,7 @@ export default function NewComplaintScreen() {
 
   const [values, setValues] = useState({
     category: null,
+    when: null,
     description: '',
     city: null,
     zone: null,
@@ -64,6 +66,7 @@ export default function NewComplaintScreen() {
     // only enforced when there is no audio attached.
     const nextErrors = {
       category: values.category ? null : 'Choose what kind of complaint this is.',
+      when: values.when ? null : 'Choose the closest time.',
       city: values.city ? null : 'Select the city.',
       description: audio
         ? null
@@ -88,7 +91,7 @@ export default function NewComplaintScreen() {
     appendIfPresent(form, 'plate', values.plate.trim().toUpperCase() || undefined);
     appendIfPresent(form, 'vehicleDetails', values.vehicleDetails.trim() || undefined);
 
-    Object.entries(locationFields(location)).forEach(([key, value]) =>
+    Object.entries({ ...whenFields(values.when), ...locationFields(location) }).forEach(([key, value]) =>
       appendIfPresent(form, key, value),
     );
 
@@ -172,7 +175,8 @@ export default function NewComplaintScreen() {
         testID="complaint-audio"
       />
 
-      <SectionHeading step={3} title="Where did it happen?" />
+      <SectionHeading step={3} title="When and where?" />
+      <WhenField value={values.when} onValueChange={setField('when')} error={errors.when} required testID="complaint-when" />
       <SelectField
         label="City"
         value={values.city}

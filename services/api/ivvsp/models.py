@@ -68,6 +68,7 @@ class AlertType(str, enum.Enum):
     SPEED = "speed"
     SUSPICIOUS_REPORT = "suspicious_report"
     UNUSUAL_VISIT = "unusual_visit"
+    SOS = "sos"                            # a citizen called for help (sos.py)
     PARKED_VEHICLE_MOVED = "parked_vehicle_moved"      # its owner had locked it in the app
     PLATE_MISMATCH = "plate_mismatch"      # the vehicle does not look like the one the plate belongs to
 
@@ -590,6 +591,40 @@ class Incident(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class SosKind(str, enum.Enum):
+    ROBBERY = "robbery"
+    ACCIDENT = "accident"
+    MEDICAL = "medical"
+    FIRE = "fire"
+    HARASSMENT = "harassment"
+    OTHER = "other"
+
+
+class SosCall(Base):
+    """A citizen's call for help. Its alert carries the staff side of the work."""
+    __tablename__ = "sos_calls"
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    reference: Mapped[str] = mapped_column(String(32), unique=True)
+    citizen_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    kind: Mapped[SosKind] = mapped_column(_enum(SosKind, "sos_kind"))
+    lat: Mapped[float | None] = mapped_column(Float)
+    lng: Mapped[float | None] = mapped_column(Float)
+    accuracy_m: Mapped[float | None] = mapped_column(Float)
+    located_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    covered: Mapped[bool] = mapped_column(Boolean, default=True)      # False: the caller is outside every zone
+    note: Mapped[str | None] = mapped_column(Text)
+    zone_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("zones.id"), index=True)
+    alert_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("alerts.id", ondelete="SET NULL"), index=True)
+    incident_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("incidents.id", ondelete="SET NULL"))
+    accepted_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    safe_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    closed_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    outcome: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
 # --------------------------------------------------------------------------- cases & evidence
 class Case(Base):
     __tablename__ = "cases"
@@ -671,6 +706,12 @@ class Report(Base):
     incident_date: Mapped[date | None] = mapped_column(Date)
     zone_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("zones.id"), index=True)
     status: Mapped[ReportStatus] = mapped_column(_enum(ReportStatus, "report_status"), default=ReportStatus.PENDING)
+    # Follow-up (followup.py): when it happened as the citizen said, and the promise to answer
+    occurred_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    time_margin_min: Mapped[int | None] = mapped_column(Integer)
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    late_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reopened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cross_reference: Mapped[dict | None] = mapped_column(JSONB)
     admin_notes: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
@@ -726,6 +767,12 @@ class Complaint(Base):
     address: Mapped[str | None] = mapped_column(String(300))
     zone_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("zones.id"), index=True)
     status: Mapped[ReportStatus] = mapped_column(_enum(ReportStatus, "complaint_status"), default=ReportStatus.PENDING)
+    # Follow-up (followup.py): when it happened as the citizen said, and the promise to answer
+    occurred_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    time_margin_min: Mapped[int | None] = mapped_column(Integer)
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    late_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reopened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     admin_notes: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)

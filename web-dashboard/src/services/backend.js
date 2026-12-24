@@ -311,6 +311,7 @@ export const toDashReport = (r) => {
     id: remember(r.id, r.reference), uuid: String(r.id), source: 'report', kind,
     // what the citizen claims about the plate; a suspicious-vehicle report claims nothing
     reportType: { lost_plate: 'Lost', stolen_plate: 'Stolen' }[r.report_type] || null,
+    dueAt: r.due_at ? ts(r.due_at) : null, reopened: (r.timeline || []).some((x) => x.step === 'reopened'),
     ts: ts(r.created_at), zoneId: r.zone_id ? String(r.zone_id) : null, plate: fmtPlate(r.plate), description: r.description,
     location: where(r), lat: r.lat, lng: r.lng, status: REPORT_STATUS[r.status] || 'New', adminNotes: r.admin_notes || '',
     crossReference: r.cross_reference || null,
@@ -320,6 +321,7 @@ export const toDashReport = (r) => {
 };
 export const toDashComplaint = (c) => ({
   id: remember(c.id, c.reference), uuid: String(c.id), source: 'complaint', kind: 'complaint', category: title(c.category),
+  dueAt: c.due_at ? ts(c.due_at) : null, reopened: (c.timeline || []).some((x) => x.step === 'reopened'),
   ts: ts(c.created_at), zoneId: c.zone_id ? String(c.zone_id) : null, plate: fmtPlate(c.plate), description: c.description,
   transcript: c.transcript || null, language: c.transcript_language || null, location: where(c), lat: c.lat, lng: c.lng,
   status: REPORT_STATUS[c.status] || 'New', adminNotes: c.admin_notes || '', voice: !!c.has_audio, audioUrl: c.audio_url || null,

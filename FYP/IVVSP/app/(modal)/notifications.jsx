@@ -14,6 +14,7 @@ import { t } from '../../i18n';
 
 const ICONS = {
   vehicle_sighting: 'car-search', parked_vehicle_moved: 'car-emergency', vehicle_verification: 'card-account-details-outline', visitor_arrived: 'account-arrow-right',
+  sos_accepted: 'shield-check', sos_unanswered: 'phone-alert', sos_closed: 'shield-check-outline',
   membership: 'home-account', report_status: 'file-document-check-outline', complaint_status: 'file-document-check-outline',
 };
 

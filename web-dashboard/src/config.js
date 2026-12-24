@@ -50,6 +50,8 @@ export const ENDPOINTS = {
   contacts: '/contact-requests', contact: '/contact-requests/:id',
   webhooks: '/webhooks', webhook: '/webhooks/:id', webhookEvents: '/webhooks/events', webhookTest: '/webhooks/:id/test', webhookDeliveries: '/webhooks/:id/deliveries',
   detections: '/detections', describe: '/detections/describe', detectionPlate: '/detections/:id/plate', vehicle: '/vehicles/:plate', similar: '/detections/:id/similar', vehiclePath: '/vehicles/:plate/path',
+  reportCameras: '/review/:source/:id/cameras', reportSearch: '/review/:source/:id/incident', deadlines: '/review/deadlines',
+  sos: '/sos/:id', sosIncident: '/sos/:id/incident',
   incidents: '/incidents', incident: '/incidents/:id', incidentVehicles: '/incidents/:id/vehicles', incidentCase: '/incidents/:id/case',
   accident: '/safety/accidents/:id', accidentResponse: '/safety/accidents/:id/response', repeatDrivers: '/safety/drivers', driverWarning: '/safety/drivers/:plate/warning', dangerousRoads: '/safety/roads',
   alerts: '/alerts', alertAction: '/alerts/:id/actions',

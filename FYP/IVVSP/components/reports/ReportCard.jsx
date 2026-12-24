@@ -1,11 +1,15 @@
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Icon } from 'react-native-paper';
 import { Text } from '../../i18n/Text';
 
 import StatusBadge from '../common/StatusBadge';
+import PrimaryButton from '../common/PrimaryButton';
+import FormField from '../common/FormField';
 import ReportTimeline from './ReportTimeline';
+import { useReopenReport } from '../../hooks/queries';
 import { palette, radius, spacing } from '../../constants/colors';
-import { formatRelative, humanizeEnum } from '../../utils/format';
+import { formatDateTime, formatRelative, humanizeEnum } from '../../utils/format';
 import { t } from '../../i18n';
 
 /**
@@ -77,7 +81,13 @@ export default function ReportCard({ report, compact = false, onPress, testID })
         </ScrollView>
       ) : null}
 
+      {!compact && report.dueAt && !DONE.includes(report.status) ? (
+        <Text style={[styles.due, report.late && styles.late]}>
+          {report.late ? t('We promised an answer by {when}. Senior staff have been told.', { when: formatDateTime(report.dueAt) }) : t('Answer promised by {when}', { when: formatDateTime(report.dueAt) })}
+        </Text>
+      ) : null}
       {!compact ? <ReportTimeline steps={report.timeline} /> : null}
+      {!compact && report.canReopen ? <NotSolved report={report} /> : null}
     </>
   );
 
@@ -102,6 +112,23 @@ export default function ReportCard({ report, compact = false, onPress, testID })
     >
       {body}
     </Pressable>
+  );
+}
+
+const DONE = ['RESOLVED', 'REJECTED'];
+
+/** An answered report that is not solved can be opened again, once. */
+function NotSolved({ report }) {
+  const reopen = useReopenReport();
+  const [message, setMessage] = useState(null);
+  if (message === null) return <PrimaryButton label="It is not solved" icon="undo" mode="outlined" compact onPress={() => setMessage('')} testID="report-not-solved" />;
+  return (
+    <View>
+      <FormField label="What is still wrong?" value={message} onChangeText={setMessage} maxLength={1000} multiline numberOfLines={2}
+        error={reopen.isError ? reopen.error?.message : undefined} containerStyle={styles.reopen} testID="report-reopen-text" />
+      <PrimaryButton label="Open it again" compact loading={reopen.isPending} disabled={message.trim().length < 5}
+        onPress={() => reopen.mutate({ report, message: message.trim() })} testID="report-reopen-send" />
+    </View>
   );
 }
 
@@ -132,6 +159,9 @@ function evidenceIcon(type) {
 }
 
 const styles = StyleSheet.create({
+  due: { fontSize: 13, fontWeight: '700', color: palette.slate700, marginTop: spacing.sm },
+  late: { color: palette.amber700 },
+  reopen: { marginTop: spacing.sm },
   card: {
     backgroundColor: palette.white,
     borderRadius: radius.md,

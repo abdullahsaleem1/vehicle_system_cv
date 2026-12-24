@@ -8769,6 +8769,585 @@
           }
         }
       }
+    },
+    "/api/v1/citizen/sos": {
+      "get": {
+        "tags": [
+          "SOS"
+        ],
+        "summary": "My open SOS call, or null",
+        "operationId": "my_call_api_v1_citizen_sos_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SosOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response My Call Api V1 Citizen Sos Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "SOS"
+        ],
+        "summary": "Call for help. A second press returns the call that is still open",
+        "operationId": "call_for_help_api_v1_citizen_sos_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SosIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SosOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/citizen/sos/{call_id}": {
+      "get": {
+        "tags": [
+          "SOS"
+        ],
+        "summary": "One of my SOS calls",
+        "operationId": "one_call_api_v1_citizen_sos__call_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "call_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Call Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SosOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/citizen/sos/{call_id}/location": {
+      "post": {
+        "tags": [
+          "SOS"
+        ],
+        "summary": "Where I am now, while the call is open",
+        "operationId": "my_location_api_v1_citizen_sos__call_id__location_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "call_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Call Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SosLocation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SosOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/citizen/sos/{call_id}/safe": {
+      "post": {
+        "tags": [
+          "SOS"
+        ],
+        "summary": "I am safe. Staff still check and close the call",
+        "operationId": "i_am_safe_api_v1_citizen_sos__call_id__safe_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "call_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Call Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SosOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sos/{call_id}": {
+      "get": {
+        "tags": [
+          "SOS"
+        ],
+        "summary": "Where the caller is and how to reach them",
+        "operationId": "staff_call_api_v1_sos__call_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "call_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Call Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SosStaffOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sos/{call_id}/incident": {
+      "post": {
+        "tags": [
+          "SOS"
+        ],
+        "summary": "Open the vehicle search around this call",
+        "operationId": "call_incident_api_v1_sos__call_id__incident_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "call_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Call Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/review/deadlines": {
+      "get": {
+        "tags": [
+          "Citizen input review"
+        ],
+        "summary": "Open, late, and answered in time",
+        "operationId": "deadlines_api_v1_review_deadlines_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 365,
+              "minimum": 1,
+              "default": 30,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerFigures"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/review/{source}/{item_id}/cameras": {
+      "get": {
+        "tags": [
+          "Citizen input review"
+        ],
+        "summary": "What the cameras near this report saw at that time",
+        "operationId": "camera_evidence_api_v1_review__source___item_id__cameras_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "reports",
+                "complaints"
+              ],
+              "type": "string",
+              "title": "Source"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CameraEvidence"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/review/{source}/{item_id}/incident": {
+      "post": {
+        "tags": [
+          "Citizen input review"
+        ],
+        "summary": "Open the full vehicle search around this report",
+        "operationId": "open_search_api_v1_review__source___item_id__incident_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "reports",
+                "complaints"
+              ],
+              "type": "string",
+              "title": "Source"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/citizen/{source}/{item_id}/reopen": {
+      "post": {
+        "tags": [
+          "Citizen input review"
+        ],
+        "summary": "It is not solved: open my report again (once, within 14 days)",
+        "operationId": "reopen_api_v1_citizen__source___item_id__reopen_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "reports",
+                "complaints"
+              ],
+              "type": "string",
+              "title": "Source"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReopenIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ReportOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ComplaintOut"
+                    }
+                  ],
+                  "title": "Response Reopen Api V1 Citizen  Source   Item Id  Reopen Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -9338,6 +9917,7 @@
           "speed",
           "suspicious_report",
           "unusual_visit",
+          "sos",
           "parked_vehicle_moved",
           "plate_mismatch"
         ],
@@ -9623,6 +10203,33 @@
             },
             "type": "array",
             "title": "Files"
+          },
+          "occurred_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occurred At",
+            "description": "When it happened"
+          },
+          "time_margin_min": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 720.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Margin Min",
+            "description": "How far off that time can be"
           }
         },
         "type": "object",
@@ -9705,6 +10312,33 @@
             },
             "type": "array",
             "title": "Files"
+          },
+          "occurred_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occurred At",
+            "description": "When the citizen saw it"
+          },
+          "time_margin_min": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 720.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Margin Min",
+            "description": "How far off that time can be"
           }
         },
         "type": "object",
@@ -11023,7 +11657,7 @@
           "step": {
             "type": "string",
             "title": "Step",
-            "description": "received, under_review, assigned, investigating, resolved or dismissed"
+            "description": "received, under_review, assigned, investigating, late, reopened, resolved or dismissed"
           },
           "message": {
             "anyOf": [
@@ -11401,6 +12035,41 @@
             "type": "array",
             "title": "Timeline",
             "default": []
+          },
+          "occurred_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occurred At"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At",
+            "description": "Staff promise to have dealt with it by then"
+          },
+          "late": {
+            "type": "boolean",
+            "title": "Late",
+            "default": false
+          },
+          "can_reopen": {
+            "type": "boolean",
+            "title": "Can Reopen",
+            "default": false
           }
         },
         "type": "object",
@@ -14452,6 +15121,41 @@
             "type": "array",
             "title": "Timeline",
             "default": []
+          },
+          "occurred_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occurred At"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At",
+            "description": "Staff promise to have dealt with it by then"
+          },
+          "late": {
+            "type": "boolean",
+            "title": "Late",
+            "default": false
+          },
+          "can_reopen": {
+            "type": "boolean",
+            "title": "Can Reopen",
+            "default": false
           }
         },
         "type": "object",
@@ -17053,6 +17757,121 @@
         "type": "object",
         "title": "ZoneUpdate"
       },
+      "AnswerFigures": {
+        "properties": {
+          "open": {
+            "type": "integer",
+            "title": "Open"
+          },
+          "late": {
+            "type": "integer",
+            "title": "Late"
+          },
+          "answered": {
+            "type": "integer",
+            "title": "Answered"
+          },
+          "answered_in_time": {
+            "type": "integer",
+            "title": "Answered In Time"
+          },
+          "median_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Hours"
+          },
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "open",
+          "late",
+          "answered",
+          "answered_in_time",
+          "median_hours",
+          "days"
+        ],
+        "title": "AnswerFigures"
+      },
+      "CameraEvidence": {
+        "properties": {
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurred At"
+          },
+          "time_given": {
+            "type": "boolean",
+            "title": "Time Given",
+            "description": "False: the citizen gave no time, so the time of sending is used"
+          },
+          "margin_min": {
+            "type": "integer",
+            "title": "Margin Min",
+            "description": "Searched this many minutes before and after"
+          },
+          "located": {
+            "type": "boolean",
+            "title": "Located"
+          },
+          "cameras": {
+            "items": {
+              "$ref": "#/components/schemas/IncidentCamera"
+            },
+            "type": "array",
+            "title": "Cameras"
+          },
+          "plate_seen": {
+            "items": {
+              "$ref": "#/components/schemas/DetectionOut"
+            },
+            "type": "array",
+            "title": "Plate Seen",
+            "description": "Sightings of the plate that the citizen named, at any camera"
+          },
+          "vehicles": {
+            "items": {
+              "$ref": "#/components/schemas/IncidentVehicle"
+            },
+            "type": "array",
+            "title": "Vehicles"
+          },
+          "vehicles_found": {
+            "type": "integer",
+            "title": "Vehicles Found"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/AlertOut"
+            },
+            "type": "array",
+            "title": "Events",
+            "description": "Dangerous-driving alerts from these cameras at that time"
+          }
+        },
+        "type": "object",
+        "required": [
+          "occurred_at",
+          "time_given",
+          "margin_min",
+          "located",
+          "cameras",
+          "plate_seen",
+          "vehicles",
+          "vehicles_found",
+          "events"
+        ],
+        "title": "CameraEvidence"
+      },
       "IncidentCamera": {
         "properties": {
           "id": {
@@ -17618,6 +18437,425 @@
           "distance_m"
         ],
         "title": "NearestCamera"
+      },
+      "ReopenIn": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 5,
+            "title": "Message",
+            "description": "What is still wrong"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "title": "ReopenIn"
+      },
+      "SosIn": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/SosKind",
+            "default": "other"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 90.0,
+                "minimum": -90.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat",
+            "description": "Leave lat and lng out if the phone gives no location"
+          },
+          "lng": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 180.0,
+                "minimum": -180.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lng"
+          },
+          "accuracy_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy M"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "title": "SosIn"
+      },
+      "SosKind": {
+        "type": "string",
+        "enum": [
+          "robbery",
+          "accident",
+          "medical",
+          "fire",
+          "harassment",
+          "other"
+        ],
+        "title": "SosKind"
+      },
+      "SosLocation": {
+        "properties": {
+          "lat": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat"
+          },
+          "lng": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lng"
+          },
+          "accuracy_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lat",
+          "lng"
+        ],
+        "title": "SosLocation"
+      },
+      "SosOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "reference": {
+            "type": "string",
+            "title": "Reference"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SosKind"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "sent, unanswered (after 2 minutes), accepted or closed"
+          },
+          "covered": {
+            "type": "boolean",
+            "title": "Covered",
+            "description": "False: the caller is outside the area that this system covers"
+          },
+          "located": {
+            "type": "boolean",
+            "title": "Located"
+          },
+          "safe": {
+            "type": "boolean",
+            "title": "Safe"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "accepted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "reference",
+          "kind",
+          "status",
+          "covered",
+          "located",
+          "safe",
+          "created_at",
+          "accepted_at"
+        ],
+        "title": "SosOut"
+      },
+      "SosStaffOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "reference": {
+            "type": "string",
+            "title": "Reference"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SosKind"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "sent, unanswered (after 2 minutes), accepted or closed"
+          },
+          "covered": {
+            "type": "boolean",
+            "title": "Covered",
+            "description": "False: the caller is outside the area that this system covers"
+          },
+          "located": {
+            "type": "boolean",
+            "title": "Located"
+          },
+          "safe": {
+            "type": "boolean",
+            "title": "Safe"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "accepted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          },
+          "caller_name": {
+            "type": "string",
+            "title": "Caller Name"
+          },
+          "caller_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caller Phone"
+          },
+          "caller_home": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caller Home"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lng": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lng"
+          },
+          "accuracy_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy M"
+          },
+          "located_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Located At"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "place": {
+            "type": "string",
+            "title": "Place"
+          },
+          "zone_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone Id"
+          },
+          "alert_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Alert Id"
+          },
+          "alert_status": {
+            "$ref": "#/components/schemas/AlertStatus"
+          },
+          "accepted_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted By Name"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "incident_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incident Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "reference",
+          "kind",
+          "status",
+          "covered",
+          "located",
+          "safe",
+          "created_at",
+          "accepted_at",
+          "caller_name",
+          "caller_phone",
+          "caller_home",
+          "lat",
+          "lng",
+          "accuracy_m",
+          "located_at",
+          "note",
+          "place",
+          "zone_id",
+          "alert_id",
+          "alert_status",
+          "accepted_by_name",
+          "closed_at",
+          "outcome",
+          "incident_id"
+        ],
+        "title": "SosStaffOut"
       },
       "StolenIn": {
         "properties": {

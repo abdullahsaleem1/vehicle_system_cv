@@ -25,13 +25,15 @@ from . import __version__, outbox
 from .config import get_settings
 from .db import DB, SessionLocal, engine
 from .deps import user_from_token
+from .followup import mark_late
 from .jobs import backup_due, close_overdue_visits, escalate_unacknowledged, mark_stale_cameras, run_backup, run_purge
 from .logic import media_root, staff_may_open
 from .metrics import RateLimiter, metrics
 from .models import AlertType, Evidence, Role
 from .realtime import Client, hub
-from .routers import (alerts, auth, cases, citizen, detections, edge, gates, governance, incidents, notifications,
-                      public, review, safety, users, watchlist, webhooks, zones)
+from .routers import (alerts, auth, cases, citizen, detections, edge, followup, gates, governance, incidents,
+                      notifications, public, review, safety, sos, users, watchlist, webhooks, zones)
+from .sos import escalate_unanswered
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("ivvsp")
@@ -57,6 +59,12 @@ async def _maintenance_loop() -> None:
             with SessionLocal() as db:
                 if await asyncio.to_thread(_locked, db):
                     await asyncio.to_thread(close_overdue_visits, db)
+            with SessionLocal() as db:
+                if await asyncio.to_thread(_locked, db):
+                    await asyncio.to_thread(escalate_unanswered, db)
+            with SessionLocal() as db:
+                if await asyncio.to_thread(_locked, db):
+                    await asyncio.to_thread(mark_late, db)
             if settings.alert_escalation_minutes > 0:
                 with SessionLocal() as db:
                     if await asyncio.to_thread(_locked, db):
@@ -187,7 +195,7 @@ app.add_middleware(CORSMiddleware, allow_origins=settings.cors_list, allow_crede
 
 
 for r in (auth, users, zones, detections, alerts, watchlist, cases, citizen, review, notifications,
-          governance, edge, gates, webhooks, public, incidents, safety):
+          governance, edge, gates, webhooks, public, incidents, safety, sos, followup):
     app.include_router(r.router)
 
 

@@ -30,6 +30,7 @@ from .models import (
     Notification,
     Report,
     RevokedToken,
+    SosCall,
     SystemSetting,
     Visit,
     VisitorPass,
@@ -136,6 +137,8 @@ def run_purge(db: Session, actor=None) -> dict:
     db.execute(delete(Incident).where(
         Incident.created_at < now - timedelta(days=policy.retention_days.get("reports", 365)),
         or_(Incident.case_id.is_(None), Incident.case_id.not_in(live))))
+
+    db.execute(delete(SosCall).where(SosCall.closed_at < now - timedelta(days=policy.retention_days.get("reports", 365))))
 
     n_cut = now - timedelta(days=policy.retention_days.get("notifications", 90))
     notif = db.execute(delete(Notification).where(Notification.created_at < n_cut)).rowcount or 0

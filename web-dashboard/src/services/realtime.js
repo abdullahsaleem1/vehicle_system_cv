@@ -164,6 +164,8 @@ const onEvent = ({ event, data }) => {
       break;
     case 'notification.created':
       store.upsertItem('notifications', B.toDashNotification({ ...data, read: false, created_at: new Date().toISOString() }, useAuthStore.getState().user?.id));
+      // a new, late or reopened report changes the queue as well
+      if (['report', 'complaint'].includes(data.ref_type)) reloadCollection('reports').catch(() => null);
       break;
     case 'zone.created':
       reloadCollection('zones').catch(() => null);

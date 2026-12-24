@@ -14,7 +14,7 @@ import { getLastPlate, saveLastPlate } from '../../services/secureStore';
 import { useAuthStore } from '../../store/authStore';
 import { normalizePlate, validatePlate } from '../../utils/plate';
 import { palette, radius, spacing, TILE_SURFACE } from '../../constants/colors';
-import { t } from '../../i18n';
+import { forwardIcon, t } from '../../i18n';
 
 /**
  * Home dashboard (FR-01, FR-10 - FR-15).
@@ -115,6 +115,22 @@ export default function HomeScreen() {
           testID="home-profile"
         />
       </View>
+
+      {/* --- Emergency ------------------------------------------------------ */}
+      <Pressable
+        onPress={() => router.push('/(modal)/sos')}
+        accessibilityRole="button"
+        accessibilityLabel={`${t('Call for help')}. ${t('Security sees where you are')}`}
+        style={({ pressed }) => [styles.sos, pressed && styles.sosPressed]}
+        testID="home-sos"
+      >
+        <View style={styles.sosBadge}><Text style={styles.sosBadgeText}>SOS</Text></View>
+        <View style={styles.sosText}>
+          <Text style={styles.sosTitle}>Call for help</Text>
+          <Text style={styles.sosBody}>Security sees where you are</Text>
+        </View>
+        <Icon source={forwardIcon('chevron')} size={26} color={palette.white} />
+      </Pressable>
 
       {/* --- Primary actions ----------------------------------------------- */}
       <HeroAction
@@ -421,6 +437,16 @@ function ActionTile({ icon, label, tone, onPress, testID }) {
 }
 
 const styles = StyleSheet.create({
+  sos: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, marginBottom: spacing.sm,
+    borderRadius: radius.lg, backgroundColor: palette.red600,
+  },
+  sosPressed: { backgroundColor: palette.red700 },
+  sosBadge: { paddingHorizontal: 12, paddingVertical: 10, borderRadius: radius.md, backgroundColor: palette.white },
+  sosBadgeText: { fontSize: 18, fontWeight: '900', color: palette.red600, letterSpacing: 1 },
+  sosText: { flex: 1 },
+  sosTitle: { fontSize: 17, fontWeight: '800', color: palette.white },
+  sosBody: { fontSize: 13, color: palette.white },
   greeting: {
     flexDirection: 'row',
     alignItems: 'center',

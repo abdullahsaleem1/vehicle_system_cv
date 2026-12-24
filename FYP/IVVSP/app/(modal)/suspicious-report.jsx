@@ -7,6 +7,7 @@ import Screen from '../../components/common/Screen';
 import { FinePrint, FormIntro, SectionHeading } from '../../components/common/FormParts';
 import FormField from '../../components/common/FormField';
 import SelectField from '../../components/common/SelectField';
+import WhenField, { whenFields } from '../../components/common/WhenField';
 import { FormSubmitButton } from '../../components/common/PrimaryButton';
 import MediaPicker from '../../components/common/MediaPicker';
 import LocationCapture from '../../components/common/LocationCapture';
@@ -50,6 +51,7 @@ export default function SuspiciousReportScreen() {
 
   const [values, setValues] = useState({
     plate: (initialPlate ?? '').toString().toUpperCase(),
+    when: null,
     reason: null,
     observation: null,
     city: null,
@@ -103,7 +105,7 @@ export default function SuspiciousReportScreen() {
     appendIfPresent(form, 'zone', values.zone);
     appendIfPresent(form, 'landmark', values.landmark.trim());
     appendIfPresent(form, 'description', values.description.trim());
-    Object.entries(locationFields(location)).forEach(([key, value]) =>
+    Object.entries({ ...whenFields(values.when), ...locationFields(location) }).forEach(([key, value]) =>
       appendIfPresent(form, key, value),
     );
     // Photos and videos go to separate fields, each with its real MIME type.
@@ -216,7 +218,9 @@ export default function SuspiciousReportScreen() {
         testID="suspicious-description"
       />
 
-      <SectionHeading step={2} title="Where and why" />
+      <SectionHeading step={2} title="When, where and why" />
+
+      <WhenField label="When did you see it?" value={values.when} onValueChange={setField('when')} testID="suspicious-when" />
 
       <SelectField
         label="Reason for the report"

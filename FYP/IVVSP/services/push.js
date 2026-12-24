@@ -21,6 +21,7 @@ const load = () => require('expo-notifications');
 export function notificationRoute({ kind, refType, ref_type: snake } = {}) {
   const ref = refType ?? snake;
   if (kind === 'vehicle_sighting' || kind === 'vehicle_verification' || kind === 'parked_vehicle_moved') return '/(tabs)/vehicles';
+  if (ref === 'sos') return '/(modal)/sos';
   if (kind === 'membership' || kind === 'visitor_arrived') return '/(tabs)/visitors';
   if (ref === 'report' || ref === 'complaint') return { pathname: '/(tabs)/report', params: { view: 'tracking' } };
   return null;

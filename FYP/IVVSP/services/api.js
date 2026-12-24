@@ -226,6 +226,9 @@ function trackedItem(item, type) {
     })),
     createdAt: item.created_at,
     updatedAt: item.updated_at,
+    dueAt: item.due_at,
+    late: item.late,
+    canReopen: item.can_reopen,
   };
 }
 
@@ -359,6 +362,15 @@ export const endpoints = {
     },
   },
 
+  // SOS: { id, reference, kind, status: sent | unanswered | accepted | closed, covered, located, safe }
+  sos: {
+    open: async () => ok((await api.get('/citizen/sos')).data),
+    get: async (id) => ok((await api.get(`/citizen/sos/${id}`)).data),
+    call: async ({ kind, point }) => ok((await api.post('/citizen/sos', { kind, ...point })).data),
+    location: async ({ id, point }) => ok((await api.post(`/citizen/sos/${id}/location`, point)).data),
+    safe: async (id) => ok((await api.post(`/citizen/sos/${id}/safe`)).data),
+  },
+
   // FR-14: personal vehicle monitoring
   vehicles: {
     mine: async () => {
@@ -468,6 +480,8 @@ export const endpoints = {
   },
 
   reports: {
+    /** "It is not solved": open an answered report again. */
+    reopen: async ({ report, message }) => ok((await api.post(`/citizen/${report.type === 'TRAFFIC_COMPLAINT' ? 'complaints' : 'reports'}/${report.id}/reopen`, { message })).data),
     /** Reports and complaints in one list, newest first. */
     mine: async () => {
       await ensureMediaToken();
@@ -492,7 +506,7 @@ export const endpoints = {
         report_type: 'suspicious_vehicle', plate: fields.plate,
         description: [fields.description, details].filter(Boolean).join('\n\n'),
         address: [fields.landmark, fields.zone, cityLabel(fields.city)].filter(Boolean).join(', '),
-        lat: point.lat, lng: point.lng,
+        lat: point.lat, lng: point.lng, occurred_at: fields.occurredAt, time_margin_min: fields.timeMargin,
       }, { files: [...(files.photos ?? []), ...(files.videos ?? [])].slice(0, 5) }));
       return ok(ack(data, 'SUSPICIOUS_ACTIVITY', data.cross_reference?.on_watchlist ? { watchlistFlagged: true } : {}));
     },
@@ -530,7 +544,7 @@ export const endpoints = {
       const voice = (files.voiceNote ?? files.audio ?? [])[0];
       const { data } = await upload('/citizen/complaints', await buildForm({
         category: String(fields.category ?? 'other').toLowerCase(), plate: fields.plate, description,
-        address, lat: point?.lat, lng: point?.lng,
+        address, lat: point?.lat, lng: point?.lng, occurred_at: fields.occurredAt, time_margin_min: fields.timeMargin,
       }, { files: (files.photos ?? []).slice(0, 5), ...(voice ? { audio: [voice] } : {}) }));
       return ok(ack(data, 'TRAFFIC_COMPLAINT'));
     },
