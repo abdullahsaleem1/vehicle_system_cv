@@ -108,7 +108,9 @@ For a wrong-way alert, the picture marks the vehicle that raised it (Figure {fig
 ![Details of a wrong-way alert](../../screens/dash_alert_wrongway.png){w=150}
 
 ### Accidents and Dangerous Driving
-When a camera reports a possible accident, a red alarm with a sound opens on every page of the dashboard, for the admins of the society and the zone, the control room and the field officers of the zone. It shows the pictures, the place and the time. Work through it in this order:
+When a camera reports a possible accident, a red alarm with a sound opens on every page of the dashboard, for the admins of the society and the zone, the control room and the field officers of the zone. It shows the pictures, the place and the time. Figure {fig+1} shows the page behind it, here with a recorded crash from the ACCIDENT benchmark that the camera program found by itself. Work through it in this order:
+
+![An accident found by the camera, with the steps to follow](../../screens/dash_accident.png){w=150}
 
 1. Click Open and respond and look at the pictures. The camera can be wrong: if there is no accident, press No, false alarm. The camera is then stricter at that spot for 30 days, so that the same thing doesn't set it off again.
 2. If someone may be hurt, call 1122 first; on a phone, the Call 1122 button dials it. Then press I have called 1122, so that nobody calls twice. The system does not call by itself.
